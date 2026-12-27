@@ -1,0 +1,532 @@
+// Mouse and keyboard: turns clicks and key presses into orders, and drives the camera.
+import { F, K } from '/shared/constants.js';
+import { ABILITIES, abilityMaxLevel, requiredHeroLevel } from '/shared/heroes.js';
+import { ITEMS } from '/shared/items.js';
+import { FOUNTAINS } from '/shared/map.js';
+import { atLevel, clamp } from '/shared/util.js';
+import { layoutOf } from './keys.js';
+
+const ITEM_KEYS = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5 };
+const EDGE = 14; // pixels
+const PAN_SPEED = 2600; // world units per second
+const FAR = 1600; // the camera jumps over longer distances instead of flying
+const HOMING = 600; // milliseconds the camera takes to settle on the hero
+const AIM_ASSIST = 130; // unit-targeted spells snap to the closest valid target within this distance
+
+const cursor = (body, x, y, fallback) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">${body}</svg>`)}") ${x} ${y}, ${fallback}`;
+const CURSORS = {
+  normal: cursor('<path d="M3 2l19 9-8 3 6 9-4 3-6-9-6 6z" fill="#f2dda4" stroke="#1a1208" stroke-width="2" stroke-linejoin="round"/>', 3, 2, 'default'),
+  attack: cursor('<path d="M3 3l5 1 14 15 4-3 2 2-4 4 5 5-2 2-5-5-4 4-2-2 3-4L4 8z" fill="#ff5a42" stroke="#1c0805" stroke-width="2" stroke-linejoin="round"/>', 3, 3, 'crosshair'),
+  target: cursor('<g fill="none" stroke="#0c1418" stroke-width="5"><circle cx="16" cy="16" r="9"/><path d="M16 1v9M16 22v9M1 16h9M22 16h9"/></g><g fill="none" stroke="#8fe6ff" stroke-width="2.4"><circle cx="16" cy="16" r="9"/><path d="M16 1v9M16 22v9M1 16h9M22 16h9"/></g>', 16, 16, 'crosshair'),
+  aim: cursor('<g fill="none" stroke="#1c0805" stroke-width="5"><circle cx="16" cy="16" r="9"/><path d="M16 1v9M16 22v9M1 16h9M22 16h9"/></g><g fill="none" stroke="#ff5a42" stroke-width="2.4"><circle cx="16" cy="16" r="9"/><path d="M16 1v9M16 22v9M1 16h9M22 16h9"/></g>', 16, 16, 'crosshair'),
+};
+
+/** Is this key press meant for a text field? */
+const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'checkbox' && e.target.type !== 'range';
+
+export class Input {
+  /** @param g the game: { state, net, renderer, hud, settings, sound, markers } */
+  constructor(g) {
+    this.g = g;
+    this.mx = innerWidth / 2;
+    this.my = innerHeight / 2;
+    this.inside = false; // the mouse is over the battlefield, not over a panel
+    this.keys = new Set();
+    this.hover = null;
+    this.targeting = null; // null | { attack: true } | { slot, info }
+    this.preview = null; // ability hovered in the HUD
+    this.rightHeld = 0;
+    this.drag = null;
+    this.follow = -1; // player followed by a spectator
+    this.zoom = 1;
+    this.panning = 0; // how far the camera has picked up speed, 0 to 1
+    this.homeUntil = 0; // the camera is on its way to the hero until then
+    this.heroAt = null; // where the hero was in the previous frame, null while dead
+    const cv = g.renderer.cv;
+    cv.addEventListener('mousedown', (e) => this.mouseDown(e));
+    addEventListener('mouseup', (e) => this.mouseUp(e));
+    addEventListener('mousemove', (e) => {
+      this.mx = e.clientX;
+      this.my = e.clientY;
+      this.inside = e.target === cv;
+      if (this.drag) {
+        const { cam, scale, slant } = g.renderer;
+        cam.x -= e.movementX / scale;
+        cam.y -= e.movementY / scale / slant;
+      }
+    });
+    document.addEventListener('mouseleave', () => { this.away = true; });
+    document.addEventListener('mouseenter', () => { this.away = false; });
+    addEventListener('contextmenu', (e) => { if (g.state) e.preventDefault(); });
+    cv.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      this.zoom = clamp(this.zoom * Math.exp(-e.deltaY * 0.0011), 0.72, 1.7);
+    }, { passive: false });
+    addEventListener('keydown', (e) => this.keyDown(e));
+    addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+      if (e.code === 'Tab' && g.state) g.hud.scoreboard(false);
+      // Space belongs to the camera: it must not press the button that was clicked last
+      if (e.code === 'Space' && g.state && !typing(e)) e.preventDefault();
+    });
+    addEventListener('blur', () => {
+      this.keys.clear();
+      this.rightHeld = 0;
+      this.drag = null;
+      if (g.state) g.hud.scoreboard(false);
+    });
+  }
+
+  reset() {
+    this.targeting = null;
+    this.preview = null;
+    this.hover = null;
+    this.follow = -1;
+    this.keys.clear();
+    this.heroAt = null;
+  }
+
+  get playing() { return this.g.state && this.g.state.you >= 0; }
+
+  mouseWorld() { return this.g.renderer.toWorld(this.mx, this.my); }
+
+  // --- what a slot does ---------------------------------------------------------------------------------
+
+  /**
+   * Everything the client needs to know about an ability or item slot.
+   * slot: { k: 'a', s: 0-3 } | { k: 'i', s: 0-5 } | { k: 'tp' }
+   */
+  info(slot) {
+    const { me } = this.g.state;
+    if (slot.k === 'tp') {
+      return { id: 'tp', name: 'Town Portal', target: 'point', anywhere: true, range: 0, radius: 180, mana: 50, cdEnd: me.tp?.[1] ?? 0, level: 1, color: '#ffd76a' };
+    }
+    if (slot.k === 'i') {
+      const it = me.inv?.[slot.s];
+      if (!it) return null;
+      const d = ITEMS[it[0]];
+      const a = d.active;
+      return {
+        id: d.id, name: d.name, target: a?.target ?? 'passive', on: a?.on, range: a?.range ?? 0, radius: a?.radius ?? 0, mana: a?.mana ?? 0,
+        anywhere: !!a?.anywhere, cdEnd: it[2], level: 1, color: d.color, empty: (d.charges || d.stick) && it[1] <= 0,
+      };
+    }
+    const id = this.heroData()?.abilities[slot.s];
+    const d = ABILITIES[id];
+    const ab = me.ab?.[slot.s];
+    if (!d || !ab) return null;
+    const L = Math.max(1, ab[0]);
+    const val = (v) => (v === undefined ? 0 : atLevel(v, L));
+    return {
+      id, name: d.name, target: d.target, on: d.on, range: val(d.range) + (d.range ? me.st?.[15] ?? 0 : 0), radius: val(d.radius), width: val(d.width),
+      cone: d.cone, mana: val(d.mana), cdEnd: ab[1], level: ab[0], color: d.color, pierce: d.pierce, ability: true,
+    };
+  }
+
+  heroData() {
+    const { state } = this.g;
+    const p = state.players[state.you];
+    return p ? this.g.heroes[p.hero] : null;
+  }
+
+  valid(info, u) {
+    const { state } = this.g;
+    if (!u || u.isBuilding || u.kind === K.WARD || u.kind === K.SUMMON || u.kind === K.RUNE || u.kind === K.ZONE) return false;
+    const ally = u.team === state.team;
+    if (info.on === 'enemy' && ally) return false;
+    if (info.on === 'ally' && !ally) return false;
+    if (info.on === 'enemyOrSelf' && ally && u !== state.hero) return false;
+    if (info.on === 'any' && u === state.hero && info.ability) return false;
+    if (!ally && (u.has(F.INVULN) || (u.has(F.IMMUNE) && !info.pierce) || u.kind === K.COURIER)) return false;
+    return true;
+  }
+
+  /** The unit an ability would hit at this position: under the cursor, or the closest valid one nearby. */
+  aim(info, x, y) {
+    if (this.inside) {
+      const u = this.g.renderer.pick(this.g.state, this.mx, this.my, (e) => this.valid(info, e));
+      if (u) return u;
+    }
+    let best = null;
+    let score = Infinity;
+    for (const e of this.g.state.ents.values()) {
+      if (!this.valid(info, e)) continue;
+      const d = Math.hypot(e.px - x, e.py - y) - e.radius;
+      if (d > AIM_ASSIST) continue;
+      const s = d + (e.isHero ? 0 : 60);
+      if (s < score) {
+        score = s;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  // --- abilities ------------------------------------------------------------------------------------------------
+
+  press(slot, ev = {}) {
+    const { g } = this;
+    const { state, hud, net } = g;
+    if (!this.playing) return;
+    const info = this.info(slot);
+    if (!info) return;
+    if (slot.k === 'a' && ev.shiftKey && this.canLevel(slot.s)) {
+      net.order('level', { s: slot.s });
+      return;
+    }
+    const hero = state.hero;
+    const fail = (text) => {
+      hud.error(text);
+      this.targeting = null;
+    };
+    if (!hero) return fail('You are dead');
+    if (info.target === 'passive') return;
+    if (info.level < 1) return fail(this.canLevel(slot.s) ? 'Not learned yet: click the + to learn it' : 'Not learned yet');
+    if (info.empty) return fail('No charges left');
+    if (info.cdEnd > state.T / 1000 + 0.35) return fail(`${info.name} is not ready yet`);
+    if (hero.mana < info.mana) return fail('Not enough mana');
+    if (info.ability && hero.has(F.SILENCE | F.HEX)) return fail(hero.has(F.HEX) ? 'You are hexed' : 'You are silenced');
+    if (info.target === 'none' || info.target === 'toggle' || info.target === 'autocast') {
+      this.sendCast(slot, {}, ev.shiftKey);
+      return;
+    }
+    const again = this.targeting?.slot && this.targeting.slot.k === slot.k && this.targeting.slot.s === slot.s;
+    if (again || ev.altKey) {
+      // pressing the key twice: cast on yourself, or teleport home
+      if (slot.k === 'tp') this.sendCast(slot, FOUNTAINS[state.team], ev.shiftKey);
+      else if (info.target === 'unit' && this.valid(info, hero)) this.sendCast(slot, { id: hero.id }, ev.shiftKey);
+      this.targeting = null;
+      return;
+    }
+    if (g.settings.quickCast && slot.k !== 'tp' && this.inside) {
+      const p = this.mouseWorld();
+      this.castAt(slot, info, p.x, p.y, ev.shiftKey);
+      return;
+    }
+    this.targeting = { slot, info };
+  }
+
+  castAt(slot, info, x, y, queue) {
+    if (info.target === 'unit') {
+      const u = this.aim(info, x, y);
+      if (!u) {
+        this.g.hud.error(info.on === 'ally' ? 'No ally there' : 'No target there');
+        return;
+      }
+      this.sendCast(slot, { id: u.id }, queue);
+    } else this.sendCast(slot, { x: Math.round(x), y: Math.round(y) }, queue);
+  }
+
+  sendCast(slot, at, queue) {
+    const o = slot.k === 'tp' ? { s: 'tp' } : { s: slot.s };
+    if (slot.k === 'i') o.i = 1;
+    if (at.id !== undefined) o.id = at.id;
+    else if (at.x !== undefined) {
+      o.x = at.x;
+      o.y = at.y;
+    }
+    if (queue) o.q = 1;
+    this.g.net.order('cast', o);
+  }
+
+  canLevel(s) {
+    const { me } = this.g.state;
+    const data = this.heroData();
+    const hero = this.g.state.global?.players[this.g.state.you];
+    if (!data || !hero || !(me.pts > 0)) return false;
+    if (s === 4) return me.attr < 10;
+    const lv = me.ab[s][0];
+    return lv < abilityMaxLevel(data.abilities[s]) && hero[0] >= requiredHeroLevel(data.abilities[s], lv + 1);
+  }
+
+  // --- mouse ----------------------------------------------------------------------------------------------------------
+
+  mouseDown(e) {
+    const { g } = this;
+    if (!g.state) return;
+    document.activeElement?.blur?.();
+    g.sound.unlock();
+    const p = this.mouseWorld();
+    if (e.button === 1) {
+      e.preventDefault();
+      this.drag = true;
+      return;
+    }
+    if (e.button === 0) {
+      this.pick();
+      this.leftClick(p.x, p.y, e, this.hover);
+    } else if (e.button === 2) {
+      if (this.targeting) {
+        this.targeting = null;
+        return;
+      }
+      this.pick();
+      this.rightClick(p.x, p.y, e, this.hover);
+      this.rightHeld = performance.now() + 220;
+    }
+  }
+
+  mouseUp(e) {
+    if (e.button === 1) this.drag = null;
+    if (e.button === 2) this.rightHeld = 0;
+  }
+
+  /** Left click on the battlefield or minimap. */
+  leftClick(x, y, e, unit) {
+    const { g } = this;
+    if (e.altKey) {
+      if (this.playing) g.net.order('ping', { x, y });
+      return;
+    }
+    const t = this.targeting;
+    if (!t) {
+      g.hud.inspect(unit && unit.kind !== K.RUNE ? unit : null);
+      return;
+    }
+    if (t.attack) {
+      if (unit && unit !== g.state.hero && !(unit.team === g.state.team && unit.isHero)) {
+        g.net.order('attack', { id: unit.id, q: e.shiftKey ? 1 : 0 });
+        this.mark(unit.px, unit.py, '#ff5a42');
+      } else {
+        g.net.order('amove', { x: Math.round(x), y: Math.round(y), q: e.shiftKey ? 1 : 0 });
+        this.mark(x, y, '#ff8a42');
+      }
+    } else this.castAt(t.slot, t.info, x, y, e.shiftKey);
+    if (!e.shiftKey) this.targeting = null;
+  }
+
+  rightClick(x, y, e, unit) {
+    const { g } = this;
+    if (!this.playing) return;
+    if (!g.state.hero) return;
+    const q = e.shiftKey ? 1 : 0;
+    const enemy = unit && unit.team !== g.state.team && unit.kind !== K.RUNE;
+    const deny = unit && unit.team === g.state.team && unit.kind === K.CREEP && unit.hp < unit.maxHp * 0.5 && g.settings.rightDeny;
+    if (enemy || deny) {
+      g.net.order('attack', { id: unit.id, q });
+      this.mark(unit.px, unit.py, '#ff5a42');
+      g.sound.order('attack');
+    } else {
+      g.sound.order('move');
+      g.net.order('move', { x: Math.round(x), y: Math.round(y), q });
+      this.mark(x, y, '#7dff8a');
+    }
+    this.lastMove = [x, y];
+  }
+
+  mark(x, y, color) { this.g.markers.push({ kind: 'click', x, y, color, t: performance.now() / 1000, dur: 0.42 }); }
+
+  /** Find the unit under the cursor. */
+  pick() {
+    const { state, renderer } = this.g;
+    this.hover = this.inside && state ? renderer.pick(state, this.mx, this.my) : null;
+  }
+
+  // --- keyboard -----------------------------------------------------------------------------------------------------------
+
+  keyDown(e) {
+    const { g } = this;
+    if (!g.state) return;
+    if (typing(e)) return;
+    if (e.ctrlKey || e.metaKey) return; // leave browser shortcuts alone
+    const { hud, net } = g;
+    const { code } = e;
+    if (code === 'Tab') {
+      e.preventDefault();
+      hud.scoreboard(true);
+      return;
+    }
+    if (code === 'Enter' || code === 'NumpadEnter') {
+      e.preventDefault();
+      hud.chat.open(!e.shiftKey);
+      return;
+    }
+    if (code === 'Escape') {
+      if (this.targeting) this.targeting = null;
+      else if (!hud.closeTop()) hud.menu(true);
+      return;
+    }
+    const keys = layoutOf(g.settings);
+    if (keys.pan[code] || code === 'Space') {
+      e.preventDefault();
+      this.keys.add(code);
+      if (code === 'Space' && !e.repeat) this.goToHero();
+      return;
+    }
+    if (e.repeat) return;
+    if (code === 'KeyY') {
+      if (this.playing) this.toggleFollow();
+      return;
+    }
+    if (code === 'KeyP' || code === 'F9') {
+      e.preventDefault();
+      if (this.playing) net.send({ t: 'pause' });
+      return;
+    }
+    if (!this.playing) return;
+    const ability = keys.abilities.indexOf(code);
+    if (ability >= 0) {
+      e.preventDefault();
+      this.press({ k: 'a', s: ability }, e);
+    } else if (code in ITEM_KEYS) {
+      e.preventDefault();
+      this.press({ k: 'i', s: ITEM_KEYS[code] }, e);
+    } else {
+      switch (code) {
+        case 'KeyT':
+          if (e.shiftKey && this.canLevel(4)) net.order('level', { s: 4 });
+          else this.press({ k: 'tp' }, e);
+          break;
+        case keys.attack: if (g.state.hero) this.targeting = { attack: true }; break;
+        case keys.stop: this.targeting = null; net.order('stop', {}); break;
+        case 'KeyH': this.targeting = null; net.order('hold', {}); break;
+        case 'KeyB': hud.shop.toggle(); break;
+        case 'KeyC': net.order('courier', {}); break;
+        case 'KeyG': net.order('glyph', {}); break;
+        case 'KeyO': if (this.canLevel(4)) net.order('level', { s: 4 }); break;
+        default:
+      }
+    }
+  }
+
+  // --- per frame ---------------------------------------------------------------------------------------------------------------
+
+  /** Show the hero. Afterwards the camera is free again, unless it is set to follow. */
+  goToHero() { this.homeUntil = performance.now() + HOMING; }
+
+  lookAt(x, y) {
+    this.homeUntil = 0;
+    Object.assign(this.g.renderer.cam, { x, y });
+  }
+
+  toggleFollow() {
+    const { g } = this;
+    const on = !g.settings.lockCamera;
+    g.setSetting('lockCamera', on);
+    g.hud.toast(on ? 'The camera follows your hero. Press Y to free it' : 'The camera is free. Space goes back to your hero');
+  }
+
+  moveCamera(dt) {
+    const { state, renderer, settings } = this.g;
+    const { cam, view } = renderer;
+    const { hero } = state;
+    cam.zoom += (this.zoom - cam.zoom) * Math.min(1, dt * 12);
+
+    // Back to life: show the hero. Through a portal: go along if the player was looking at the hero.
+    if (hero) {
+      const from = this.heroAt;
+      const seen = from && from.x > view.x0 && from.x < view.x1 && from.y > view.y0 && from.y < view.y1;
+      if (!from || (seen && Math.hypot(hero.px - from.x, hero.py - from.y) > FAR)) this.goToHero();
+      this.heroAt = { x: hero.px, y: hero.py };
+    } else this.heroAt = null;
+
+    let dx = 0;
+    let dy = 0;
+    const { pan } = layoutOf(settings);
+    for (const k of this.keys) {
+      if (!pan[k]) continue;
+      dx += pan[k][0];
+      dy += pan[k][1];
+    }
+    if (dx || dy || this.drag || this.minimapHeld) this.homeUntil = 0; // the player takes over
+
+    const watched = state.you < 0 && this.follow >= 0 ? state.heroOf(this.follow) : null;
+    const follow = settings.lockCamera || this.keys.has('Space') || performance.now() < this.homeUntil;
+    const target = watched ?? (follow ? hero : null);
+    if (settings.edgePan && !this.away && !target && !this.drag && !this.minimapHeld) {
+      const edge = this.inside ? EDGE : 2; // panels reach down to the edge: do not slide away while one is used
+      if (this.mx <= edge) dx -= 1;
+      else if (this.mx >= innerWidth - edge) dx += 1;
+      if (this.my <= edge) dy -= 1;
+      else if (this.my >= innerHeight - edge) dy += 1;
+    }
+    if (dx || dy) {
+      if (watched) this.follow = -1;
+      this.panning = Math.min(1, Math.max(0.4, this.panning) + dt * 3.5); // a short tap moves only a little
+      const step = (PAN_SPEED * settings.panSpeed * this.panning * dt) / cam.zoom / Math.hypot(dx, dy);
+      cam.x += dx * step;
+      cam.y += dy * step;
+    } else this.panning = 0;
+    if (this.minimapHeld) {
+      cam.x = this.minimapHeld.x;
+      cam.y = this.minimapHeld.y;
+    } else if (target && !this.drag && !dx && !dy) {
+      const y = target.py + 62 / renderer.scale; // keep the hero clear of the bottom panel
+      const k = Math.hypot(target.px - cam.x, y - cam.y) > FAR ? 1 : 1 - Math.exp(-dt * 14);
+      cam.x += (target.px - cam.x) * k;
+      cam.y += (y - cam.y) * k;
+    }
+    const room = renderer.limits();
+    cam.x = clamp(cam.x, room.x0, room.x1);
+    cam.y = clamp(cam.y, room.y0, room.y1);
+    renderer.updateScale();
+  }
+
+  update(dt) {
+    const { g } = this;
+    const { state, renderer } = g;
+    this.moveCamera(dt);
+    this.pick();
+
+    // holding the right button keeps steering the hero
+    if (this.rightHeld && performance.now() > this.rightHeld && this.inside && state.hero) {
+      const p = this.mouseWorld();
+      if (!this.lastMove || Math.hypot(p.x - this.lastMove[0], p.y - this.lastMove[1]) > 25) {
+        g.net.order('move', { x: Math.round(p.x), y: Math.round(p.y) });
+        this.lastMove = [p.x, p.y];
+      }
+      this.rightHeld = performance.now() + 110;
+    }
+
+    // cursor
+    let cur = 'normal';
+    if (this.targeting) cur = this.targeting.attack || this.targeting.info.on === 'enemy' ? 'aim' : 'target';
+    else if (this.hover && state.you >= 0 && this.hover.team !== state.team && this.hover.kind !== K.RUNE && !this.hover.has(F.INVULN)) cur = 'attack';
+    if (cur !== this.cursor) {
+      this.cursor = cur;
+      renderer.cv.style.cursor = CURSORS[cur];
+    }
+  }
+
+  // --- aiming ----------------------------------------------------------------------------------------------------------------------
+
+  /** What to show on the ground while the player aims. The renderers know how to draw it. */
+  shapes() {
+    const { state } = this.g;
+    const h = state.hero;
+    const t = this.targeting ?? (this.preview ? { info: this.info(this.preview), preview: true } : null);
+    if (!h || !t) return [];
+    const at = { x: h.px, y: h.py };
+    const ring = (r, color) => ({ kind: 'ring', ...at, r, color });
+    if (t.attack) return [ring((state.me.st?.[12] ?? 150) + h.radius, '#ff8a6a')];
+    const { info } = t;
+    if (!info) return [];
+    const out = [];
+    const reach = info.range + (info.target === 'unit' ? h.radius : 0);
+    if (info.range && info.target !== 'dir') out.push(ring(reach, '#8fe6ff'));
+    if (t.preview) {
+      if (!info.range && info.radius) out.push(ring(info.radius, info.color));
+      if (info.target === 'dir') out.push(ring(info.range, '#8fe6ff'));
+      return out;
+    }
+    if (!this.inside) return out;
+    const p = this.mouseWorld();
+    const a = Math.atan2(p.y - h.py, p.x - h.px);
+    if (info.target === 'unit') {
+      const u = this.aim(info, p.x, p.y);
+      if (!u) return out;
+      const color = u.team === state.team ? '#7dff8a' : '#ff5a42';
+      const far = Math.hypot(u.px - h.px, u.py - h.py) > reach + u.radius;
+      out.push({ kind: 'line', ...at, x2: u.px, y2: u.py, color, opacity: far ? 0.35 : 0.8 }, { kind: 'lock', x: u.px, y: u.py, r: u.radius + 20, color });
+      if (info.radius) out.push({ kind: 'area', x: u.px, y: u.py, r: info.radius, color: info.color });
+    } else if (info.target === 'point') {
+      out.push({ kind: 'area', ...p, r: info.radius || 70, color: info.color });
+      if (info.id === 'tp') out.push({ kind: 'portal', ...p, color: '#ffe9a0' });
+      else if (info.range && Math.hypot(p.x - h.px, p.y - h.py) > info.range) out.push({ kind: 'line', ...at, x2: p.x, y2: p.y, color: '#ffffff', opacity: 0.35, dash: true });
+    } else if (info.target === 'dir') {
+      if (info.cone) out.push({ kind: 'cone', ...at, a, r: info.range, half: (info.cone / 360) * Math.PI, color: info.color });
+      else out.push({ kind: 'arrow', ...at, a, r: info.range, w: info.width / 2, color: info.color });
+    }
+    return out;
+  }
+}

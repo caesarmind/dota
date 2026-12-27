@@ -1,0 +1,148 @@
+# LANcients
+
+A 5v5 lane battle in 3D, in the style of DOTA. It runs in the browser, one computer on your network hosts it, and bots fill
+the empty seats. There is nothing to install except [Node.js](https://nodejs.org) 20 or newer: no packages, no build step. Players only
+need a mouse, a keyboard and a browser from 2023 or later.
+
+![A team fight](docs/fight.jpg)
+
+## Play on your own
+
+In this folder:
+
+```bash
+node server/index.js
+```
+
+Open <http://localhost:8080>, pick a hero and press **Play against bots**. This also works from inside WSL with a browser on Windows.
+
+New to this kind of game? Tick *Buy items for me* and *Learn abilities for me* in the lobby, and choose *Easy* bots.
+
+## Play over LAN
+
+| The host uses | Start the game with |
+|---|---|
+| Windows | double-click `play-lan.cmd` (needs Node for Windows) |
+| Windows, from a WSL terminal | `./play-lan.sh` (runs the same Windows version of Node) |
+| Linux, macOS | `node server/index.js` |
+
+1. The first time, Windows asks whether Node.js may be reached from the network. **Allow it.** If your network is marked as
+   "public" in Windows, allow public networks too.
+2. The window and the lobby show the address for your friends, for example `http://192.168.1.20:8080`. They open it in a browser.
+3. Everybody takes a seat and picks a hero. The first person in the lobby is the host and starts the match. Bots can fill the gaps.
+
+**Friends cannot connect?** Windows remembers a "Cancel" in that first question as "block". Open *Windows Security > Firewall &
+network protection > Allow an app through firewall > Change settings* and tick both boxes for *Node.js JavaScript Runtime*.
+Guest Wi-Fi networks often keep computers apart on purpose; use the normal network.
+
+**Why not simply `node server/index.js` in WSL?** WSL2 usually sits behind its own virtual network. Your own computer can reach it, others cannot.
+
+The game has no passwords and no encryption. Use it in networks you trust and do not open the port to the internet.
+
+To use another port, add `--port=9000` to any of the commands above.
+
+## How to play
+
+Destroy the enemy Ancient. Creeps march down three lanes; towers shoot whoever comes close, so let your creeps go first.
+The **last hit** on a creep gives gold, being near a dying enemy gives experience. Spend gold in the shop, learn an ability on every level.
+
+| Key | What it does |
+|---|---|
+| `W` `A` `S` `D` or arrow keys | Move the camera. So do the edges of the screen and the minimap |
+| `Space` / `Y` | Back to your hero / let the camera follow your hero all the time |
+| Mouse wheel | Zoom. Press it and drag to pull the map |
+| Right-click | Move, or attack an enemy |
+| `X` + click | Walk there and attack everything on the way |
+| `Z` / `H` | Stop / hold position |
+| `Q` `E` `F` `R` | Abilities, then click the target. Press twice to cast on yourself |
+| `Shift` + ability | Learn or improve it (or click the **+**) |
+| `1` to `6` | Use an item |
+| `T` | Town Portal: teleport to an allied building. Press twice to go home |
+| `B` | Shop. Right-click an item to buy it |
+| `C` | Send the courier with the items from your stash |
+| `G` | Fortify all buildings for a few seconds |
+| `Shift` + click | Queue an order |
+| `Alt` + click | Ping the map. Bots come to help |
+| `Tab` / `Enter` | Scoreboard / team chat (`Shift` + `Enter`: everyone) |
+| `P` / `Esc` | Pause / menu |
+
+Used to the keys of DOTA? Choose *DOTA keys* in the menu (`Esc`): abilities on `Q` `W` `E` `R`, attack on `A`, stop on `S`, and the arrow
+keys for the camera. The menu also has a slider for the camera speed.
+
+If your connection drops, just wait or reload the page: you get your hero back. A bot plays it while you are away.
+People who join late can watch, or take over a bot.
+
+## Picture and sound
+
+Open the menu with `Esc`, or with *Menu* in the lobby.
+
+| Picture | What it means |
+|---|---|
+| *Automatic* | Starts with what fits your graphics card, and goes down a step if the game stutters. This is the default |
+| *3D, all details* / *medium* / *fast* | Less of everything from left to right: resolution, shadows, grass, leaves, glow |
+| *Flat map* / *Flat map, fast* | The view from straight above. Also takes over by itself where a browser or graphics card cannot do 3D |
+
+There are sliders for the music, the effects and the voices. If the heroes talk too much, switch off *Heroes talk*. *Spoken announcements* use a voice of
+your operating system, and only one that works without the internet.
+
+## What is in it
+
+- 12 heroes from Dota with four abilities each, up to level 25: Axe, Pudge, Sven, Earthshaker, Juggernaut, Sniper, Phantom Assassin, Drow Ranger,
+  Crystal Maiden, Lina, Lion and Omniknight. Every one is a 3D figure with its own movements, weapon sounds and voice
+- 86 items from Dota, half of them built from others, with a suggested plan for every hero
+- Three lanes with towers and barracks, 16 jungle camps, runes, and Roshan, whose slayer gets a second life
+- A river, two forests that look and sound different, sun and moon with shadows, spells that light up their surroundings
+- Music that follows the match: calm by day and by night, drums when heroes fight near you
+- Fog of war, day and night, wards, invisibility and detection. The server never sends you what your team cannot see
+- Couriers, town portals, buyback, denying, super and mega creeps
+- Everybody walks around units that stand in the way
+- Bots that lane, last-hit, deny, fight, push, defend, hunt Roshan, shop and place wards, in four levels. *Brutal* is the only level that gets
+  a bonus: 30% more gold and experience
+
+| Speed | Gold / experience | Buildings crumble from | Usual length |
+|---|---|---|---|
+| Classic | ×1 / ×1 | minute 40 | 33-43 minutes |
+| Quick | ×1.35 / ×1.45 | minute 40 | 30-39 minutes |
+| Turbo | ×2 / ×2.2 | minute 15 | 21-27 minutes |
+
+Half of all test matches between normal bots ended within these times. Once buildings crumble, they take more damage every minute, so no
+match goes on forever.
+
+**Not in it:** high ground (hills are only decoration), draft modes and bans, talents, neutral items, replays, saved statistics, touch controls. One server hosts one match at a time.
+
+## For developers
+
+The server simulates the whole match 30 times per second and sends each team only what it sees. Browsers send orders and draw.
+
+| Folder | Content |
+|---|---|
+| `shared/` | Numbers and rules both sides need: heroes, abilities, items, map. Start here to change the balance |
+| `server/` | Web server, WebSocket, lobby, running match. `server/sim/` is the simulation and the bots |
+| `client/` | Interface and input. `view3d.js` and `magic.js` draw the match and the spells in 3D on top of a small WebGL2 renderer in `client/gl/`; `renderer.js` and `fx.js` are the flat map |
+| `client/sound/` | Makes every sound, voice and piece of music when the page opens. There are no audio files. `client/audio.js` decides what to play |
+| `test/` | `node --test "test/*.test.js"` runs all tests |
+| `tools/sculpt/` | Describes all 3D models. After a change, `node tools/build-models.js` writes them to `client/models.bin` (about 11 seconds on 16 cores) |
+| `tools/` | `node tools/simulate.js` plays a bot match in the terminal, `tools/batch.sh 192 hard` plays many on all cores and prints win rates |
+
+To add a hero, describe it in `shared/heroes.js`, put the behaviour of its abilities in `server/sim/skills.js`, tell bots when to use them in
+`server/sim/botskills.js`. Then give it a body in `tools/sculpt/heroes/`, add it to `tools/sculpt/index.js` and run `node tools/build-models.js <name>`. The flat map
+draws it with `client/sprites.js`. Its weapon sounds are in `client/audio.js`, its lines in `client/sound/lines.js`, its voice in `client/sound/voice.js`.
+
+In the code the heroes have short names of their own: `korgath` is Axe, `morg` Pudge, `aldric` Sven, `terrok` Earthshaker, `ryuken` Juggernaut, `boltz` Sniper,
+`vesper` Phantom Assassin, `sylara` Drow Ranger, `elsyn` Crystal Maiden, `ignia` Lina, `maleth` Lion, `thalia` Omniknight. What players see is in
+`shared/heroes.js`: to rename a hero or an ability, change its `name` there. Items work the same way in `shared/items.js`.
+Roshan (`behemoth`) and the forest creatures have their names in `server/sim/creeps.js`, the teams in `shared/constants.js` (`DAWN` is the Radiant, `DUSK`
+the Dire).
+
+While the server runs, <http://localhost:8080/client/viewer.html> shows every model from all sides, with its movements. [docs/3d-options.md](docs/3d-options.md) explains why the 3D
+view was built this way.
+
+## Credits
+
+- Heroes, abilities, items, teams and creatures are named and shaped after those of Dota, which began as a free map for Warcraft III. They belong to their
+  owners (Dota is a trademark of Valve), so keep this game for yourself and your friends, and rename them before you publish or sell it
+- All models, sounds and music are made by the code in this folder. Nothing is copied from Dota or Warcraft III
+- Icons by Lorc, Delapouite and contributors from [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Fonts [Cinzel](https://github.com/NDISCOVER/Cinzel) and [Barlow Condensed](https://github.com/jpt/barlow), [SIL Open Font License 1.1](https://openfontlicense.org), licence texts in `client/fonts/`
+
+An independent hobby project, not affiliated with Valve.

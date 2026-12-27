@@ -1,0 +1,103 @@
+// Small canvas helpers shared by the renderers.
+import { ICONS } from './icons.js';
+
+export const TAU = Math.PI * 2;
+
+export function makeCanvas(w, h = w) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+export const rgb = (r, g, b, a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`;
+
+export function hexToRgb(hex) {
+  const v = parseInt(hex.slice(1), 16);
+  return hex.length === 4 ? [((v >> 8) & 15) * 17, ((v >> 4) & 15) * 17, (v & 15) * 17] : [v >> 16, (v >> 8) & 255, v & 255];
+}
+
+/** Lighten (k > 0) or darken (k < 0) a hex colour. */
+export function shade(hex, k) {
+  const t = k > 0 ? 255 : 0;
+  const a = Math.abs(k);
+  const [r, g, b] = hexToRgb(hex).map((v) => Math.round(v + (t - v) * a));
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+}
+
+export function alpha(hex, a) {
+  const [r, g, b] = hexToRgb(hex);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+export function circle(c, x, y, r) {
+  c.beginPath();
+  c.arc(x, y, Math.max(0, r), 0, TAU);
+}
+
+export function ellipse(c, x, y, rx, ry, rot = 0) {
+  c.beginPath();
+  c.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), rot, 0, TAU);
+}
+
+export function poly(c, pts) {
+  c.beginPath();
+  c.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+  c.closePath();
+}
+
+const glows = new Map();
+/** Cached soft light sprite; draw it additively. */
+export function glowSprite(color) {
+  let g = glows.get(color);
+  if (!g) {
+    g = makeCanvas(64);
+    const c = g.getContext('2d');
+    const grad = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, alpha(color, 1));
+    grad.addColorStop(0.25, alpha(color, 0.55));
+    grad.addColorStop(0.6, alpha(color, 0.14));
+    grad.addColorStop(1, alpha(color, 0));
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 64, 64);
+    glows.set(color, g);
+  }
+  return g;
+}
+
+export function glow(c, x, y, r, color, a = 1) {
+  if (a <= 0 || r <= 0) return;
+  const prev = c.globalCompositeOperation;
+  const pa = c.globalAlpha;
+  c.globalCompositeOperation = 'lighter';
+  c.globalAlpha = pa * Math.min(1, a);
+  c.drawImage(glowSprite(color), x - r, y - r, r * 2, r * 2);
+  c.globalAlpha = pa;
+  c.globalCompositeOperation = prev;
+}
+
+const paths = new Map();
+/** Path2D of an icon in a 512x512 box. */
+export function iconPath(name) {
+  let p = paths.get(name);
+  if (!p) {
+    p = new Path2D(ICONS[name] ?? '');
+    paths.set(name, p);
+  }
+  return p;
+}
+
+export function drawIcon(c, name, x, y, size, color) {
+  c.save();
+  c.translate(x - size / 2, y - size / 2);
+  c.scale(size / 512, size / 512);
+  c.fillStyle = color;
+  c.fill(iconPath(name));
+  c.restore();
+}
+
+/** Inline SVG markup for the HUD. */
+export function iconSvg(name, cls = '') {
+  return `<svg class="ico ${cls}" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="${ICONS[name] ?? ''}"/></svg>`;
+}

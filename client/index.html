@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LANcients</title>
+<link rel="icon" href="/client/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/client/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/client/style.css">
+</head>
+<body>
+<canvas id="stage" hidden></canvas>
+<canvas id="view"></canvas>
+
+<div id="hud" hidden>
+  <div id="topbar">
+    <div class="faces" id="faces0"></div>
+    <div id="clock">
+      <span class="score t0" id="score0">0</span>
+      <div class="when"><b id="time">0:00</b><i id="daynight"></i></div>
+      <span class="score t1" id="score1">0</span>
+    </div>
+    <div class="faces" id="faces1"></div>
+  </div>
+  <div id="corner"></div>
+  <div id="inspect" hidden></div>
+  <div id="feed"></div>
+  <div id="announce"></div>
+  <div id="toasts"></div>
+  <div id="chat">
+    <div id="chatlog"></div>
+    <form id="chatform" hidden autocomplete="off"><span id="chatto"></span><input id="chatinput" maxlength="200" aria-label="Chat message"></form>
+  </div>
+  <div id="bottom">
+    <div id="mapbox"><canvas id="minimap" width="480" height="480"></canvas></div>
+    <div id="mid">
+      <div id="buffs"></div>
+      <div id="panel"></div>
+    </div>
+    <div id="purse"></div>
+  </div>
+  <div id="shop" hidden data-tipside="left"></div>
+  <div id="board" hidden></div>
+  <div id="center"></div>
+</div>
+
+<div id="lobby" hidden></div>
+<div id="end" class="overlay" hidden></div>
+<div id="menu" class="overlay" hidden></div>
+<div id="help" class="overlay" hidden></div>
+<div id="offline" class="overlay" hidden><div class="box small"><h2>Connection lost</h2><p>Trying to reconnect. Your hero is kept for you.</p></div></div>
+<div id="loading"><h1 class="logo">LANcients</h1><div class="bar"><i></i></div><p>Growing forests</p></div>
+<noscript>LANcients needs JavaScript.</noscript>
+<script type="module" src="/client/main.js"></script>
+</body>
+</html>

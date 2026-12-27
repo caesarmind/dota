@@ -1,0 +1,283 @@
+// The waiting room: seats, hero selection, bots, chat.
+import { SPEEDS, TEAM_NAMES, TEAM_SIZE } from '/shared/constants.js';
+import { ABILITIES, HEROES, HERO_IDS } from '/shared/heroes.js';
+import { $, cls, copy, el, esc, text } from './dom.js';
+import { iconSvg } from './draw.js';
+import { layoutOf, letter } from './keys.js';
+import { heroPortrait } from './sprites.js';
+import { ATTR, describe } from './tooltip.js';
+
+const DIFFS = [
+  ['easy', 'Easy', 'Slow reactions, poor aim'], ['normal', 'Normal', 'Makes mistakes'], ['hard', 'Hard', 'Quick and accurate'],
+  ['brutal', 'Brutal', 'As hard, and earns 30% more gold and experience'],
+];
+const MOTTO = ['Hold the river, take the castle', 'The night belongs to us'];
+
+export class Lobby {
+  constructor(g) {
+    this.g = g;
+    this.root = $('#lobby');
+    this.data = null;
+    this.id = 0;
+    this.shown = null; // hero whose details are visible
+    this.diff = g.settings.botLevel;
+    this.build();
+  }
+
+  build() {
+    const { g } = this;
+    const { net } = g;
+    this.name = el('input.name', { maxLength: 18, value: g.settings.name, ariaLabel: 'Your name', placeholder: 'Your name', spellcheck: false });
+    const rename = () => {
+      const v = this.name.value.trim();
+      if (!v || v === g.settings.name) return;
+      g.setSetting('name', v);
+      net.send({ t: 'name', name: v });
+    };
+    this.name.onchange = rename;
+    this.name.onkeydown = (e) => { if (e.key === 'Enter') this.name.blur(); };
+    this.quick = el('button.main.huge', { onclick: () => this.quickPlay(), html: `${iconSvg('crossed-swords')}<span>Play against bots</span>` });
+    this.level = this.choice(DIFFS.map(([v, l, tip]) => [v, l, '', `Bots: ${tip}`]), () => this.diff, (v) => {
+      this.diff = v;
+      g.setSetting('botLevel', v);
+      if (this.isHost && this.data.seats.flat().some((s) => s?.bot)) for (const [t, team] of this.data.seats.entries()) team.forEach((s, i) => { if (s?.bot) net.send({ t: 'bot', team: t, slot: i, diff: v }); });
+      this.render();
+    });
+    this.speed = this.choice(Object.entries(SPEEDS).map(([v, s]) => [v, s.label, s.length, `Gold ×${s.goldMul}, experience ×${s.xpMul}, buildings crumble from minute ${s.siegeAt / 60}`]), () => this.data?.speed, (v) => net.send({ t: 'speed', v }));
+    this.teams = [0, 1].map((t) => el(`section.team.t${t}`));
+    this.startBtn = el('button.main', { onclick: () => net.send({ t: 'start' }) }, 'Start match');
+    this.fillBtn = el('button', { onclick: () => net.send({ t: 'fill', diff: this.diff }), html: `${iconSvg('vintage-robot')}<span>Fill with bots</span>` });
+    this.clearBtn = el('button', { onclick: () => net.send({ t: 'clear' }) }, 'Remove bots');
+    this.hint = el('p.hint');
+    this.heroes = el('div.heroes', {}, ...HERO_IDS.map((id) => {
+      const n = el('button.hero', { ariaLabel: HEROES[id].name, onclick: () => this.pick(id) }, el('img', { src: heroPortrait(id, 160), alt: '' }), el('span', {}, HEROES[id].name));
+      n.dataset.id = id;
+      n.style.setProperty('--c', ATTR[HEROES[id].attr][1]);
+      n.onmouseenter = () => this.show(id);
+      return n;
+    }));
+    this.random = el('button', { onclick: () => net.send({ t: 'hero', id: null }), html: `${iconSvg('perspective-dice-six')}<span>Random hero</span>` });
+    this.info = el('div.heroinfo');
+    this.stand = el('canvas.stand', { hidden: true });
+    this.card = el('div.herocard', {}, this.info, this.stand);
+    this.invite = el('div.invite');
+    this.online = el('div.online');
+    this.log = el('div.log');
+    this.input = el('input', { maxLength: 200, placeholder: 'Write to everyone', ariaLabel: 'Chat message' });
+    const form = el('form', { onsubmit: (e) => {
+      e.preventDefault();
+      if (this.input.value.trim()) net.send({ t: 'chat', text: this.input.value });
+      this.input.value = '';
+    } }, this.input);
+    const assist = (key, label) => {
+      const box = el('input', { type: 'checkbox', checked: g.settings[key], onchange: () => g.setSetting(key, box.checked) });
+      this.assistBoxes = { ...this.assistBoxes, [key]: box };
+      return el('label', {}, box, label);
+    };
+    this.root.append(
+      el('div.sheet', {},
+        el('header', {},
+          el('h1.logo', {}, 'LANcients'),
+          el('div.me', {}, el('label', {}, 'Name'), this.name),
+          el('div.go', {}, this.level, this.quick),
+          el('button.menubtn', { title: 'Volume, music, picture and keys', onclick: () => g.showMenu(true), html: `${iconSvg('cog')}<span>Menu</span>` })),
+        el('main', {},
+          el('div.left', {},
+            el('div.versus', {}, this.teams[0], this.teams[1]),
+            el('div.controls', {}, this.speed, this.fillBtn, this.clearBtn, this.startBtn),
+            this.hint),
+          el('div.right', {}, el('div.pickhead', {}, el('h2', {}, 'Choose your hero'), this.random), this.heroes, this.card,
+            el('div.assist', {}, el('b', {}, 'New to this kind of game?'), assist('autoBuy', 'Buy items for me'), assist('autoSkill', 'Learn abilities for me'),
+              el('button.link', { onclick: () => g.showHelp() }, 'Show controls')))),
+        el('footer', {}, this.invite, el('div.talk', {}, this.online, this.log, form))),
+    );
+  }
+
+  /** A row of mutually exclusive buttons. */
+  choice(options, get, set) {
+    const row = el('div.choice', {}, ...options.map(([v, label, small, title = '']) => el('button', { title, onclick: () => set(v) }, label, small ? el('small', {}, small) : null)));
+    row.refresh = (enabled) => [...row.children].forEach((n, i) => {
+      cls(n, 'on', get() === options[i][0]);
+      n.disabled = !enabled;
+    });
+    return row;
+  }
+
+  get isHost() { return !!this.data && this.data.host === this.id; }
+  get seat() {
+    for (const [t, team] of (this.data?.seats ?? []).entries()) {
+      const i = team.findIndex((s) => s && !s.bot && s.cid === this.id);
+      if (i >= 0) return { ...team[i], team: t, slot: i };
+    }
+    return null;
+  }
+
+  // --- actions ----------------------------------------------------------------------------------------
+
+  sitAnywhere() {
+    if (!this.data || this.seat) return;
+    const free = (t) => this.data.seats[t].filter((s) => !s || s.bot).length;
+    const team = free(0) >= free(1) ? 0 : 1;
+    const empty = this.data.seats[team].findIndex((s) => !s);
+    const slot = empty >= 0 ? empty : this.data.seats[team].findIndex((s) => s.bot);
+    if (slot >= 0) this.g.net.send({ t: 'sit', team, slot });
+  }
+
+  pick(id) {
+    this.show(id);
+    this.sitAnywhere();
+    this.g.net.send({ t: 'hero', id: this.seat?.hero === id ? null : id });
+    this.g.sound.unlock();
+    this.g.sound.play('click');
+    this.g.sound.greet(id);
+  }
+
+  quickPlay() {
+    this.g.sound.unlock();
+    this.sitAnywhere();
+    this.g.net.send({ t: 'fill', diff: this.diff });
+    this.g.net.send({ t: 'start' });
+  }
+
+  // --- drawing --------------------------------------------------------------------------------------------
+
+  open() {
+    this.root.hidden = false;
+    for (const [k, box] of Object.entries(this.assistBoxes)) box.checked = this.g.settings[k];
+    this.render();
+  }
+
+  close() { this.root.hidden = true; }
+
+  /** Called every frame while the lobby is open: the hero on the pedestal moves. */
+  frame(now, dt) {
+    const { renderer } = this.g;
+    if (this.stand.hidden === !!renderer.is3d) {
+      this.stand.hidden = !renderer.is3d;
+      cls(this.card, 'live', renderer.is3d);
+    }
+    if (this.stand.hidden || !this.shown) return;
+    const k = Math.min(devicePixelRatio || 1, 2);
+    const [w, h] = [Math.round(this.stand.clientWidth * k), Math.round(this.stand.clientHeight * k)];
+    if (!w || !h) return;
+    if (this.stand.width !== w || this.stand.height !== h) Object.assign(this.stand, { width: w, height: h });
+    renderer.showcase(this.stand, HEROES[this.shown], now, dt);
+  }
+
+  update(data) {
+    this.data = data;
+    if (!this.root.hidden) this.render();
+  }
+
+  show(id) {
+    if (this.shown === id) return;
+    this.shown = id;
+    const h = HEROES[id];
+    const keys = layoutOf(this.g.settings).abilities.map(letter);
+    this.info.replaceChildren(
+      el('div.title', {}, el('h3', {}, h.name), el('span', {}, h.title), el('em', { style: { color: ATTR[h.attr][1] } }, `${ATTR[h.attr][0]} · ${h.melee ? 'Melee' : 'Ranged'} · ${h.roles.filter((r) => r !== 'Ranged').join(', ')}`,
+        el('span.stars', { title: 'Difficulty' }, '●'.repeat(h.complexity) + '○'.repeat(3 - h.complexity)))),
+      el('p', {}, h.blurb),
+      el('ul', {}, ...h.abilities.map((a, i) => {
+        const d = ABILITIES[a];
+        return el('li', { html: `<span class="tile" style="--c:${d.color}">${iconSvg(d.icon)}</span><div><b>${keys[i]} · ${esc(d.name)}</b><p>${describe(d, 0)}</p></div>` });
+      })),
+    );
+  }
+
+  /** There are new portraits. */
+  setFaces() {
+    for (const n of this.heroes.children) n.firstChild.src = heroPortrait(n.dataset.id, 160);
+    this.render();
+  }
+
+  /** The keyboard layout was changed: show the new letters. */
+  setKeys() {
+    const id = this.shown;
+    this.shown = null;
+    if (id) this.show(id);
+  }
+
+  render() {
+    const { data, g } = this;
+    if (!data) return;
+    const host = this.isHost;
+    const mine = this.seat;
+    const taken = new Map();
+    for (const s of data.seats.flat()) if (s?.hero) taken.set(s.hero, s);
+    this.teams.forEach((box, t) => {
+      box.replaceChildren(el('h2', {}, TEAM_NAMES[t], el('small', {}, MOTTO[t])), ...Array.from({ length: TEAM_SIZE }, (_, i) => this.seatRow(data.seats[t][i], t, i, host, mine)));
+    });
+    for (const n of this.heroes.children) {
+      const s = taken.get(n.dataset.id);
+      const own = mine?.hero === n.dataset.id;
+      cls(n, 'mine', own);
+      cls(n, 'taken', !!s && !own && !s.bot);
+      n.disabled = !!s && !own && !s.bot;
+    }
+    this.random.hidden = !mine?.hero;
+    if (!this.shown) this.show(mine?.hero ?? HERO_IDS[0]);
+    this.level.refresh(host);
+    this.speed.refresh(host);
+    const humans = data.seats.flat().filter((s) => s && !s.bot).length;
+    const people = data.online.length;
+    this.quick.disabled = !host;
+    this.quick.hidden = !host || people > 1;
+    this.level.hidden = !host;
+    this.startBtn.disabled = !host || !data.seats.flat().some(Boolean);
+    this.startBtn.hidden = !host;
+    this.fillBtn.hidden = !host;
+    this.clearBtn.hidden = !host || !data.seats.flat().some((s) => s?.bot);
+    const hostName = data.online.find((o) => o.id === data.host)?.name ?? 'the host';
+    const sides = data.seats.map((s) => s.filter(Boolean).length);
+    text(this.hint, !host ? `${hostName} starts the match.`
+      : !mine ? 'Take a seat to play, or start without one to watch.'
+        : sides[0] === 0 || sides[1] === 0 ? 'One side is empty. Fill it with bots or wait for friends.'
+          : humans > 1 && sides[0] !== sides[1] ? 'The teams are uneven. Bots can fill the gaps.' : 'Ready when you are.');
+    this.online.replaceChildren(el('b', {}, `Online (${people})`), ...data.online.map((o) => el(`span${o.id === this.id ? '.self' : ''}`, {}, o.name, o.id === data.host ? el('small', {}, 'host') : null)));
+    const here = !/^(localhost|127\.|\[::1\])/.test(location.host);
+    const urls = here ? [location.origin] : (data.urls ?? []);
+    this.invite.replaceChildren(
+      el('b', {}, 'Play with friends'),
+      urls.length ? el('p', {}, 'Everyone on your network opens this address in a browser:') : el('p', {}, 'Other computers cannot reach this server yet. See "Play over LAN" in the README.'),
+      ...urls.slice(0, 2).map((u) => el('code', { title: 'Click to copy', onclick: async (e) => {
+        const node = e.currentTarget;
+        if (await copy(u)) g.toast('Address copied');
+        else getSelection().selectAllChildren(node); // ready for Ctrl+C
+      } }, u)),
+    );
+  }
+
+  seatRow(s, t, i, host, mine) {
+    const { net } = this.g;
+    const h = s?.hero ? HEROES[s.hero] : null;
+    const self = s && !s.bot && s.cid === this.id;
+    const row = el(`div.seat${self ? '.self' : ''}${s ? '' : '.free'}`);
+    row.append(h ? el('img', { src: heroPortrait(h.id, 96), alt: '' }) : el('span.noface', { html: iconSvg(s ? (s.bot ? 'vintage-robot' : 'person') : 'help') }));
+    if (!s) {
+      row.append(el('button.sit', { onclick: () => net.send({ t: 'sit', team: t, slot: i }) }, mine ? 'Move here' : 'Sit here'));
+      if (host) row.append(el('button.small', { onclick: () => net.send({ t: 'bot', team: t, slot: i, diff: this.diff }) }, '+ Bot'));
+      return row;
+    }
+    row.append(el('div.who', {}, el('b', {}, s.name), el('small', {}, h ? h.name : s.bot ? 'Random hero' : s.cid ? 'Choosing a hero' : 'Disconnected')));
+    if (s.bot) {
+      if (host) {
+        row.append(
+          el('button.small', { title: 'Change difficulty', onclick: () => {
+            const k = DIFFS.findIndex(([d]) => d === s.bot);
+            net.send({ t: 'bot', team: t, slot: i, diff: DIFFS[(k + 1) % DIFFS.length][0] });
+          } }, DIFFS.find(([d]) => d === s.bot)[1]),
+          el('button.small', { title: 'Remove bot', onclick: () => net.send({ t: 'bot', team: t, slot: i, diff: null }) }, '×'),
+        );
+      } else row.append(el('small.tagline', {}, `${s.bot} bot`));
+      if (!mine || mine.team !== t) row.append(el('button.small', { title: 'Take this seat', onclick: () => net.send({ t: 'sit', team: t, slot: i }) }, 'Sit'));
+    } else if (self) row.append(el('button.small', { onclick: () => net.send({ t: 'sit', team: -1 }) }, 'Leave'));
+    return row;
+  }
+
+  chat(m) {
+    this.log.append(el(`p${m.sys ? '.sys' : ''}`, {}, m.sys ? null : el('b', {}, `${m.from}: `), m.text));
+    while (this.log.children.length > 40) this.log.firstElementChild.remove();
+    this.log.scrollTop = this.log.scrollHeight;
+  }
+}
