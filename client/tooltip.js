@@ -5,6 +5,9 @@ import { ABILITIES, ATTRIBUTE_BONUS, HEROES, requiredHeroLevel } from '/shared/h
 import { BUILDS_INTO, ITEMS, PROP_LABELS } from '/shared/items.js';
 import { iconSvg } from './draw.js';
 import { esc } from './dom.js';
+import { keyFor } from './keys.js';
+
+let settings = {}; // of the player: some tips name keys
 
 const TARGET = { none: 'No target', unit: 'Unit target', point: 'Ground target', dir: 'Direction', passive: 'Passive', toggle: 'Toggle', autocast: 'Toggle, modifies attacks' };
 const ON = { enemy: 'enemies', ally: 'allies', any: 'allies and enemies', enemyOrSelf: 'enemies or yourself' };
@@ -29,8 +32,9 @@ export function describe(d, level) {
 
 function abilityTip(id, level) {
   if (id === 'tp') {
+    const key = keyFor(settings, 'tp');
     return `<header>${badge('magic-portal', '#ffd76a')}<div><h4>Town Portal</h4><small>Ground target</small></div></header>
-      <p>Channel for <b>${TP_CHANNEL}</b>s to teleport next to an allied building near the chosen spot. Click the minimap or the ground. Press <kbd>T</kbd> twice to go home.</p>
+      <p>Channel for <b>${TP_CHANNEL}</b>s to teleport next to an allied building near the chosen spot. Click the minimap or the ground. ${key ? `Press <kbd>${esc(key)}</kbd>` : 'Click this button'} twice to go home.</p>
       <dl><dt>Cooldown</dt><dd><b>${TP_COOLDOWN}</b>s</dd><dt>Mana</dt><dd><b>50</b></dd></dl>`;
   }
   if (id === 'attributes') {
@@ -89,7 +93,8 @@ export function tipHtml(tip) {
 }
 
 /** Install the hover handler for the whole page. */
-export function setupTooltips() {
+export function setupTooltips(s) {
+  settings = s;
   const box = document.createElement('div');
   box.id = 'tip';
   document.body.append(box);

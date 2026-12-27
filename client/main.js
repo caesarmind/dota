@@ -4,11 +4,12 @@ import { TEAM_NAMES, WORLD } from '/shared/constants.js';
 import { fmtTime } from '/shared/util.js';
 import { ITEMS } from '/shared/items.js';
 import { Sound } from './audio.js';
+import { Controls } from './controls.js';
 import { $, el, text } from './dom.js';
 import { iconSvg } from './draw.js';
 import { Hud, PLAYER_COLORS } from './hud.js';
 import { Input } from './input.js';
-import { LAYOUTS, layoutOf, letter } from './keys.js';
+import { LAYOUTS, cleanBinds, keyFor, keysOf, label, panKeys } from './keys.js';
 import { Lobby } from './lobby.js';
 import { Net } from './net.js';
 import { Renderer } from './renderer.js';
@@ -18,7 +19,7 @@ import { Terrain } from './terrain.js';
 import { setupTooltips } from './tooltip.js';
 
 const DEFAULTS = {
-  name: '', keys: 'wasd', quickCast: false, lockCamera: false, edgePan: true, panSpeed: 1, autoAttack: true, autoBuy: false, autoSkill: false, autoCourier: true,
+  name: '', keys: 'wasd', binds: {}, quickCast: false, lockCamera: false, edgePan: true, panSpeed: 1, autoAttack: true, autoBuy: false, autoSkill: false, autoCourier: true,
   lastHit: true, rightDeny: true, shake: true, volume: 0.5, music: 0.6, effects: 0.7, voices: 0.7, announcer: true, talk: true, picture: 'auto', botLevel: 'normal',
 };
 const STORE = 'lancients.settings';
@@ -37,7 +38,7 @@ function loadSettings() {
   } catch {
     // start with defaults
   }
-  const out = { ...DEFAULTS, ...saved, version: VERSION };
+  const out = { ...DEFAULTS, ...saved, binds: cleanBinds(saved.binds), version: VERSION };
   if (!out.name) out.name = `${NAMES[Math.floor(Math.random() * NAMES.length)]} ${Math.floor(Math.random() * 90 + 10)}`;
   return out;
 }
@@ -61,10 +62,11 @@ class Game {
     await this.chooseView((k) => { fill.style.width = `${Math.round(k * 100)}%`; });
     await document.fonts.ready;
     this.net = new Net(() => this.settings.name, this.handlers());
+    this.controls = new Controls(this);
     this.input = new Input(this);
     this.hud = new Hud(this);
     this.lobby = new Lobby(this);
-    setupTooltips();
+    setupTooltips(this.settings);
     addEventListener('beforeunload', (e) => {
       if (this.state && !this.state.ended && this.state.you >= 0) e.preventDefault();
     });
@@ -197,6 +199,7 @@ class Game {
     this.lobby.close();
     $('#end').hidden = true;
     $('#menu').hidden = true;
+    this.controls.close();
     this.input.reset();
     this.hud.start();
     if (!again) {
@@ -211,8 +214,10 @@ class Game {
         const { state } = this;
         setTimeout(() => { if (this.state === state) this.sound.talk(state.hero, 'start'); }, 4600);
       }
-      const { panText } = layoutOf(this.settings);
-      this.hud.chat.add({ sys: 1, text: `${panText} or the edges of the screen move the camera. ${m.you >= 0 ? 'Space goes back to your hero, Y follows it.' : 'Click a portrait at the top to follow a hero.'}` });
+      const pan = panKeys(this.settings).map((k) => k.join(' '));
+      const [home, follow] = ['home', 'follow'].map((a) => keyFor(this.settings, a));
+      const hero = [home && `${home} goes back to your hero.`, follow && `${follow} follows it.`].filter(Boolean).join(' ');
+      this.hud.chat.add({ sys: 1, text: `${pan.length ? `${pan.join(', ')} or the` : 'The'} edges of the screen move the camera. ${m.you >= 0 ? hero : 'Click a portrait at the top to follow a hero.'}` });
     }
     if (m.you >= 0) for (const k of Object.keys(SERVER_OPTIONS)) this.sendOption(k);
   }
@@ -223,6 +228,7 @@ class Game {
     this.hud.stop();
     $('#end').hidden = true;
     $('#menu').hidden = true;
+    this.controls.close();
     this.renderer.cv.style.cursor = '';
     this.input.cursor = '';
     this.lobby.open();
@@ -242,7 +248,8 @@ class Game {
       this.tooSlow = false;
       this.chooseView();
     }
-    if (k === 'keys') {
+    if (k === 'keys' || k === 'binds') {
+      this.input.release();
       this.hud.setKeys();
       this.lobby.setKeys();
     }
@@ -321,12 +328,31 @@ class Game {
 
   /** Buttons to choose a keyboard layout. */
   layoutPicker(changed) {
-    return el('div.choice', {}, ...Object.entries(LAYOUTS).map(([id, l]) => el(`button${this.settings.keys === id ? '.on' : ''}`, {
-      onclick: () => {
-        this.setSetting('keys', id);
-        changed();
-      },
-    }, l.name, el('small', {}, `Abilities ${l.abilities.map(letter).join(' ')}`))));
+    return el('div.choice', {}, ...Object.entries(LAYOUTS).map(([id, l]) => {
+      const abilities = [0, 1, 2, 3].map((i) => keyFor({ ...this.settings, keys: id }, `ability${i}`, label) || '–');
+      return el(`button${this.settings.keys === id ? '.on' : ''}`, {
+        onclick: () => {
+          this.setSetting('keys', id);
+          changed();
+        },
+      }, l.name, el('small', {}, `Abilities ${abilities.join(' ')}`));
+    }));
+  }
+
+  toggle(key, title, note) {
+    const input = el('input', { type: 'checkbox', checked: this.settings[key], onchange: () => this.setSetting(key, input.checked) });
+    return el('label.opt', {}, input, el('span', {}, title, note ? el('small', {}, note) : null));
+  }
+
+  slider(key, title, min, max) {
+    const input = el('input', { type: 'range', min, max, step: 0.05, value: this.settings[key], oninput: () => this.setSetting(key, Number(input.value)) });
+    return el('label.opt', {}, el('span', {}, title), input);
+  }
+
+  /** Something was changed in the control settings, which lie on top of the other popups. */
+  refreshPopups() {
+    if (!$('#menu').hidden) this.showMenu(true);
+    if (!$('#help').hidden) this.showHelp();
   }
 
   showMenu(on) {
@@ -334,14 +360,8 @@ class Game {
     box.hidden = !on;
     if (!on) return;
     const s = this.settings;
-    const toggle = (key, label, note) => {
-      const input = el('input', { type: 'checkbox', checked: s[key], onchange: () => this.setSetting(key, input.checked) });
-      return el('label.opt', {}, input, el('span', {}, label, note ? el('small', {}, note) : null));
-    };
-    const slider = (key, label, min, max) => {
-      const input = el('input', { type: 'range', min, max, step: 0.05, value: s[key], oninput: () => this.setSetting(key, Number(input.value)) });
-      return el('label.opt', {}, el('span', {}, label), input);
-    };
+    const toggle = (...a) => this.toggle(...a);
+    const slider = (...a) => this.slider(...a);
     const picture = el('select', { onchange: () => this.setSetting('picture', picture.value) }, ...Object.entries(PICTURES).map(([v, l]) => el('option', { value: v, selected: s.picture === v }, l)));
     const close = () => { box.hidden = true; };
     box.replaceChildren(el('div.box', {},
@@ -349,9 +369,10 @@ class Game {
       el('div.opts', {},
         el('section', {}, el('h4', {}, 'Camera and keys'),
           this.layoutPicker(() => this.showMenu(true)),
+          el('button.wide', { onclick: () => this.controls.open() }, 'Change keys and mouse buttons'),
           slider('panSpeed', 'Camera speed', 0.4, 2),
           toggle('edgePan', 'Move the camera at the screen edges'),
-          toggle('lockCamera', 'Camera follows my hero', 'Key Y')),
+          toggle('lockCamera', 'Camera follows my hero', keyFor(s, 'follow') ? `Key: ${keyFor(s, 'follow')}` : '')),
         el('section', {}, el('h4', {}, 'Fighting'),
           toggle('quickCast', 'Quick cast', 'Abilities fire at the cursor without a second click'),
           toggle('autoAttack', 'Attack automatically when idle'),
@@ -371,7 +392,7 @@ class Game {
           toggle('shake', 'Camera shake'),
           el('label.opt', {}, el('span', {}, 'Picture'), picture))),
       el('div.buttons', {},
-        el('button', { onclick: () => this.showHelp() }, 'Controls'),
+        el('button', { onclick: () => this.showHelp() }, 'How to play'),
         this.state && this.lobby.isHost ? el('button.danger', { onclick: () => { if (confirm('End the match for everyone?')) this.net.send({ t: 'abort' }); } }, 'End match') : null,
         el('button.main', { onclick: close }, this.state ? 'Continue' : 'Close'))));
     box.onmousedown = (e) => { if (e.target === box) close(); };
@@ -379,27 +400,34 @@ class Game {
 
   showHelp() {
     const box = $('#help');
-    const l = layoutOf(this.settings);
-    const ab = l.abilities.map(letter);
-    const keys = (list) => el('dl', {}, ...list.flatMap(([k, v]) => [el('dt', {}, ...k.split(' ').map((q) => (q === '+' || q === 'to' ? ` ${q} ` : el('kbd', {}, q.replace('_', ' '))))), el('dd', {}, v)]));
+    const s = this.settings;
+    const k = (action) => keyFor(s, action);
+    // rows of [what to press, what it does]; without a key there is nothing to tell
+    const keys = (...rows) => el('dl', {}, ...rows.filter(([press]) => press.every(Boolean)).flatMap(([press, does]) => [
+      el('dt', {}, ...press.map((q) => (q === '+' || q === 'to' ? ` ${q} ` : el('kbd', {}, q)))), el('dd', {}, does)]));
+    const codes = keysOf(s).of;
+    const wheel = codes.zoomIn.includes('WheelUp') && codes.zoomOut.includes('WheelDown');
+    const items = [0, 1, 2, 3, 4, 5].map((i) => k(`item${i}`));
+    const ab = [0, 1, 2, 3].map((i) => k(`ability${i}`));
     const close = () => { box.hidden = true; };
     box.replaceChildren(el('div.box.wide', {},
       el('div.helphead', {}, el('h2', {}, 'How to play'), this.layoutPicker(() => this.showHelp())),
       el('p.goal', {}, 'Destroy the enemy Ancient. Creeps walk down three lanes; towers shoot whoever comes close, so let your creeps go first. The last hit on a creep gives you gold, being near gives experience. Spend the gold in the shop, and learn an ability whenever you gain a level.'),
       el('div.cols', {},
-        el('section', {}, el('h4', {}, 'Moving and fighting'), keys([
-          ['Right-click', 'Move, or attack an enemy'], [`${letter(l.attack)} + click`, 'Walk there and attack everything on the way'], [letter(l.stop), 'Stop'], ['H', 'Hold position'],
-          ['Shift + click', 'Queue the order'], ['Alt + click', 'Ping the map, bots come to help']])),
-        el('section', {}, el('h4', {}, 'Camera'), keys([
-          ...l.panKeys.map((k, i) => [k, i ? 'The same, use whichever you like' : 'Move over the map (or screen edges, minimap)']), ['Space', 'Back to your hero. Hold to stay with it'], ['Y', 'Always follow your hero, or stop following'],
-          ['Wheel', 'Zoom. Press it and drag to pull the map']])),
-        el('section', {}, el('h4', {}, 'Abilities and items'), keys([
-          [ab.join(' '), 'Abilities, then click the target'], [`Shift + ${ab[0]}`, 'Learn or improve an ability (or click +)'], [`${ab[0]} ${ab[0]}`, 'Twice: cast on yourself, if possible'],
-          ['1 to 6', 'Use the items in your slots'], ['T', 'Town Portal: teleport to an allied building; twice = home']])),
-        el('section', {}, el('h4', {}, 'Shop and team'), keys([
-          ['B', 'Shop. Right-click an item to buy it'], ['C', 'Send the courier with your stash'], ['G', 'Fortify all buildings'], ['Tab', 'Scoreboard'],
-          ['Enter', 'Team chat (Shift + Enter: everyone)'], ['P', 'Pause'], ['Esc', 'Cancel, menu']]))),
-      el('div.buttons', {}, el('small.credits', {}, 'Icons by Lorc, Delapouite and contributors, game-icons.net, CC BY 3.0'), el('button.main', { onclick: close }, 'Got it'))));
+        el('section', {}, el('h4', {}, 'Moving and fighting'), keys(
+          [['Right-click'], 'Move, or attack an enemy'], [[k('attack'), '+', 'click'], 'Walk there and attack everything on the way'], [[k('stop')], 'Stop'], [[k('hold')], 'Hold position'],
+          [['Shift', '+', 'click'], 'Queue the order'], [['Alt', '+', 'click'], 'Ping the map, bots come to help'])),
+        el('section', {}, el('h4', {}, 'Camera'), keys(
+          ...panKeys(s).map((list, i) => [list, i ? 'The same, use whichever you like' : 'Move over the map (or screen edges, minimap)']),
+          [[k('home')], 'Back to your hero. Hold to stay with it'], [[k('follow')], 'Always follow your hero, or stop following'],
+          [wheel ? ['Wheel'] : [k('zoomIn'), k('zoomOut')], 'Zoom'], [[k('drag')], 'Hold it and move the mouse to pull the map'])),
+        el('section', {}, el('h4', {}, 'Abilities and items'), keys(
+          [ab.filter(Boolean), 'Abilities, then click the target'], [['Shift', '+', ab[0]], 'Learn or improve an ability (or click +)'], [[ab[0], ab[0]], 'Twice: cast on yourself, if possible'],
+          [items.join('') === '123456' ? ['1', 'to', '6'] : items.filter(Boolean), 'Use the items in your slots'], [[k('tp')], 'Town Portal: teleport to an allied building; twice = home'])),
+        el('section', {}, el('h4', {}, 'Shop and team'), keys(
+          [[k('shop')], 'Shop. Right-click an item to buy it'], [[k('courier')], 'Send the courier with your stash'], [[k('glyph')], 'Fortify all buildings'], [[k('scoreboard')], 'Scoreboard'],
+          [[k('chat')], `Team chat (Shift + ${k('chat')}: everyone)`], [[k('pause')], 'Pause'], [['Esc'], 'Cancel, menu']))),
+      el('div.buttons', {}, el('small.credits', {}, 'Icons by Lorc, Delapouite and contributors, game-icons.net, CC BY 3.0'), el('button', { onclick: () => this.controls.open() }, 'Change keys'), el('button.main', { onclick: close }, 'Got it'))));
     box.hidden = false;
     box.onmousedown = (e) => { if (e.target === box) close(); };
   }

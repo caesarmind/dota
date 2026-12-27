@@ -3,7 +3,7 @@ import { SPEEDS, TEAM_NAMES, TEAM_SIZE } from '/shared/constants.js';
 import { ABILITIES, HEROES, HERO_IDS } from '/shared/heroes.js';
 import { $, cls, copy, el, esc, text } from './dom.js';
 import { iconSvg } from './draw.js';
-import { layoutOf, letter } from './keys.js';
+import { keyFor } from './keys.js';
 import { heroPortrait } from './sprites.js';
 import { ATTR, describe } from './tooltip.js';
 
@@ -177,14 +177,14 @@ export class Lobby {
     if (this.shown === id) return;
     this.shown = id;
     const h = HEROES[id];
-    const keys = layoutOf(this.g.settings).abilities.map(letter);
+    const key = (i) => { const k = keyFor(this.g.settings, `ability${i}`); return k ? `${esc(k)} · ` : ''; };
     this.info.replaceChildren(
       el('div.title', {}, el('h3', {}, h.name), el('span', {}, h.title), el('em', { style: { color: ATTR[h.attr][1] } }, `${ATTR[h.attr][0]} · ${h.melee ? 'Melee' : 'Ranged'} · ${h.roles.filter((r) => r !== 'Ranged').join(', ')}`,
         el('span.stars', { title: 'Difficulty' }, '●'.repeat(h.complexity) + '○'.repeat(3 - h.complexity)))),
       el('p', {}, h.blurb),
       el('ul', {}, ...h.abilities.map((a, i) => {
         const d = ABILITIES[a];
-        return el('li', { html: `<span class="tile" style="--c:${d.color}">${iconSvg(d.icon)}</span><div><b>${keys[i]} · ${esc(d.name)}</b><p>${describe(d, 0)}</p></div>` });
+        return el('li', { html: `<span class="tile" style="--c:${d.color}">${iconSvg(d.icon)}</span><div><b>${key(i)}${esc(d.name)}</b><p>${describe(d, 0)}</p></div>` });
       })),
     );
   }
@@ -195,7 +195,7 @@ export class Lobby {
     this.render();
   }
 
-  /** The keyboard layout was changed: show the new letters. */
+  /** The keys were changed: show the new ones. */
   setKeys() {
     const id = this.shown;
     this.shown = null;

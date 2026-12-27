@@ -157,6 +157,7 @@ canvas#stage, canvas#view { position: fixed; inset: 0; display: block; }
 .slot.empty { background: #0a0d12; box-shadow: inset 0 0 0.6rem #000, 0 0 0 1px #343c49; cursor: default; }
 .slot.passive { border-radius: 50%; cursor: default; }
 .slot.it.passive { border-radius: 0.3rem; }
+.key:empty { display: none; }
 .slot .key { position: absolute; top: 0; left: 0; padding: 0 0.28rem; font-size: 0.85rem; font-weight: 700; line-height: 1.15rem; background: rgba(6, 8, 11, 0.8); border-radius: 0 0 0.25rem 0; color: #e6e0d0; }
 .slot.passive.ab .key { display: none; }
 .slot.empty .key { background: none; color: #5d6675; }
@@ -360,6 +361,22 @@ kbd { display: inline-block; min-width: 1.5em; padding: 0 0.35em; text-align: ce
 .cols { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.1rem 2.4rem; }
 .cols dl { display: grid; grid-template-columns: 8.6rem 1fr; gap: 0.35rem 0.8rem; margin-top: 0.4rem; }
 .cols dd { font-size: 1.05rem; }
+
+/* change keys */
+.opts .wide { justify-self: start; padding: 0.35rem 0.9rem; }
+.note { min-height: 1.5em; margin-bottom: 0.7rem; font-size: 1.1rem; color: var(--dim); }
+.note.ask { color: var(--gold-hi); }
+.note.good { color: #8fdc8a; }
+.note.bad { color: #ffb08a; }
+.binds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem 2.2rem; }
+.binds > div, .binds section { display: grid; gap: 0.3rem; align-content: start; }
+.binds > div { gap: 0.9rem; }
+.bind { display: grid; grid-template-columns: 1fr 6.6rem 6.6rem; gap: 0.35rem; align-items: center; font-size: 1.05rem; line-height: 1.1; }
+.field { padding: 0.15rem 0.3rem; min-height: 1.75rem; font-size: 1rem; font-weight: 700; white-space: nowrap; background: #0d1117; border: 1px solid #5a6474; border-bottom-width: 2px; border-radius: 0.25em; color: var(--gold-hi); }
+.field.free { color: var(--dim); border-style: dashed; border-color: #343c49; opacity: 0.7; }
+.field.none { color: #ff9a88; border-color: #8a4638; }
+.field.waiting { background: #4a3c1b; border: 1px solid var(--gold); color: #fff; opacity: 1; animation: pulse 0.6s alternate infinite; }
+@media (max-width: 1000px) { .binds { grid-template-columns: repeat(2, 1fr); } }
 
 /* --- lobby ------------------------------------------------------------------------------------------------ */
 #lobby { position: fixed; inset: 0; overflow: auto; background: radial-gradient(circle at 50% 40%, rgba(9, 12, 16, 0.55), rgba(9, 12, 16, 0.9)); }

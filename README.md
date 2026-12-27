@@ -69,6 +69,12 @@ The **last hit** on a creep gives gold, being near a dying enemy gives experienc
 Used to the keys of DOTA? Choose *DOTA keys* in the menu (`Esc`): abilities on `Q` `W` `E` `R`, attack on `A`, stop on `S`, and the arrow
 keys for the camera. The menu also has a slider for the camera speed.
 
+**Your own keys:** menu (`Esc`) → *Change keys and mouse buttons*, also in the lobby under *Show controls*. Every action in the table can have two
+keys, and a key can also be the middle mouse button, a side button or a turn of the wheel. For example, put an ability on a side button and
+switch on *Quick cast*, then one press fires it at the cursor. On the ability buttons, `M3` is the middle mouse button, `M4` and `M5` are the
+side buttons and `Wh↑` `Wh↓` the wheel. A key you give to something else is taken from what had it before. The left and right mouse button,
+`Shift`, `Alt`, `Ctrl` and `Esc` cannot be changed. The browser remembers your keys, separately for each of the two layouts.
+
 If your connection drops, just wait or reload the page: you get your hero back. A bot plays it while you are away.
 People who join late can watch, or take over a bot.
 

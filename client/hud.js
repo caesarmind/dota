@@ -6,7 +6,7 @@ import { ITEMS } from '/shared/items.js';
 import { clamp, fmtTime } from '/shared/util.js';
 import { $, cls, css, el, html, text } from './dom.js';
 import { iconSvg } from './draw.js';
-import { layoutOf, letter } from './keys.js';
+import { inBrackets, keyFor, label, panKeys } from './keys.js';
 import { Minimap } from './minimap.js';
 import { Shop } from './shop.js';
 import { heroPortrait } from './sprites.js';
@@ -39,11 +39,12 @@ export class Hud {
   buildCorner() {
     const b = (icon, title, onclick) => el('button.round', { html: iconSvg(icon), title, onclick });
     this.perf = el('span#perf');
-    this.pauseBtn = b('pause-button', 'Pause (P)', () => this.g.net.send({ t: 'pause' }));
+    this.pauseBtn = b('pause-button', '', () => this.g.net.send({ t: 'pause' }));
+    this.boardBtn = b('trophy', '', () => this.scoreboard($('#board').hidden));
     $('#corner').append(
       this.perf,
       this.pauseBtn,
-      b('trophy', 'Scoreboard (hold Tab)', () => this.scoreboard($('#board').hidden)),
+      this.boardBtn,
       b('help', 'Controls', () => this.g.showHelp()),
       b('expand', 'Full screen', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}))),
       b('cog', 'Menu (Esc)', () => this.menu(true)),
@@ -76,10 +77,10 @@ export class Hud {
     // abilities
     this.slots = [];
     const abRow = el('div.abilities');
-    for (let i = 0; i < 4; i++) abRow.append(this.slot({ k: 'a', s: i }, '', 'ab'));
+    for (let i = 0; i < 4; i++) abRow.append(this.slot({ k: 'a', s: i }, 'ab'));
     this.attrBtn = el('button.attrs', { onclick: () => this.g.net.order('level', { s: 4 }), html: `${iconSvg('upgrade')}<b></b>` });
     this.attrBtn.dataset.tip = 'ability:attributes:0';
-    abRow.append(this.attrBtn, this.slot({ k: 'tp' }, 'T', 'tp'));
+    abRow.append(this.attrBtn, this.slot({ k: 'tp' }, 'tp'));
     // bars
     const bar = (kind) => {
       const n = { fill: el('i'), now: el('b'), regen: el('small') };
@@ -88,7 +89,7 @@ export class Hud {
     };
     // items
     const inv = el('div.inv');
-    for (let i = 0; i < 6; i++) inv.append(this.slot({ k: 'i', s: i }, String(i + 1), 'it'));
+    for (let i = 0; i < 6; i++) inv.append(this.slot({ k: 'i', s: i }, 'it'));
     p.append(
       el('div.who', {}, this.faceBox, el('div', {}, this.heroName, statBox)),
       el('div.acts', {}, abRow, bar('hp'), bar('mp')),
@@ -97,11 +98,11 @@ export class Hud {
   }
 
   /** One ability or item button. */
-  slot(ref, key, kind) {
+  slot(ref, kind) {
     const { g } = this;
     const n = {
       ref, kind, icon: el('span.icon'), cd: el('span.cd'), cdt: el('span.cdt'), mana: el('span.mana'), count: el('span.count'), charge: el('span.charge'), pips: el('span.pips'),
-      plus: el('span.plus', { html: '+' }), key: el('span.key', {}, key),
+      plus: el('span.plus', { html: '+' }), key: el('span.key'),
     };
     n.root = el(`button.slot.${kind}`, {}, n.icon, n.cd, n.cdt, n.key, n.mana, n.count, n.charge, n.pips);
     n.wrap = el('div.slotwrap', {}, n.root);
@@ -158,23 +159,36 @@ export class Hud {
 
   buildPurse() {
     const { g } = this;
-    this.goldBtn = el('button.gold', { title: 'Shop (B)', onclick: () => this.shop.toggle(), html: `${iconSvg('two-coins')}<b>0</b><span class="key">B</span>` });
+    this.goldBtn = el('button.gold', { onclick: () => this.shop.toggle(), html: `${iconSvg('two-coins')}<b>0</b><span class="key"></span>` });
     this.goldText = $('b', this.goldBtn);
     this.nextBox = el('button.next', { onclick: () => this.shop.buyNext() });
-    this.courierBtn = el('button.tool', { title: 'Send the courier with your stash (C)', onclick: () => g.net.order('courier', {}), html: `${iconSvg('raven')}<span class="cdt"></span><span class="key">C</span>` });
-    this.glyphBtn = el('button.tool', { title: 'Fortify: all your buildings are invulnerable for 6 seconds (G)', onclick: () => g.net.order('glyph', {}), html: `${iconSvg('shield-echoes')}<span class="cdt"></span><span class="key">G</span>` });
+    this.courierBtn = el('button.tool', { onclick: () => g.net.order('courier', {}), html: `${iconSvg('raven')}<span class="cdt"></span><span class="key"></span>` });
+    this.glyphBtn = el('button.tool', { onclick: () => g.net.order('glyph', {}), html: `${iconSvg('shield-echoes')}<span class="cdt"></span><span class="key"></span>` });
     this.kda = el('div.kda');
     this.stashBox = el('div.stash');
-    this.followBtn = el('button#follow.tool', { onclick: () => g.input.toggleFollow() }, el('span.icon'), el('span.key', {}, 'Y'));
+    this.followBtn = el('button#follow.tool', { onclick: () => g.input.toggleFollow() }, el('span.icon'), el('span.key'));
     $('#bottom').append(this.followBtn);
     $('#purse').append(this.kda, this.stashBox, this.nextBox, el('div.row', {}, this.courierBtn, this.glyphBtn, this.goldBtn));
   }
 
-  /** The letters on the ability buttons. */
+  /** Write the player's keys on all buttons. */
   setKeys() {
-    const { abilities } = layoutOf(this.g.settings);
-    for (const n of this.slots) if (n.kind === 'ab') text(n.key, letter(abilities[n.ref.s]));
-    this.deadShown = null; // the box in the middle names keys, too
+    const s = this.g.settings;
+    const action = { a: (n) => `ability${n}`, i: (n) => `item${n}`, tp: () => 'tp' };
+    for (const n of this.slots) text(n.key, keyFor(s, action[n.ref.k](n.ref.s), label));
+    for (const [btn, id, title] of [
+      [this.goldBtn, 'shop', 'Shop'], [this.courierBtn, 'courier', 'Send the courier with your stash'],
+      [this.glyphBtn, 'glyph', 'Fortify: all your buildings are invulnerable for 6 seconds'],
+    ]) {
+      text($('.key', btn), keyFor(s, id, label));
+      btn.title = title + inBrackets(s, id);
+    }
+    text($('.key', this.followBtn), keyFor(s, 'follow', label));
+    this.pauseBtn.title = `Pause${inBrackets(s, 'pause')}`;
+    this.boardBtn.title = `Scoreboard${inBrackets(s, 'scoreboard', 'hold ')}`;
+    this.shop.setKeys();
+    this.followShown = null; // the text on this button and
+    this.deadShown = null; // the box in the middle name keys, too
   }
 
   // --- start of a match -------------------------------------------------------------------------------------------
@@ -284,7 +298,8 @@ export class Hud {
     this.followShown = on;
     cls(this.followBtn, 'on', on);
     html(this.followBtn.firstChild, iconSvg(on ? 'padlock' : 'padlock-open'));
-    this.followBtn.title = on ? 'The camera follows your hero. Click to free it (Y)' : 'The camera is free. Click to make it follow your hero (Y)';
+    this.followBtn.title = on ? 'The camera follows your hero. Click to free it' : 'The camera is free. Click to make it follow your hero';
+    this.followBtn.title += inBrackets(this.g.settings, 'follow');
   }
 
   updateTop() {
@@ -564,20 +579,20 @@ export class Hud {
       box.className = mode.slice(0, 4);
       box.replaceChildren();
       if (mode === 'pause') {
-        box.append(el('h2', {}, 'Paused'), el('p', {}, g.pausedBy ? `by ${g.pausedBy}. Press P to continue.` : 'Press P to continue.'));
+        box.append(el('h2', {}, 'Paused'), el('p', {}, `${g.pausedBy ? `by ${g.pausedBy}. ` : ''}${keyFor(g.settings, 'pause') ? `Press ${keyFor(g.settings, 'pause')}` : 'Click the pause button'} to continue.`));
       } else if (mode === 'dead') {
         this.respawnText = el('h2');
         this.bbBtn = el('button.main', { onclick: () => g.net.order('buyback', {}) });
-        box.append(this.respawnText, el('p', {}, 'Use the time: open the shop (B) and buy items.'), this.bbBtn);
+        box.append(this.respawnText, el('p', {}, `Use the time: open the shop${inBrackets(g.settings, 'shop')} and buy items.`), this.bbBtn);
       } else if (mode === 'pre') {
         this.respawnText = el('h2');
-        const caps = (k) => el('span', {}, ...k.split(' ').map((q) => el('kbd', {}, q)));
-        const key = (k, what) => el('span.does', {}, caps(k), what);
-        const { panKeys } = layoutOf(g.settings);
+        const caps = (list) => el('span', {}, ...list.map((q) => el('kbd', {}, q)));
+        const key = (action, what) => (keyFor(g.settings, action) ? el('span.does', {}, caps([keyFor(g.settings, action)]), what) : null);
+        const pan = panKeys(g.settings);
         box.append(
-          this.respawnText, el('p', {}, 'Buy starting items (B), learn an ability (+) and walk to your lane.'),
-          el('p.keys', {}, el('span.does', {}, ...panKeys.flatMap((k, i) => [i ? 'or' : '', caps(k)]), 'move the camera')),
-          el('p.keys', {}, key('Space', 'back to your hero'), key('Y', 'follow your hero')),
+          this.respawnText, el('p', {}, `Buy starting items${inBrackets(g.settings, 'shop')}, learn an ability (+) and walk to your lane.`),
+          pan.length ? el('p.keys', {}, el('span.does', {}, ...pan.flatMap((k, i) => [i ? 'or' : '', caps(k)]), 'move the camera')) : '',
+          el('p.keys', {}, key('home', 'back to your hero'), key('follow', 'follow your hero')),
         );
       } else if (mode.startsWith('spec')) {
         const bots = state.players.filter((p) => p.bot);

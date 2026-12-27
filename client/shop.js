@@ -5,6 +5,7 @@ import { SHOP_RADIUS } from '/shared/constants.js';
 import { BUILDS_INTO, ITEMS, ITEM_CATEGORIES, missingFor } from '/shared/items.js';
 import { $, cls, el, html, text } from './dom.js';
 import { iconSvg } from './draw.js';
+import { inBrackets } from './keys.js';
 import { itemBody } from './tooltip.js';
 
 const tile = (d, size = '') => `<span class="tile ${size}" style="--c:${d.color}">${iconSvg(d.icon)}</span>`;
@@ -30,11 +31,12 @@ export class Shop {
         if (hit) this.select(hit.id);
       }
     };
+    this.closeBtn = el('button.x', { onclick: () => this.close() }, '×');
     this.detail = el('div.detail');
     this.build = el('div.build');
     this.grid = el('div.grid');
     root.append(
-      el('header', {}, el('h3', {}, 'Shop'), this.search, this.where, el('span.purse', { html: iconSvg('two-coins') }, this.gold), el('button.x', { title: 'Close (B)', onclick: () => this.close() }, '×')),
+      el('header', {}, el('h3', {}, 'Shop'), this.search, this.where, el('span.purse', { html: iconSvg('two-coins') }, this.gold), this.closeBtn),
       this.detail, this.build, this.grid,
     );
     for (const [cat, label] of ITEM_CATEGORIES) {
@@ -42,6 +44,8 @@ export class Shop {
       this.grid.append(el('section', {}, el('h4', {}, label), el('div.tiles', {}, ...list.map((i) => this.item(i.id, true)))));
     }
   }
+
+  setKeys() { this.closeBtn.title = `Close${inBrackets(this.g.settings, 'shop')}`; }
 
   item(id, cat = false) {
     const d = ITEMS[id];
@@ -199,7 +203,7 @@ export class Shop {
     const h = state.hero;
     const f = FOUNTAINS[state.team];
     const near = !h || Math.hypot(h.px - f.x, h.py - f.y) < SHOP_RADIUS;
-    text(this.where, near ? 'Items go straight to you' : 'Items go to your stash, send the courier (C)');
+    text(this.where, near ? 'Items go straight to you' : `Items go to your stash, send the courier${inBrackets(this.g.settings, 'courier')}`);
     cls(this.where, 'far', !near);
     const own = this.owned().join();
     const key = `${own}|${Math.floor(gold / 10)}`;

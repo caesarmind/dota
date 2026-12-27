@@ -1,17 +1,17 @@
-// Mouse and keyboard: turns clicks and key presses into orders, and drives the camera.
+// Mouse and keyboard: turns clicks and key presses into orders, and drives the camera. Which key does what: keys.js
 import { F, K } from '/shared/constants.js';
 import { ABILITIES, abilityMaxLevel, requiredHeroLevel } from '/shared/heroes.js';
 import { ITEMS } from '/shared/items.js';
 import { FOUNTAINS } from '/shared/map.js';
 import { atLevel, clamp } from '/shared/util.js';
-import { layoutOf } from './keys.js';
+import { PAN, keyFor, keysOf } from './keys.js';
 
-const ITEM_KEYS = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5 };
 const EDGE = 14; // pixels
 const PAN_SPEED = 2600; // world units per second
 const FAR = 1600; // the camera jumps over longer distances instead of flying
 const HOMING = 600; // milliseconds the camera takes to settle on the hero
 const AIM_ASSIST = 130; // unit-targeted spells snap to the closest valid target within this distance
+const WHEEL_GAP = 250; // milliseconds: turning the wheel without a longer break counts as one key press
 
 const cursor = (body, x, y, fallback) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">${body}</svg>`)}") ${x} ${y}, ${fallback}`;
 const CURSORS = {
@@ -31,7 +31,7 @@ export class Input {
     this.mx = innerWidth / 2;
     this.my = innerHeight / 2;
     this.inside = false; // the mouse is over the battlefield, not over a panel
-    this.keys = new Set();
+    this.keys = new Set(); // codes of the keys and buttons that are held down
     this.hover = null;
     this.targeting = null; // null | { attack: true } | { slot, info }
     this.preview = null; // ability hovered in the HUD
@@ -60,21 +60,35 @@ export class Input {
     addEventListener('contextmenu', (e) => { if (g.state) e.preventDefault(); });
     cv.addEventListener('wheel', (e) => {
       e.preventDefault();
-      this.zoom = clamp(this.zoom * Math.exp(-e.deltaY * 0.0011), 0.72, 1.7);
+      this.wheel(e);
     }, { passive: false });
+    // The other mouse buttons work like keys, wherever the mouse is. Without preventDefault the side buttons would
+    // make the browser leave the page, and the middle one would start to scroll.
+    for (const type of ['mousedown', 'mouseup', 'auxclick']) {
+      addEventListener(type, (e) => {
+        if (!g.state || e.button === 0 || e.button === 2) return;
+        e.preventDefault();
+        if (type === 'mousedown') {
+          g.sound.unlock();
+          this.down(`Mouse${e.button}`, e);
+        } else if (type === 'mouseup') this.up(`Mouse${e.button}`);
+      });
+    }
     addEventListener('keydown', (e) => this.keyDown(e));
     addEventListener('keyup', (e) => {
-      this.keys.delete(e.code);
-      if (e.code === 'Tab' && g.state) g.hud.scoreboard(false);
-      // Space belongs to the camera: it must not press the button that was clicked last
-      if (e.code === 'Space' && g.state && !typing(e)) e.preventDefault();
+      this.up(e.code);
+      // Keys belong to the game: Space must not press the button that was clicked last
+      if (g.state && !g.controls.isOpen && !typing(e) && (e.code === 'Space' || keysOf(g.settings).action[e.code])) e.preventDefault();
     });
-    addEventListener('blur', () => {
-      this.keys.clear();
-      this.rightHeld = 0;
-      this.drag = null;
-      if (g.state) g.hud.scoreboard(false);
-    });
+    addEventListener('blur', () => this.release());
+  }
+
+  /** Let go of everything: the window lost the keyboard, or the keys have a new meaning. */
+  release() {
+    this.keys.clear();
+    this.rightHeld = 0;
+    this.drag = null;
+    if (this.g.state) this.g.hud.scoreboard(false);
   }
 
   reset() {
@@ -247,11 +261,6 @@ export class Input {
     document.activeElement?.blur?.();
     g.sound.unlock();
     const p = this.mouseWorld();
-    if (e.button === 1) {
-      e.preventDefault();
-      this.drag = true;
-      return;
-    }
     if (e.button === 0) {
       this.pick();
       this.leftClick(p.x, p.y, e, this.hover);
@@ -267,7 +276,6 @@ export class Input {
   }
 
   mouseUp(e) {
-    if (e.button === 1) this.drag = null;
     if (e.button === 2) this.rightHeld = 0;
   }
 
@@ -322,72 +330,105 @@ export class Input {
     this.hover = this.inside && state ? renderer.pick(state, this.mx, this.my) : null;
   }
 
-  // --- keyboard -----------------------------------------------------------------------------------------------------------
+  // --- keys, on the keyboard and on the mouse ------------------------------------------------------------------------------
 
   keyDown(e) {
     const { g } = this;
-    if (!g.state) return;
+    if (!g.state || g.controls.isOpen) return;
     if (typing(e)) return;
     if (e.ctrlKey || e.metaKey) return; // leave browser shortcuts alone
-    const { hud, net } = g;
-    const { code } = e;
-    if (code === 'Tab') {
-      e.preventDefault();
-      hud.scoreboard(true);
-      return;
-    }
-    if (code === 'Enter' || code === 'NumpadEnter') {
-      e.preventDefault();
-      hud.chat.open(!e.shiftKey);
-      return;
-    }
-    if (code === 'Escape') {
+    if (e.code === 'Escape') {
       if (this.targeting) this.targeting = null;
-      else if (!hud.closeTop()) hud.menu(true);
+      else if (!g.hud.closeTop()) g.hud.menu(true);
       return;
     }
-    const keys = layoutOf(g.settings);
-    if (keys.pan[code] || code === 'Space') {
-      e.preventDefault();
+    // Tab and Space would move to a button and press it, even when they have no meaning in the game
+    if (this.down(e.code, e) || e.code === 'Tab' || e.code === 'Space') e.preventDefault();
+  }
+
+  wheel(e) {
+    const turn = e.deltaY || e.deltaX; // browsers turn it sideways while Shift is held
+    if (!turn) return;
+    const code = turn < 0 ? 'WheelUp' : 'WheelDown';
+    const action = keysOf(this.g.settings).action[code];
+    if (action === 'zoomIn' || action === 'zoomOut') {
+      this.zoomBy(Math.abs(turn) * (action === 'zoomIn' ? 0.0011 : -0.0011));
+      return;
+    }
+    // One turn has many events, but must cast only once. It counts as held down until it ends.
+    const other = code === 'WheelUp' ? 'WheelDown' : 'WheelUp';
+    if (this.wheelTimer) clearTimeout(this.wheelTimer);
+    if (this.wheelCode === other) this.up(other);
+    if (this.wheelCode !== code) this.down(code, e);
+    this.wheelCode = code;
+    this.wheelTimer = setTimeout(() => {
+      this.wheelCode = null;
+      this.up(code);
+    }, WHEEL_GAP);
+  }
+
+  zoomBy(k) { this.zoom = clamp(this.zoom * Math.exp(k), 0.72, 1.7); }
+
+  /** A key or button goes down. Returns true if it means something in the game. */
+  down(code, e) {
+    const { g } = this;
+    const { hud, net } = g;
+    const action = keysOf(g.settings).action[code];
+    if (!action || !g.state || g.controls.isOpen) return false;
+    // what a spectator can do as well, and what goes on while the key is held
+    switch (action) {
+      case 'scoreboard': this.keys.add(code); hud.scoreboard(true); return true;
+      case 'zoomIn': this.zoomBy(0.12); return true;
+      case 'zoomOut': this.zoomBy(-0.12); return true;
+      case 'drag':
+        this.keys.add(code);
+        if (this.inside) this.drag = true;
+        return true;
+      case 'home':
+        this.keys.add(code);
+        if (!e.repeat) this.goToHero();
+        return true;
+      case 'chat': if (!e.repeat) hud.chat.open(!e.shiftKey); return true;
+      default:
+    }
+    if (PAN[action]) {
       this.keys.add(code);
-      if (code === 'Space' && !e.repeat) this.goToHero();
-      return;
+      return true;
     }
-    if (e.repeat) return;
-    if (code === 'KeyY') {
-      if (this.playing) this.toggleFollow();
-      return;
-    }
-    if (code === 'KeyP' || code === 'F9') {
-      e.preventDefault();
-      if (this.playing) net.send({ t: 'pause' });
-      return;
-    }
-    if (!this.playing) return;
-    const ability = keys.abilities.indexOf(code);
-    if (ability >= 0) {
-      e.preventDefault();
-      this.press({ k: 'a', s: ability }, e);
-    } else if (code in ITEM_KEYS) {
-      e.preventDefault();
-      this.press({ k: 'i', s: ITEM_KEYS[code] }, e);
-    } else {
-      switch (code) {
-        case 'KeyT':
+    if (e.repeat || !this.playing) return true;
+    if (action.startsWith('ability')) this.press({ k: 'a', s: Number(action.at(-1)) }, e);
+    else if (action.startsWith('item')) this.press({ k: 'i', s: Number(action.at(-1)) }, e);
+    else {
+      switch (action) {
+        case 'tp':
           if (e.shiftKey && this.canLevel(4)) net.order('level', { s: 4 });
           else this.press({ k: 'tp' }, e);
           break;
-        case keys.attack: if (g.state.hero) this.targeting = { attack: true }; break;
-        case keys.stop: this.targeting = null; net.order('stop', {}); break;
-        case 'KeyH': this.targeting = null; net.order('hold', {}); break;
-        case 'KeyB': hud.shop.toggle(); break;
-        case 'KeyC': net.order('courier', {}); break;
-        case 'KeyG': net.order('glyph', {}); break;
-        case 'KeyO': if (this.canLevel(4)) net.order('level', { s: 4 }); break;
+        case 'attributes': if (this.canLevel(4)) net.order('level', { s: 4 }); break;
+        case 'attack': if (g.state.hero) this.targeting = { attack: true }; break;
+        case 'stop': this.targeting = null; net.order('stop', {}); break;
+        case 'hold': this.targeting = null; net.order('hold', {}); break;
+        case 'follow': this.toggleFollow(); break;
+        case 'pause': net.send({ t: 'pause' }); break;
+        case 'shop': hud.shop.toggle(); break;
+        case 'courier': net.order('courier', {}); break;
+        case 'glyph': net.order('glyph', {}); break;
         default:
       }
     }
+    return true;
   }
+
+  up(code) {
+    if (!this.keys.delete(code)) return;
+    const action = keysOf(this.g.settings).action[code];
+    if (this.holding(action)) return; // with its other key
+    if (action === 'drag') this.drag = null;
+    if (action === 'scoreboard' && this.g.state) this.g.hud.scoreboard(false);
+  }
+
+  /** Is a key for this action held down? */
+  holding(action) { return !!keysOf(this.g.settings).of[action]?.some((code) => code && this.keys.has(code)); }
 
   // --- per frame ---------------------------------------------------------------------------------------------------------------
 
@@ -403,7 +444,9 @@ export class Input {
     const { g } = this;
     const on = !g.settings.lockCamera;
     g.setSetting('lockCamera', on);
-    g.hud.toast(on ? 'The camera follows your hero. Press Y to free it' : 'The camera is free. Space goes back to your hero');
+    const key = keyFor(g.settings, on ? 'follow' : 'home');
+    if (on) g.hud.toast(`The camera follows your hero${key ? `. Press ${key} to free it` : ''}`);
+    else g.hud.toast(`The camera is free${key ? `. ${key} goes back to your hero` : ''}`);
   }
 
   moveCamera(dt) {
@@ -422,16 +465,15 @@ export class Input {
 
     let dx = 0;
     let dy = 0;
-    const { pan } = layoutOf(settings);
-    for (const k of this.keys) {
-      if (!pan[k]) continue;
-      dx += pan[k][0];
-      dy += pan[k][1];
+    for (const [action, [x, y]] of Object.entries(PAN)) {
+      if (!this.holding(action)) continue;
+      dx += x;
+      dy += y;
     }
     if (dx || dy || this.drag || this.minimapHeld) this.homeUntil = 0; // the player takes over
 
     const watched = state.you < 0 && this.follow >= 0 ? state.heroOf(this.follow) : null;
-    const follow = settings.lockCamera || this.keys.has('Space') || performance.now() < this.homeUntil;
+    const follow = settings.lockCamera || this.holding('home') || performance.now() < this.homeUntil;
     const target = watched ?? (follow ? hero : null);
     if (settings.edgePan && !this.away && !target && !this.drag && !this.minimapHeld) {
       const edge = this.inside ? EDGE : 2; // panels reach down to the edge: do not slide away while one is used
