@@ -1,6 +1,6 @@
 // Small things with a job: wards, the healing totem, runes, thrown weapons.
-import { around, links } from './anatomy.js';
-import { blade, block, place, shard, slab, strand, turned } from './geo.js';
+import { around, bead, links } from './anatomy.js';
+import { aim, blade, block, crescent, place, shard, slab, strand, turned } from './geo.js';
 import { Model } from './model.js';
 import { smoothOutline } from './sdf.js';
 
@@ -88,78 +88,88 @@ export const fx_hook = thrown('fx_hook', (m) => {
 });
 export const fx_link = thrown('fx_link', (m) => links(m, { mat: 'iron', bone: 'root', points: [[0, 0, -15], [0, 0, 15]], r: 4.4, wire: 1.7, n: 3 }));
 
-// --- what the ten new heroes leave lying around ----------------------------------------------------------------------------------
+// --- what the ten newer heroes throw, bury and call up ----------------------------------------------------------------------------
 
-const KITCHEN = { copper: ['#c8743a', { pat: 'metal', rough: 0.3, metal: 0.9 }], bright: ['#eaa565', { pat: 'metal', rough: 0.24, metal: 0.92 }], soil: ['#5d452f', { pat: 'stone' }], crumb: ['#7a5d40', { pat: 'stone' }], fuse: ['#e6d3a8', { pat: 'cloth' }], ember: ['#ff7a1e', { glow: 0.8 }], black: ['#3a3d45', { pat: 'metal', rough: 0.5, metal: 0.8 }], stew: ['#ff9a2a', { glow: 0.85 }] };
-/** The mine of the Techies: a powder pot in a heap of fresh earth. */
-export const pot = () => thing('pot', 60, KITCHEN, { bob: 0, turn: 0, top: 56 }, (m) => {
+const POWDER = {
+  soil: ['#5d452f', { pat: 'stone' }], crumb: ['#7a5d40', { pat: 'stone' }], black: ['#2b2930', { rough: 0.4 }], hazard: ['#ffc21f', { rough: 0.42 }], red: ['#dc3a2c', { rough: 0.42 }], paper: ['#f2e2be', { pat: 'cloth' }], cord: ['#e8d6a6', { pat: 'cloth' }],
+  brass: ['#dca446', { pat: 'metal', rough: 0.26, metal: 0.92 }], lamp: ['#ff4a28', { glow: 0.9, rough: 0.1 }], ember: ['#ff9a2a', { glow: 1 }], dial: ['#fff6dc', { glow: 0.25 }],
+};
+/** Black and yellow, running aslant around something round: n stripes of each. */
+const stripes = (n) => (u, v) => (Math.floor(u * n * 2 + v * 0.9) % 2 ? 'black' : 'hazard');
+const small = (id, height, extra, build) => () => thing(id, height, extra, { bob: 0, turn: 0 }, build);
+/** A round black bomb with a brass cap, a grin and a lit fuse. */
+function bomb(m, r) {
+  m.geo({ mat: 'black', bone: 'root' }, bead([0, 0, 0], r, 18));
+  m.geo({ mat: 'brass', bone: 'root' }, place(turned([0.27, 0.24, 0.38, 0.16, 0.38, -0.16, 0.3, -0.2].map((v) => v * r), 12), { at: [0, r * 1.03, 0] }));
+  m.geo({ mat: 'hazard', bone: 'root' }, ...[1, -1].map((s) => place(slab([-2.4, 1.8, 2.4, 0.2 + s, 2, -1.4, -2, -1.4], 0.4), { at: [s * r * 0.38, r * 0.2, r * 0.93], rot: [-8, s * 20, 0], s: [s * r * 0.105, r * 0.105, 1] })), strand([[-0.52, -0.3, 0.8], [-0.25, -0.5, 0.88], [0, -0.35, 0.95], [0.25, -0.5, 0.88], [0.52, -0.3, 0.8]].map((q) => q.map((v) => v * r)), [0.7, 0.7], { sides: 5, n: 12 }));
+  m.geo({ mat: 'cord', bone: 'root' }, strand([[0, r * 1.2, 0], [r * 0.3, r * 1.6, 0.4], [r * 0.5, r * 2.05, 0]], [0.7, 0.6], { sides: 5, n: 7 }));
+  m.geo({ mat: 'ember', bone: 'root' }, bead([r * 0.5, r * 2.1, 0], 1.9, 7));
+}
+/** The mine of the Techies: a molehill with something in it that no mole ever dug up. */
+export const mine = () => thing('mine', 60, POWDER, { bob: 0, turn: 0, top: 50 }, (m) => {
   m.geo({ mat: 'soil', bone: 'root', color: (u, v) => ((Math.floor(u * 9) + Math.floor(v * 4)) % 3 ? 'soil' : 'crumb') }, turned([0, 9, 14, 8.6, 22, 7, 31, 3, 36, 0], 18, { crease: 18, wave: (a, v) => 1 + sin(a * 5) * 0.07 + sin(a * 3 + v * 4) * 0.06 }));
   m.geo({ mat: 'crumb', bone: 'root' }, ...around(9, (a, i) => place(turned([0, 4, 3, 2.6, 4, 0], 5, { crease: 10 }), { at: [sin(a) * (30 + (i % 3) * 4), 0, cos(a) * (30 + (i % 3) * 4)], rot: [0, i * 40, 0], s: 0.7 + (i % 4) * 0.25 })));
-  m.geo({ mat: 'copper', bone: 'root', color: (u, v) => (v < 0.18 ? 'bright' : 'copper') }, turned([14.6, 34, 16.6, 33, 16.4, 31, 14, 29, 18, 23, 19.6, 16, 18.6, 9, 14, 3], 20, { crease: 50 }));
-  m.geo({ mat: 'copper', bone: 'root' }, place(turned([0, 9, 2.4, 8.4, 3, 6.6, 2, 5.2, 8, 4, 14, 1, 15.6, -1, 0, -1], 18, { crease: 40 }), { at: [0, 34, 0], rot: [7, 0, 5] }));
-  m.geo({ mat: 'black', bone: 'root' }, ...[1, -1].map((s) => strand([[s * 15, 28, 0], [s * 24, 29, 0], [s * 24, 21, 0], [s * 18, 20, 0]], [1.5, 1.5], { sides: 6, n: 8 })));
-  m.geo({ mat: 'team', bone: 'root' }, turned([18.2, 24, 20.4, 22.6, 20.8, 19, 19.2, 18], 20), blade([[13, 20, 14], [17, 13, 19], [15, 6, 22]], [2.6, 3.6, 1], 1, { up: [0.5, 0, 1], n: 4 }));
-  m.geo({ mat: 'fuse', bone: 'root' }, strand([[4, 34, 6], [8, 42, 10], [15, 43, 12], [18, 37, 14], [22, 34, 16]], [1.1, 1.1], { sides: 5, n: 10 }));
-  m.geo({ mat: 'ember', bone: 'root' }, place(turned([0, 1, 0.8, 0.6, 1, 0, 0.6, -0.8, 0, -1], 7, { crease: 80 }), { at: [22, 34, 16], s: 1.7 }));
+  const T = { rot: [5, 0, -4] };
+  m.geo({ mat: 'iron', bone: 'root' }, place(turned([4, 28.6, 10, 27.4, 16, 24, 20, 19.4, 21.4, 17.6, 21.4, 7, 19, 3], 28, { crease: 30 }), T));
+  m.geo({ mat: 'hazard', bone: 'root', color: stripes(8) }, place(turned([21.2, 17.6, 23.4, 16.6, 23.4, 9, 21.2, 8], 32, { crease: 30 }), T));
+  m.geo({ mat: 'team', bone: 'root' }, place(turned([14.4, 25.8, 15.8, 25.4, 18.6, 21.8, 18.2, 20.8], 28), T));
+  m.geo({ mat: 'brass', bone: 'root' }, ...around(5, (a) => place(aim(turned([0, 6.4, 1.7, 5.6, 2.1, 3.6, 1.3, 2.2, 1.6, 0, 2.6, -1], 9, { crease: 50 }), [sin(a) * 15, 23, cos(a) * 15], [sin(a) * 19, 27.4, cos(a) * 19]), T)), place(turned([4.6, 30.4, 6, 29.6, 6.4, 27.4, 5.6, 26.6], 16), T));
+  m.geo({ mat: 'lamp', bone: 'root' }, place(bead([0, 30, 0], 4.6, 12), T));
 });
-
-const small = (id, height, extra, build) => () => thing(id, height, extra, { bob: 0, turn: 0 }, build);
-/** The big cauldron of her last course. */
-export const fx_cauldron = small('fx_cauldron', 90, KITCHEN, (m) => {
-  m.geo({ mat: 'black', bone: 'root' }, turned([40, 74, 47, 72, 48, 67, 42, 63, 50, 50, 54, 36, 50, 20, 38, 8, 22, 1, 0, -1], 30, { crease: 40 }), ...around(3, (a) => strand([[sin(a) * 34, 12, cos(a) * 34], [sin(a) * 44, -4, cos(a) * 44], [sin(a) * 42, -16, cos(a) * 42]], [6, 4.6, 4], { sides: 7, n: 5 })), ...[1, -1].map((s) => place(turned([10, 3, 13, 0, 10, -3, 7, 0, 10, 3], 16), { at: [s * 54, 52, 0], rot: [90, 0, 0] })));
-  m.geo({ mat: 'copper', bone: 'root' }, turned([51.6, 45, 55, 43, 56, 38, 54, 34], 30), ...around(12, (a) => place(turned([0, 1, 0.8, 0.6, 1, 0], 7), { at: [sin(a) * 55, 40, cos(a) * 55], rot: [90, a * 57.3, 0], s: 2.6 })));
-  m.geo({ mat: 'stew', bone: 'root' }, turned([0, 70, 20, 69, 41, 67], 20), ...around(7, (a, i) => place(turned([0, 1, 0.7, 0.7, 1, 0], 9, { crease: 80 }), { at: [sin(a) * (14 + (i % 3) * 9), 67, cos(a) * (14 + (i % 3) * 9)], s: 5 + (i % 3) * 2 })));
+/** The bomb every mole has in his paw. */
+export const fx_bomb = small('fx_bomb', 40, POWDER, (m) => bomb(m, 10));
+/** A bomb that somebody dipped into glue. */
+export const fx_glue = small('fx_glue', 40, { ...POWDER, glue: ['#e8d23a', { rough: 0.08, glow: 0.3 }] }, (m) => {
+  bomb(m, 10);
+  m.geo({ mat: 'glue', bone: 'root' }, turned([0, 10.9, 5, 9.9, 8.6, 6.8, 10.2, 3, 10.4, 0.4, 9.7, 0.2], 26, { crease: 80, wave: (a, v) => 1 + v * 0.05 * sin(a * 6) }), ...around(7, (a, i) => strand([[sin(a) * 9.6, 3, cos(a) * 9.6], [sin(a) * 10.4, -2 - (i % 3) * 2, cos(a) * 10.4], [sin(a) * 9.4, -6 - (i % 3) * 3, cos(a) * 9.4]], [2.6, 1.6, 2.3], { sides: 7, n: 7 })));
 });
-/** A throwing ring that rolls along +z. */
-export const fx_ring = small('fx_ring', 40, { gold: ['#f2c14a', { pat: 'metal', rough: 0.22, metal: 0.94, glow: 0.12 }], lit: ['#ffe9a6', { pat: 'metal', rough: 0.16, metal: 0.9, glow: 0.4 }], red: ['#d8323f', { pat: 'cloth' }] }, (m) => {
-  const ring = turned([17, 2.6, 18.8, 1.8, 19.6, 0, 18.8, -1.8, 17, -2.6, 15.6, 0, 17, 2.6], 30);
-  m.geo({ mat: 'gold', bone: 'root', color: (u, v) => (v > 0.2 && v < 0.6 ? 'lit' : 'gold') }, place(ring, { rot: [0, 0, 90] }));
-  m.geo({ mat: 'red', bone: 'root' }, ...around(4, (a) => strand([0, 0.13, 0.26].map((q) => [0, sin(a + q) * 17.4, cos(a + q) * 17.4]), [3.1, 3.1], { sides: 8, n: 3 })));
+/** What goes off two seconds later: a keg, dynamite all around it, a clock nobody can stop. */
+export const fx_charge = small('fx_charge', 90, { ...POWDER, stave: ['#9a683c', { pat: 'wood' }] }, (m) => {
+  m.geo({ mat: 'stave', bone: 'root', color: (u) => ((u * 12) % 1 < 0.1 ? 'dark' : 'stave') }, turned([0, 64, 25, 64, 27, 62, 33, 46, 35.4, 25, 33, 4, 27, -14, 25, -16, 0, -16], 36, { crease: 34 }));
+  m.geo({ mat: 'iron', bone: 'root' }, ...[[30, 55], [30, -5]].map(([r, y]) => place(turned([r - 1, 3.4, r + 1.8, 3, r + 1.8, -3, r - 1, -3.4], 32), { at: [0, y, 0] })));
+  m.geo({ mat: 'hazard', bone: 'root', color: stripes(7) }, place(turned([35, 8.4, 37.4, 7, 37.4, -7, 35, -8.4], 42, { crease: 30 }), { at: [0, 25, 0] }));
+  const sticks = [];
+  for (const a of [0.95, 1.75, 2.6, -2.6, -1.75, -0.95]) for (const o of [-1, 0, 1]) sticks.push([sin(a) * (o ? 40 : 43.4) + cos(a) * o * 6.6, cos(a) * (o ? 40 : 43.4) - sin(a) * o * 6.6]);
+  m.geo({ mat: 'red', bone: 'root', color: (u, v) => (v > 0.4 && v < 0.6 ? 'paper' : 'red') }, ...sticks.map(([x, z]) => strand([[x, 2, z], [x, 47, z]], [4, 4], { sides: 9, n: 10 })));
+  m.geo({ mat: 'cord', bone: 'root' }, ...sticks.map(([x, z], i) => strand([[x, 47, z], [x * 0.97, 55, z * 0.97], [x * 0.7, 63 + (i % 3), z * 0.7], [x * 0.2, 70, z * 0.2]], [0.8, 0.8], { sides: 5, n: 9 })));
+  // the clock, with two bells and a hammer between them
+  const C = { at: [0, 26, 43], rot: [90, 0, 0] };
+  m.geo({ mat: 'brass', bone: 'root' }, place(turned([13.4, 3, 16, 3.4, 17.4, 1, 17, -6, 13, -9, 0, -9], 28, { crease: 40 }), C), ...[1, -1].map((s) => place(turned([0, 7, 4, 6, 7.4, 2.6, 8.4, -1, 7.6, -1.4], 14, { crease: 60 }), { at: [s * 11, 43.4, 42], rot: [0, 0, -s * 32] })), strand([[0, 42, 42], [0, 50, 42]], [1.2, 1.2], { sides: 6, n: 2 }), bead([0, 51, 42], 2.6, 8));
+  m.geo({ mat: 'dial', bone: 'root' }, place(turned([0, 2.6, 13.6, 2.4], 24), C));
+  m.geo({ mat: 'black', bone: 'root' }, ...around(12, (a, i) => place(block([i % 3 ? 0.5 : 0.9, i % 3 ? 1 : 1.6, 0.4], 0.2), { at: [sin(a) * 11, 26 + cos(a) * 11, 45.8], rot: [0, 0, (-a * 180) / PI] })), strand([[0, 26, 46.2], [0, 35.6, 46.2]], [1, 0.5], { sides: 5, n: 2 }));
+  m.geo({ mat: 'lamp', bone: 'root' }, strand([[0, 26, 46.4], [-5.6, 30.6, 46.4]], [1.3, 0.7], { sides: 5, n: 2 }), bead([0, 26, 46.4], 1.7, 8), bead([0, 71, 0], 4, 10));
 });
-export const fx_thorn = small('fx_thorn', 40, { thorn: ['#f0dcae', { pat: 'bone', rough: 0.3 }], barb: ['#e0389a', { pat: 'bone', rough: 0.25, glow: 0.35 }], leaf: ['#5fa040', { pat: 'leaf' }] }, (m) => {
-  m.geo({ mat: 'thorn', bone: 'root', color: (u, v) => (v > 0.6 ? 'barb' : 'thorn') }, strand([[0, 0, -16], [0, 0.8, 4], [0, 0, 28]], [1.6, 2.6, 0.1], { sides: 6, n: 8 }));
-  m.geo({ mat: 'leaf', bone: 'root' }, ...around(3, (a) => blade([[sin(a) * 1, cos(a) * 1, -10], [sin(a) * 5, cos(a) * 5, -19], [sin(a) * 6, cos(a) * 6, -29]], [0.8, 3, 0.2], 0.6, { up: [cos(a), -sin(a), 0.01], n: 4 })));
+/** A flask of burning oil with a rag in its neck. */
+export const fx_flask = small('fx_flask', 40, { glass: ['#ffc46a', { rough: 0.05, glow: 0.3 }], oil: ['#ff7a18', { rough: 0.05, glow: 0.85 }], cloth: ['#b8322a', { pat: 'cloth' }], brass: POWDER.brass, ember: ['#ffd87a', { glow: 1 }] }, (m) => {
+  m.geo({ mat: 'glass', bone: 'root', color: (u, v) => (v > 0.4 ? 'oil' : 'glass') }, turned([3.6, 17, 3.4, 12, 4, 9, 8.6, 6.4, 13, 1, 14.2, -5, 12.6, -11, 7, -15, 0, -15.6], 22, { crease: 70 }));
+  m.geo({ mat: 'brass', bone: 'root' }, turned([3.8, 17.6, 5, 17, 5, 14.6, 3.8, 14], 16), place(turned([13.6, 1.6, 14.9, 0.8, 14.9, -0.8, 13.8, -1.6], 22), { at: [0, -4, 0] }));
+  m.geo({ mat: 'cloth', bone: 'root' }, blade([[0, 14, 0], [2, 21, 0], [6.6, 23.4, 1], [10, 19, 2]], [2.4, 3.2, 3.4, 1.4], 1.4, { up: [0, 0, 1], n: 8 }));
+  m.geo({ mat: 'ember', bone: 'root' }, strand([[2, 20, 0], [3, 27, 0], [1.4, 34, 0]], [3.4, 3, 0.2], { sides: 8, n: 7 }));
 });
-export const fx_rocket = small('fx_rocket', 40, { red: ['#d8322a', { rough: 0.4 }], band: ['#ffd23a', { rough: 0.3, glow: 0.2 }], spark: ['#ffe08a', { glow: 1 }] }, (m) => {
-  m.geo({ mat: 'red', bone: 'root', color: (u, v) => ((v * 4) % 1 < 0.16 ? 'band' : 'red') }, strand([[0, 0, -12], [0, 0, 12]], [5, 5], { sides: 12, n: 24 }));
-  m.geo({ mat: 'band', bone: 'root' }, strand([[0, 0, 12], [0, 0, 23]], [6, 0.2], { sides: 12, n: 2 }));
-  m.geo({ mat: 'wood', bone: 'root' }, strand([[0, -5, 6], [0, -5, -34]], [0.9, 0.8], { sides: 5, n: 2 }));
-  m.geo({ mat: 'spark', bone: 'root' }, place(turned([0, 1, 0.8, 0.6, 1, 0, 0.6, -0.8, 0, -1], 7, { crease: 80 }), { at: [0, 0, -14], s: 2.6 }));
+/** The small moon that Luna throws. It lies flat in the air and spins. */
+export const fx_glaive = small('fx_glaive', 40, { blade: ['#e4ecff', { pat: 'metal', rough: 0.1, metal: 0.9, glow: 0.18 }], rim: ['#ffffff', { pat: 'metal', rough: 0.05, metal: 0.8, glow: 0.5 }], gold: ['#e0cd98', { pat: 'metal', rough: 0.24, metal: 0.9, glow: 0.1 }] }, (m) => {
+  m.geo({ mat: 'blade', bone: 'root', color: (u) => (u < 0.5 ? 'rim' : 'blade') }, place(slab(crescent(19, 15.6, 7.4, 22), 1.2, { edge: 2.4 }), { rot: [90, 0, 0] }));
+  m.geo({ mat: 'gold', bone: 'root' }, ...[-1, 0, 1].map((i) => place(turned([0, 1, 0.9, 0.5, 1, -0.6], 9, { crease: 70 }), { at: [i * 7.4, 1.2, -14.6 + Math.abs(i) * 2.2], s: i ? 1.5 : 2.2 })));
 });
-export const fx_jar = small('fx_jar', 40, { clay: ['#b06a3a', { pat: 'stone' }], syrup: ['#e08a1c', { rough: 0.08, glow: 0.35 }], cloth: ['#c8423a', { pat: 'cloth' }] }, (m) => {
-  m.geo({ mat: 'clay', bone: 'root' }, turned([8, 13, 10, 12, 9, 9, 14, 4, 15.6, -3, 13, -10, 8, -14, 0, -14], 18, { crease: 50 }));
-  m.geo({ mat: 'cloth', bone: 'root' }, turned([0, 16, 8, 15.4, 11, 12, 13.6, 9, 12, 9.4], 18, { crease: 40, wave: (a, v) => 1 + sin(a * 7) * 0.1 * v }));
-  m.geo({ mat: 'syrup', bone: 'root' }, ...around(5, (a, i) => strand([[sin(a) * 9.6, 8.4, cos(a) * 9.6], [sin(a) * 15.6, 2, cos(a) * 15.6], [sin(a) * 16.4, -4 - (i % 3) * 3, cos(a) * 16.4]], [2.4, 1.8, 2.6], { sides: 7, n: 7 })));
+/** The scythe that comes for the wounded: nothing holds it. Its foot is at the origin, the blade reaches to the left. */
+export const fx_scythe = small('fx_scythe', 200, { shaft: ['#3a2c5c', { pat: 'wood', glow: 0.12 }], steel: ['#8f7ad8', { pat: 'metal', rough: 0.14, metal: 0.8, glow: 0.3 }], edge: ['#e6d0ff', { rough: 0.05, glow: 0.95 }], skull: ['#efe6cd', { pat: 'bone', rough: 0.36, glow: 0.12 }], lens: ['#c48aff', { glow: 1 }] }, (m) => {
+  m.geo({ mat: 'shaft', bone: 'root' }, strand([[4, -20, 0], [0, 40, 0], [3, 110, 0], [0, 190, 0]], [3.4, 3.8, 3.6, 4], { sides: 8, n: 18 }));
+  const moon = smoothOutline([6, 180, 0, 197, -14, 200, -48, 194, -86, 172, -112, 138, -124, 96, -100, 126, -72, 148, -40, 162, -10, 166], 3);
+  m.geo({ mat: 'edge', bone: 'root', color: (u) => (u < 0.5 ? 'edge' : 'steel') }, slab(moon, 2.4, { edge: 5 }));
+  m.geo({ mat: 'skull', bone: 'root' }, bead([4, 186, 0], 9, 14), strand([[8, 188, 0], [20, 186, 0], [32, 176, 0]], [5.4, 3.6, 0.3], { sides: 8, n: 9 }));
+  m.geo({ mat: 'lens', bone: 'root' }, ...[1, -1].map((s) => bead([9, 189, s * 6.4], 2.8, 9)), ...[[-30, 184, 3.2], [-60, 172, 2.6], [-86, 150, 2]].map(([x, y, r]) => place(bead([0, 0, 0], 1, 9), { at: [x, y, 0], s: [r, r, 3.4] })));
+});
+/** Viper Strike: the poison takes the shape of the one who spat it. */
+export const fx_viper = small('fx_viper', 40, { venom: ['#b4ff3a', { rough: 0.08, glow: 0.7 }], deep: ['#4f9a1e', { pat: 'scales', rough: 0.2, glow: 0.3 }], mouth: ['#e0308a', { rough: 0.2, glow: 0.5 }], fang: ['#fffbe8', { pat: 'bone', rough: 0.1, glow: 0.2 }], eye: ['#ff5ab8', { glow: 1 }] }, (m) => {
+  m.geo({ mat: 'venom', bone: 'root', color: (u, v) => (sin(v * 38) > 0.35 ? 'deep' : 'venom') }, strand([[0, -3, -46], [0, 3, -28], [0, 1, -12], [0, 4, 2], [0, 7, 13], [0, 5.6, 22]], [0.3, 4, 6.4, 10.4, 8.4, 3], { sides: 12, flat: 0.62, n: 24 }));
+  m.geo({ mat: 'mouth', bone: 'root', color: (u, v) => (u > 0.5 ? 'mouth' : 'venom') }, strand([[0, -2, -2], [0, -8, 8], [0, -13, 16]], [7.4, 6.6, 3], { sides: 10, flat: 0.4, n: 9 }), place(bead([0, 0, 0], 1, 10), { at: [0, -0.6, 7], s: [6.4, 3.4, 9] }));
+  m.geo({ mat: 'fang', bone: 'root', sym: false }, ...[1, -1].map((s) => strand([[s * 4, 3, 18], [s * 4.4, -4, 21.6], [s * 4, -10, 20]], [1.7, 1.2, 0.1], { sides: 6, n: 7 })));
+  m.geo({ mat: 'eye', bone: 'root' }, ...[1, -1].map((s) => bead([s * 7, 9.4, 7], 2.3, 9)));
+  m.geo({ mat: 'deep', bone: 'root' }, ...[1, -1].flatMap((s) => [0, 1, 2].map((i) => blade([[s * 6, 11, 8 - i * 5], [s * 8, 16, 6 - i * 6], [s * 9, 18, 0 - i * 7]], [1.4, 1.7, 0.1], 0.8, { up: [0, 0, 1], n: 4 }))));
 });
 export const fx_die = small('fx_die', 30, { ivory: ['#f8f0dc', { pat: 'bone', rough: 0.3, glow: 0.12 }], pip: ['#7a2a8c', { glow: 0.3 }] }, (m) => {
   m.geo({ mat: 'ivory', bone: 'root' }, block([11, 11, 11], 2.4));
   const pip = (at, rot) => place(turned([0, 0.24, 0.7, 0.18, 1, 0, 1, -0.2], 9), { at, rot, s: 2.4 });
   const k = 5.4;
   m.geo({ mat: 'pip', bone: 'root' }, ...[[0, 0], [k, k], [-k, -k], [k, -k], [-k, k]].map(([a, b]) => pip([a, b, 11], [90, 0, 0])), ...[[k, k], [-k, -k]].map(([a, b]) => pip([a, b, -11], [-90, 0, 0])), ...[[0, 0], [k, k], [-k, -k]].map(([a, b]) => pip([11, a, b], [0, 0, -90])), ...[[k, k], [-k, -k], [k, -k], [-k, k]].map(([a, b]) => pip([-11, a, b], [0, 0, 90])), ...[[k, k], [-k, -k], [k, -k], [-k, k], [k, 0], [-k, 0]].map(([a, b]) => pip([a, 11, b], [0, 0, 0])), pip([0, -11, 0], [180, 0, 0]));
-});
-export const fx_pie = small('fx_pie', 30, { crust: ['#d9a050', { pat: 'cloth' }], jam: ['#b8283a', { rough: 0.15, glow: 0.2 }], cream: ['#fff6e2', {}] }, (m) => {
-  const slice = [0, -14, 9.6, 8, 5, 11, 0, 12, -5, 11, -9.6, 8];
-  m.geo({ mat: 'crust', bone: 'root' }, place(slab(slice, 2.4, { edge: 0.8 }), { rot: [-90, 0, 0], at: [0, -3, 0] }), strand([[-10, 2, -8], [0, 3.4, -12.4], [10, 2, -8]], [3.4, 3.6, 3.4], { sides: 7, n: 7 }));
-  m.geo({ mat: 'jam', bone: 'root' }, place(slab(slice.map((v) => v * 0.9), 1.8, { edge: 0.6 }), { rot: [-90, 0, 0], at: [0, 0.8, 0] }));
-  m.geo({ mat: 'cream', bone: 'root' }, place(turned([0, 6, 2, 4, 4, 1.4, 4.4, 0, 0, 0], 9, { crease: 60 }), { at: [0, 2, -3] }));
-});
-export const fx_shroom = small('fx_shroom', 60, { cap: ['#a95fae', { pat: 'skin', rough: 0.4 }], spot: ['#f6ecd6', {}], stem: ['#eadfc6', { pat: 'skin' }], glow: ['#7ff5dc', { glow: 0.9 }] }, (m) => {
-  for (const [x, z, h, r, lean] of [[0, 0, 42, 17, 3], [16, 7, 26, 11, 7], [-14, 9, 20, 9, -7], [4, -14, 17, 8, 2]]) {
-    m.geo({ mat: 'stem', bone: 'root' }, strand([[x, -4, z], [x + lean * 0.3, h * 0.5, z], [x + lean, h, z]], [r * 0.34, r * 0.24, r * 0.3], { sides: 7, n: 5 }));
-    m.geo({ mat: 'cap', bone: 'root', color: (u, v) => (v > 0.78 ? 'glow' : 'cap') }, place(turned([0, 0.74, 0.42, 0.64, 0.8, 0.3, 1, -0.1, 0.92, -0.26, 0.4, -0.06, 0.2, -0.1].map((v) => v * r), 14, { crease: 55 }), { at: [x + lean, h, z], rot: [0, 0, -lean * 2] }));
-    m.geo({ mat: 'spot', bone: 'root' }, ...[[0.3, 0.4], [-0.5, 0.1], [0.1, -0.5]].map(([a, b]) => place(turned([0, 0.4, 0.8, 0.2, 1, -0.4], 7), { at: [x + lean + a * r, h + r * 0.56, z + b * r], s: r * 0.16 })));
-  }
-});
-export const fx_nettle = small('fx_nettle', 70, { leaf: ['#4f8f3a', { pat: 'leaf' }], tip: ['#b8389a', { pat: 'leaf', glow: 0.12 }], stem: ['#3f6a2c', { pat: 'wood' }], thorn: ['#f0dcae', { pat: 'bone' }] }, (m) => {
-  for (const [x, z, h, t] of [[0, 0, 64, 0.4], [13, 8, 46, 2.2], [-13, 6, 50, 4.1], [2, -14, 40, 5.3]]) {
-    m.geo({ mat: 'stem', bone: 'root' }, strand([[x, -4, z], [x + sin(t) * 4, h * 0.5, z + cos(t) * 4], [x + sin(t) * 9, h, z + cos(t) * 9]], [2, 1.6, 0.6], { sides: 6, n: 6 }));
-    for (let i = 0; i < 7; i++) {
-      const q = 0.2 + i * 0.12;
-      const a = t + i * 2.4;
-      const [px, pz] = [x + sin(t) * 9 * q, z + cos(t) * 9 * q];
-      const l = 19 * (1.15 - q * 0.6);
-      m.geo({ mat: 'leaf', bone: 'root', color: (u, v) => (v > 0.7 ? 'tip' : 'leaf') }, blade([[px, h * q, pz], [px + sin(a) * l * 0.6, h * q + 7, pz + cos(a) * l * 0.6], [px + sin(a) * l, h * q - 1, pz + cos(a) * l]], [1, 5.4, 0.2], 1.4, { up: [0, 1, 0.01], n: 4 }));
-      if (i % 2) m.geo({ mat: 'thorn', bone: 'root' }, strand([[px, h * q + 3, pz], [px - sin(a) * 5, h * q + 6, pz - cos(a) * 5]], [1.1, 0.1], { sides: 4, n: 2 }));
-    }
-  }
 });

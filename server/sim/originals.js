@@ -7,7 +7,7 @@ import { cached, leapTo, stun } from './skillkit.js';
 import { Unit } from './unit.js';
 import { VISION } from './vision.js';
 
-const MAX_POTS = 12;
+const MAX_MINES = 12;
 const DECAY = Object.freeze({}); // only an icon
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -47,54 +47,54 @@ export const ORIGINALS = {
   // --- Techies
   buried_pot: {
     cast(w, u, ab, o) {
-      const mine = w.units.filter((p) => p.type === 'pot' && p.owner === u && !p.dead);
-      if (mine.length >= MAX_POTS) w.kill(mine[0], null);
+      const laid = w.units.filter((p) => p.type === 'mine' && p.owner === u && !p.dead);
+      if (laid.length >= MAX_MINES) w.kill(laid[0], null);
       const [x, y] = w.nav.nearestFree(o.x, o.y);
-      const pot = new Unit(w, { kind: K.WARD, type: 'pot', name: 'Proximity Mine', team: u.team, x, y, radius: 16, vision: [250, 250], owner: u, base: { hp: 1 } });
+      const mine = new Unit(w, { kind: K.WARD, type: 'mine', name: 'Proximity Mine', team: u.team, x, y, radius: 16, vision: [250, 250], owner: u, base: { hp: 1 } });
       const r = ab.val('radius');
       const damage = ab.val('damage');
       const building = ab.val('building');
       const armed = w.time + ab.val('arm');
-      const cover = { id: 'pot', until: w.time + ab.val('life'), stacks: 1, states: 0, src: u, onEnd: () => w.kill(pot, null) };
-      pot.buffs.push(cover);
-      pot.hitsToKill = 1;
-      pot.bounty = 15;
+      const cover = { id: 'mine', until: w.time + ab.val('life'), stacks: 1, states: 0, src: u, onEnd: () => w.kill(mine, null) };
+      mine.buffs.push(cover);
+      mine.hitsToKill = 1;
+      mine.bounty = 15;
       let blowAt = 0;
-      pot.light = (fuse) => {
+      mine.light = (fuse) => {
         if (blowAt) return;
         blowAt = w.time + fuse;
         cover.states = 0;
-        pot.level = 2; // clients show the burning fuse
-        pot.dirty = true;
+        mine.level = 2; // clients show the burning fuse
+        mine.dirty = true;
         w.hazard(u.team, x, y, r, fuse);
         w.fx('fuse', x, y, { r, d: fuse });
       };
-      pot.ai = () => {
+      mine.ai = () => {
         if (blowAt) {
           if (w.time < blowAt) return;
-          w.kill(pot, null);
-          w.fx('potblast', x, y, { r });
+          w.kill(mine, null);
+          w.fx('mineblast', x, y, { r });
           blowUp(w, u, x, y, r, damage, building);
         } else if (w.time >= armed) {
           if (!cover.states) {
             cover.states = F.INVIS;
-            pot.dirty = true;
+            mine.dirty = true;
           }
-          if (w.tick % 3 === pot.id % 3 && w.enemiesIn(pot, x, y, ab.def.v.trigger).length) pot.light(ab.def.v.fuse);
+          if (w.tick % 3 === mine.id % 3 && w.enemiesIn(mine, x, y, ab.def.v.trigger).length) mine.light(ab.def.v.fuse);
         }
       };
       w.fx('bury', x, y, { u: u.id });
-      w.addUnit(pot);
+      w.addUnit(mine);
     },
   },
   sticky_stew: {
     cast(w, u, ab, o) {
       const r = ab.def.radius;
       const fly = 0.45;
-      w.fx('lob', u.x, u.y, { u: u.id, x: Math.round(o.x), y: Math.round(o.y), d: fly, k: 'stew' });
+      w.fx('lob', u.x, u.y, { u: u.id, x: Math.round(o.x), y: Math.round(o.y), d: fly, k: 'glue' });
       w.hazard(u.team, o.x, o.y, r, fly);
       w.after(fly, () => {
-        w.fx('stew', o.x, o.y, { r, d: ab.val('root') });
+        w.fx('glue', o.x, o.y, { r, d: ab.val('root') });
         hitAll(w, u, o.x, o.y, r, ab.val('damage'), (e) => addBuff(w, e, { id: 'sticky_stew', dur: ab.val('root'), states: F.ROOT, debuff: true }, u));
       });
     },
@@ -102,13 +102,13 @@ export const ORIGINALS = {
   boil_over: {
     cast(w, u, ab, o) {
       u.hp = Math.max(1, u.hp * (1 - ab.val('cost') / 100));
-      w.fx('boil', u.x, u.y, { u: u.id });
+      w.fx('blastoff', u.x, u.y, { u: u.id });
       leapTo(w, u, o.x, o.y, {
         speed: 1500, min: 0.35, h: 260,
         onLand() {
           if (u.dead) return;
           const r = ab.def.radius;
-          w.fx('potblast', u.x, u.y, { r, big: 1 });
+          w.fx('mineblast', u.x, u.y, { r, big: 1 });
           hitAll(w, u, u.x, u.y, r, ab.val('damage'), (e) => addBuff(w, e, { id: 'boil_over', dur: ab.val('silence'), states: F.SILENCE, debuff: true }, u));
         },
       });
@@ -121,11 +121,11 @@ export const ORIGINALS = {
       const delay = ab.val('delay');
       w.hazard(u.team, o.x, o.y, r, delay);
       w.addZone({
-        type: 'cauldron', x: o.x, y: o.y, radius: r, team: u.team, src: u, dur: delay, reveal: true,
+        type: 'charge', x: o.x, y: o.y, radius: r, team: u.team, src: u, dur: delay, reveal: true,
         onEnd() {
-          w.fx('potblast', o.x, o.y, { r, big: 2 });
+          w.fx('mineblast', o.x, o.y, { r, big: 2 });
           blowUp(w, u, o.x, o.y, r, amount, 35);
-          for (const p of w.units) if (p.type === 'pot' && !p.dead && p.owner === u && Math.hypot(p.x - o.x, p.y - o.y) <= r + 60) p.light(0.12);
+          for (const p of w.units) if (p.type === 'mine' && !p.dead && p.owner === u && Math.hypot(p.x - o.x, p.y - o.y) <= r + 60) p.light(0.12);
         },
       });
     },
@@ -137,7 +137,7 @@ export const ORIGINALS = {
       const r = ab.def.radius;
       const amount = ab.val('damage');
       const good = ab.val('heal');
-      w.fx('spores', u.x, u.y, { r });
+      w.fx('pulse', u.x, u.y, { r });
       // the ring needs a moment to reach the edge
       for (const e of w.enemiesIn(u, u.x, u.y, r)) w.after(D(e, u) / 1100, () => dealDamage(w, u, e, amount, 'magic', { aggro: true }));
       for (const a of w.alliesIn(u, u.x, u.y, r)) if (a.kind !== K.SUMMON) w.after(D(a, u) / 1100, () => heal(w, u, a, good));
@@ -147,7 +147,7 @@ export const ORIGINALS = {
     cast(w, u, ab) {
       const dur = ab.val('duration');
       const slow = { msPct: -ab.val('slow') };
-      w.fx('dormant', u.x, u.y, { u: u.id, d: dur });
+      w.fx('shroud', u.x, u.y, { u: u.id, d: dur });
       addBuff(w, u, {
         id: 'dormancy', dur, states: F.DISARM, props: { physImmune: 1, mr: -ab.val('magic'), healTaken: ab.val('heal') }, every: 0.25, firstTick: 0.02,
         onTick() {
@@ -165,13 +165,17 @@ export const ORIGINALS = {
       },
     }),
     periodic(w, u, ab) {
-      if (w.time < (ab.next ?? LONG_AGO)) return;
-      ab.next = w.time + 0.5;
+      // shows everybody that the aura is at work, and how far it reaches
+      addBuff(w, u, { id: 'slow_decay:own', dur: 0.9, dispel: false, props: DECAY }, u);
+      const late = w.time - (ab.next ?? LONG_AGO);
+      if (late < 0) return;
+      // this runs about every quarter of a second: what one beat comes too late, the next one comes earlier
+      ab.next = w.time + 0.5 - Math.min(late, 0.25);
       const part = ab.val('pct') / 200;
       for (const e of w.enemiesIn(u, u.x, u.y, ab.def.radius)) {
-        if (e.kind === K.NEUTRAL && !e.awake) continue;
+        if ((e.kind === K.NEUTRAL || e.kind === K.BOSS) && !e.awake) continue; // they would lose health without ever waking up
         dealDamage(w, u, e, e.maxHp * part * (e.kind === K.BOSS ? 0.3 : 1), 'magic', { noAmp: true, soft: true });
-        if (e.isHero) addBuff(w, e, { id: 'slow_decay', dur: 0.9, debuff: true, dispel: false, props: DECAY }, u);
+        if (e.isHero) addBuff(w, e, { id: 'slow_decay', dur: 0.9, debuff: true, dispel: false, aura: true, props: DECAY }, u);
       }
     },
   },
@@ -181,11 +185,11 @@ export const ORIGINALS = {
       const { t } = o;
       const dur = ab.val('stun');
       const per = ab.val('per') * ultAmp(u);
-      w.fx('roots', t.x, t.y, { u: t.id, d: dur });
+      w.fx('reaper', t.x, t.y, { u: t.id, d: dur });
       stun(w, u, t, dur, 'back_to_the_soil');
       w.after(dur, () => {
         if (t.dead) return;
-        w.fx('grave', t.x, t.y, { u: t.id });
+        w.fx('reap', t.x, t.y, { u: t.id });
         dealDamage(w, u, t, (t.maxHp - t.hp) * per, 'magic', { aggro: true });
         if (!t.dead || !t.isHero) return;
         ab.stacks++;
@@ -198,9 +202,9 @@ export const ORIGINALS = {
   firecracker: {
     cast(w, u, ab, o) {
       launchHoming(w, {
-        src: u, t: o.t, speed: ab.def.speed, sprite: 'cracker',
+        src: u, t: o.t, speed: ab.def.speed, sprite: 'fireball',
         onHit(t) {
-          w.fx('crackle', t.x, t.y, { r: 110 });
+          w.fx('firehit', t.x, t.y, { r: 110 });
           dealDamage(w, u, t, ab.val('damage'), 'magic', { aggro: true });
           stun(w, u, t, ab.val('stun'), 'firecracker');
         },
@@ -210,11 +214,11 @@ export const ORIGINALS = {
   treacle: {
     cast(w, u, ab, o) {
       launchHoming(w, {
-        src: u, t: o.t, speed: ab.def.speed, sprite: 'treacle',
+        src: u, t: o.t, speed: ab.def.speed, sprite: 'flask',
         onHit(at) {
           const r = ab.def.radius;
           const props = cached(ab, 'slow', () => ({ msPct: -ab.val('slow') }));
-          w.fx('treacle', at.x, at.y, { r });
+          w.fx('ignite', at.x, at.y, { r });
           for (const e of w.enemiesIn(u, at.x, at.y, r)) {
             if (e.isHero) w.noteAggression(u, e);
             addBuff(w, e, { id: 'treacle', dur: ab.val('duration'), debuff: true, props, ...burn(w, u, ab.val('dps')) }, u);
@@ -225,7 +229,7 @@ export const ORIGINALS = {
   },
   pep_pie: {
     cast(w, u, ab, o) {
-      w.fx('pie', o.t.x, o.t.y, { a: u.id, u: o.t.id });
+      w.fx('bloodlust', o.t.x, o.t.y, { a: u.id, u: o.t.id });
       addBuff(w, o.t, { id: 'pep_pie', dur: ab.val('duration'), props: { as: ab.val('as') + (o.t === u ? ab.val('self') : 0), msPct: ab.val('ms') } }, u);
     },
   },
@@ -306,10 +310,10 @@ export const ORIGINALS = {
   hot_wax: {
     cast(w, u, ab, o) {
       launchHoming(w, {
-        src: u, t: o.t, speed: ab.def.speed, sprite: 'wax',
+        src: u, t: o.t, speed: ab.def.speed, sprite: 'ghostfire',
         onHit(t) {
           const held = ab.val('stun');
-          w.fx('waxhit', t.x, t.y, { u: t.id });
+          w.fx('ghosthit', t.x, t.y, { u: t.id });
           dealDamage(w, u, t, ab.val('damage'), 'magic', { aggro: true });
           stun(w, u, t, held, 'hot_wax');
           addBuff(w, t, { id: 'hot_wax:burn', dur: held + ab.val('duration'), debuff: true, props: { msPct: -ab.val('slow') }, ...burn(w, u, ab.val('dps')), firstTick: held + 0.5 }, u);
@@ -397,9 +401,9 @@ export const ORIGINALS = {
   // --- Riki
   ink_cloud: {
     cast(w, u, ab, o) {
-      w.fx('lob', u.x, u.y, { u: u.id, x: Math.round(o.x), y: Math.round(o.y), d: 0.2, k: 'ink' });
+      w.fx('lob', u.x, u.y, { u: u.id, x: Math.round(o.x), y: Math.round(o.y), d: 0.2, k: 'smoke' });
       w.addZone({
-        type: 'ink', x: o.x, y: o.y, radius: ab.def.radius, team: u.team, src: u, dur: ab.val('duration'), every: 0.25, hostile: true,
+        type: 'smoke', x: o.x, y: o.y, radius: ab.def.radius, team: u.team, src: u, dur: ab.val('duration'), every: 0.25, hostile: true,
         onTick(z) {
           const props = cached(ab, 'p', () => ({ miss: ab.val('miss'), msPct: -ab.val('slow') }));
           for (const e of w.enemiesIn(u, z.x, z.y, z.radius)) addBuff(w, e, { id: 'ink_cloud', dur: 0.45, states: F.SILENCE, debuff: true, props }, u);
@@ -464,7 +468,7 @@ export const ORIGINALS = {
       onAttack(ww, me, t, atk) {
         if (!ab.on || t.isBuilding || me.mana < ab.manaCost || me.silenced) return;
         me.mana -= ab.manaCost;
-        atk.sprite = 'poisondart';
+        atk.sprite = 'toxin';
         atk.onHit = [...(atk.onHit ?? []), () => {
           const dps = ab.val('dps');
           addBuff(w, t, {
@@ -479,7 +483,7 @@ export const ORIGINALS = {
     cast(w, u, ab, o) {
       const every = 0.5;
       w.addZone({
-        type: 'nettles', x: o.x, y: o.y, radius: ab.def.radius, team: u.team, src: u, dur: ab.val('duration'), every, hostile: true,
+        type: 'venom', x: o.x, y: o.y, radius: ab.def.radius, team: u.team, src: u, dur: ab.val('duration'), every, hostile: true,
         onTick(z) {
           const props = cached(ab, 'p', () => ({ msPct: -ab.val('slow'), mr: -ab.val('mr') }));
           for (const e of w.enemiesIn(u, z.x, z.y, z.radius)) {
@@ -504,11 +508,11 @@ export const ORIGINALS = {
       const dps = ab.val('dps') * ultAmp(u);
       const slow = ab.val('slow');
       launchHoming(w, {
-        src: u, t: o.t, speed: ab.def.speed, sprite: 'bigthorn',
+        src: u, t: o.t, speed: ab.def.speed, sprite: 'viper',
         onHit(t) {
           const every = 0.5;
           const fading = (k) => ({ msPct: -slow * k, as: -ab.val('as') * k });
-          w.fx('thornhit', t.x, t.y, { u: t.id });
+          w.fx('viperhit', t.x, t.y, { u: t.id });
           addBuff(w, t, {
             id: 'deep_thorn', dur: ab.val('duration'), debuff: true, pierce: true, props: fading(1), every,
             onTick(ww, q, b) {
@@ -585,7 +589,7 @@ export const ORIGINALS = {
           if (!next) return;
           hit.add(next);
           launchHoming(w, {
-            src: me, x: from.x, y: from.y, t: next, speed: 1000, sprite: 'hoop',
+            src: me, x: from.x, y: from.y, t: next, speed: 1000, sprite: 'glaive',
             onHit(q) {
               dealDamage(w, me, q, amount, 'physical', { noAmp: true });
               if (left > 1) bounce(q, (amount * ab.val('keep')) / 100, left - 1);

@@ -110,6 +110,6 @@ export default function morg() {
   links(m, { mat: 'iron', bone: 'weaponL', points: [add(q, 0, 4, 0), add(q, 0, -14, 2), add(q, 0, -27, 4)], r: 3.2, wire: 1.2, n: 6 });
   m.geo({ mat: 'steel', bone: 'weaponL' }, strand([add(q, 0, -25, 4), add(q, 0, -40, 6), add(q, 0, -55, 1), add(q, 0, -57, -12), add(q, 0, -46, -19), add(q, 0, -36, -15)], [2.7, 3.7, 4.2, 3.5, 2.4, 0.2], { sides: 7, n: 16 }), strand([add(q, 0, -44, -18), add(q, 0, -45, -11), add(q, 0, -41, -7)], [1.8, 1.2, 0.1], { sides: 6, n: 4 }));
   m.geo({ mat: 'rust', bone: 'weaponL' }, bead(add(q, 0, -27, 4), 4.2));
-  Object.assign(m.info, { stance: 'onehand', tip: add(w, 0, -8, 62), top: 136 });
+  Object.assign(m.info, { stance: 'cleaver', tip: add(w, 0, -8, 62), top: 136 });
   return m;
 }

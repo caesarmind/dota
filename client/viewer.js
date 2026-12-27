@@ -1,13 +1,15 @@
 // Model viewer for developers: http://localhost:8080/client/viewer.html
 // Drag to turn, wheel to zoom. Console: viewer.show({ list: ['ryuken'], anim: 'run', yaw: 0.6 })
 import { GL, Stream } from './gl/core.js';
-import { Figure } from './gl/figure.js';
+import { AFTER, Figure } from './gl/figure.js';
 import { DAY, Frame } from './gl/frame.js';
 import { lookAt, mul, perspective } from './gl/mat.js';
 import { Models } from './gl/models.js';
 import { Post } from './gl/post.js';
 import { MAX_BONES } from './gl/rig.js';
 import { DEPTH_FS, FRAME, LIGHT, MODEL_FS, MODEL_VS } from './gl/shaders.js';
+import { GESTURE } from './gl/stances.js';
+import { HEROES } from '/shared/heroes.js';
 
 const canvas = document.querySelector('#c');
 const glx = GL.create(canvas);
@@ -33,17 +35,25 @@ void main() { float g = mod(floor(vP.x / 50.0) + floor(vP.z / 50.0), 2.0); vec3 
 
 const ANIMS = {
   idle: (t) => ({ t }), run: (t) => ({ t, move: 1, walk: t * 12 }), bind: null,
-  attack: (t) => ({ t, ...swing(t), alt: Math.floor(t / 1.4) % 2 }), cast: (t) => ({ t, cast: { k: (t * 0.7) % 1, id: view.ability } }),
+  attack: (t) => ({ t, ...swing(t), blow: Math.floor(t / 1.4) }), cast: (t, id) => ({ t, cast: spell(t, id) }),
+  hit: (t) => ({ t, hurt: { age: t % 1, k: 1, x: 0.3, z: -0.95 } }),
   stun: (t) => ({ t, stun: 1 }), death: (t) => ({ t, dead: Math.min(1, (t * 0.5) % 1.4) }),
 };
 const swing = (t) => {
   const k = (t % 1.4) / 1.4;
-  return { atk: k < 0.35 ? ['wind', k / 0.35] : k < 0.75 ? ['swing', (k - 0.35) / 0.4] : null };
+  return { atk: k < 0.3 ? ['wind', k / 0.3] : k < 0.67 ? ['swing', (k - 0.3) / 0.37] : null };
 };
-const view = { list: [...models.map.keys()].slice(0, 1), anim: 'idle', ability: 'frost_nova', yaw: 0.5, pitch: 0.3, zoom: 1, t: null, cols: 0, look: null, night: 0, gap: 150, target: null, spin: 0 };
+/** One spell of the hero after the other, or always view.ability. */
+const spell = (now, id) => {
+  const list = view.ability ? [view.ability] : (HEROES[id]?.abilities ?? []).filter((a) => GESTURE[a]);
+  const t = now % 1.8;
+  return list.length && t < 0.4 + AFTER ? { id: list[Math.floor(now / 1.8) % list.length], k: Math.min(1, t / 0.4), after: Math.max(0, t - 0.4) } : null;
+};
+const view = { list: [...models.map.keys()].slice(0, 1), anim: 'idle', ability: null, yaw: 0.5, pitch: 0.3, zoom: 1, t: null, cols: 0, look: null, night: 0, gap: 150, target: null, spin: 0, state: null };
 const figures = new Map();
 const vaos = new Map();
 
+let last = 0;
 function draw(now) {
   const w = canvas.width = Math.round(innerWidth * devicePixelRatio);
   const h = canvas.height = Math.round(innerHeight * devicePixelRatio);
@@ -69,9 +79,9 @@ function draw(now) {
     if (!f) figures.set(id + i, (f = new Figure(m)));
     const x = ((i % cols) - (Math.min(cols, n) - 1) / 2) * view.gap;
     const z = (Math.floor(i / cols) - (rows - 1) / 2) * view.gap * 1.1;
-    const at = { x, y: 0, z, yaw: view.spin, scale: 1 };
-    const s = ANIMS[view.anim]?.(t + (view.t === null ? i * 0.37 : 0));
-    if (s) f.update(s, at);
+    const at = { x, y: m.info.float ?? 0, z, yaw: view.spin, scale: 1 };
+    const s = view.state ?? ANIMS[view.anim]?.(t + (view.t === null ? i * 0.37 : 0), id);
+    if (s) f.update(s, at, view.t === null ? Math.min(0.05, (now - last) / 1000) : 0);
     else {
       f.pose.clear();
       f.solver.solve(f.pose, at);
@@ -119,6 +129,7 @@ function draw(now) {
   glx.use(main, { uShadow: 0, uFog: 1, uLight: 2, uBones: 4 });
   pass(main);
   post.finish({ vignette: 0.3 });
+  last = now;
 }
 
 const ui = document.querySelector('#ui');

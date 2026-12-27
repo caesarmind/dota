@@ -123,6 +123,6 @@ export default function terrok() {
     m.geo({ mat: 'horn', bone: 'weaponR' }, strand([at(3, 88, s * 6), at(7, 97, s * 11), at(6, 108, s * 10)], [3, 2.2, 0.2], { sides: 7, n: 7 }));
   }
   m.geo({ mat: 'glow', bone: 'weaponR' }, place(turned([0, 5, 3.4, 3, 4.4, 0, 3, -3], 8, { crease: 10 }), { at: at(0, 90), rot: [90, 0, 0] }));
-  Object.assign(m.info, { stance: 'twohand', grip: at(0, -33), tip: at(0, 90), top: 156, stride: 0.8 });
+  Object.assign(m.info, { stance: 'totem', grip: at(0, -33), tip: at(0, 90), top: 156, stride: 0.8 });
   return m;
 }

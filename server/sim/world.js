@@ -265,7 +265,7 @@ export class World {
         const a = m.aura;
         if (!a) continue;
         const enemy = a.team === 'enemy';
-        const def = (a.def ??= { id: a.id, dur: 0.95, props: a.props, debuff: enemy, dispel: false });
+        const def = (a.def ??= { id: a.id, dur: 0.95, props: a.props, debuff: enemy, dispel: false, aura: true });
         const list = enemy ? this.enemiesIn(h, h.x, h.y, a.radius) : this.alliesIn(h, h.x, h.y, a.radius);
         for (const t of list) addBuff(this, t, def, h);
         if (a.buildings) {

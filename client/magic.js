@@ -2,6 +2,7 @@
 // Coordinates here: x and z lie on the ground (z is the y of the game), y is the height.
 import { F, K } from '/shared/constants.js';
 import { hash2 } from '/shared/util.js';
+import { freeSpot } from './draw.js';
 import { Effects } from './fx.js';
 import { linear } from './gl/mat.js';
 import { D, P, R } from './gl/sparks.js';
@@ -12,7 +13,7 @@ import { AURAS3, ORIGINAL_FX3, ORIGINAL_SHOTS3, ORIGINAL_ZONES3 } from './origin
 export const HERO_COLOR = {
   korgath: '#d8482e', morg: '#7aa83a', aldric: '#4a8cf0', terrok: '#b88c48', ryuken: '#f07a3a', boltz: '#f0a63a',
   vesper: '#48c4c0', sylara: '#7f9cff', elsyn: '#4ab8f8', ignia: '#ff7a2a', maleth: '#8a4ae8', thalia: '#f6c440',
-  kettle: '#e8863a', mycel: '#a978e0', hulda: '#d8a83a', straw: '#5ad0e8', tallow: '#ffb050', barnacle: '#3fb0b8', zilk: '#7ad050', bryony: '#e050a0', grimbrok: '#c84a3a', hopscotch: '#f0506a',
+  kettle: '#ffb42e', mycel: '#9a6af0', hulda: '#c06ae8', straw: '#8fd8ff', tallow: '#8fb4ff', barnacle: '#4a9ae0', zilk: '#3fe0a8', bryony: '#d8e03a', grimbrok: '#6a86ff', hopscotch: '#cbb8ff',
 };
 
 const { sin, cos, PI, min, max, hypot, atan2, random, sqrt } = Math;
@@ -34,7 +35,7 @@ export class Magic extends Effects {
     this.view = view;
     this.table = FX3;
     this.bits = []; // particles
-    this.trails = new Map(); // unit id -> path of its weapon
+    this.trails = new Map(); // unit id and hand -> path of the weapon
     this.fallen = [];
   }
 
@@ -147,7 +148,10 @@ export class Magic extends Effects {
     if (!t) return;
     const mine = st.hero && src === st.hero.id;
     const onMe = t.pid === st.you && st.you >= 0;
-    if (!t.isBuilding) t.flash = max(t.flash ?? 0, min(1, 0.35 + amount / 160));
+    if (!t.isBuilding) {
+      t.flash = max(t.flash ?? 0, min(1, 0.35 + amount / 160));
+      this.stagger(t, this.unit(src), amount, crit);
+    }
     if (type === 0 && amount > 6) {
       const [x, y, z] = this.unitMid(t, 0.55);
       const s = this.unit(src);
@@ -166,6 +170,17 @@ export class Magic extends Effects {
     if (onMe && amount > t.maxHp * 0.12) this.g.shake(min(9, (amount / t.maxHp) * 26));
   }
 
+  /** Whoever is hit gives way to the side the blow pushes him to. Poison and other drops of damage do not count. */
+  stagger(t, s, amount, crit) {
+    const part = amount / max(1, t.maxHp);
+    if (part < 0.012 || s === t) return;
+    const { now } = this.view;
+    const k = min(1.25, 0.4 + part * 5) * (crit ? 1.25 : 1);
+    if (t.hurt && now - t.hurt.t < 0.16 && t.hurt.k >= k) return; // still busy with a harder one
+    const a = (s && s !== t ? atan2(t.py - s.py, t.px - s.px) : random() * TAU) - t.angle; // 0: from behind
+    t.hurt = { t: now, k, x: -sin(a), z: cos(a), side: (t.hurt?.side ?? 1) * -1 };
+  }
+
   death([, id]) {
     const u = this.unit(id);
     if (!u) return;
@@ -175,11 +190,11 @@ export class Magic extends Effects {
       return;
     }
     if (u.kind === K.WARD || u.kind === K.SUMMON || u.kind === K.COURIER) {
-      this.chips(x, y, z, 16, 260, u.type === 'pot' ? '#c8743a' : '#7d5433', 4);
+      this.chips(x, y, z, 16, 260, u.type === 'mine' ? '#50535e' : '#7d5433', 4);
       this.spray(x, y, z, 12, 160, { kind: P.smoke, c: linear('#a89880'), a: 0.5, r: 14, grow: 20, add: 0, life: 0.8 });
       if (u.kind !== K.COURIER) return;
     }
-    if (u.fig) this.fallen.push({ fig: u.fig, team: u.team, hero: u.isHero, x: u.px, z: u.py, yaw: PI / 2 - u.angle, scale: u.isHero ? 1.2 : u.kind === K.BOSS ? 1.12 : 1.05, lift: u.lift ?? 0, age: 0, dur: u.isHero ? 4.2 : u.kind === K.BOSS ? 6 : 2.2, t: this.view.now ?? 0, seed: (id % 97) / 97 });
+    if (u.fig) this.fallen.push({ fig: u.fig, team: u.team, hero: u.isHero, x: u.px, z: u.py, yaw: PI / 2 - u.angle, scale: u.isHero ? 1.2 : u.kind === K.BOSS ? 1.12 : 1.05, lift: u.lift ?? 0, age: 0, dur: u.isHero ? 4.2 : u.kind === K.BOSS ? 6 : 2.2, face: (u.hurt?.z ?? -1) > 0 || id % 3 === 0, t: this.view.now ?? 0, seed: (id % 97) / 97 });
     if (u.isHero) {
       this.wave(u.px, u.py, 190, [2, 0.3, 0.16], 0.8);
       this.light(u.px, u.py, 420, [2, 0.3, 0.2], 0.7);
@@ -352,7 +367,7 @@ export class Magic extends Effects {
   shot(s, p) {
     const S = SHOT[p.sprite] ?? SHOT.frost;
     const c = col(S.c, S.k ?? 1);
-    if (S.model) s.thing(S.model, put(p.x, p.h, p.y, p.yaw ?? 0, S.spin ? p.age * S.spin : p.pitch ?? 0, S.roll ? p.age * S.roll : 0, S.size ?? 1), [1, 1, 1], 1.4);
+    if (S.model) s.thing(S.model, put(p.x, p.h, p.y, S.turn ? p.age * S.turn : p.yaw ?? 0, S.spin ? p.age * S.spin : S.turn ? 0 : p.pitch ?? 0, S.roll ? p.age * S.roll : 0, S.size ?? 1), [1, 1, 1], 1.4);
     if (S.trail === 'streak') s.ribbon([[p.x, p.h, p.y], ...p.path.slice(1, 7)], (u) => (S.r ?? 5) * (1 - u * 0.8), c, (u) => 1 - u, R.beam);
     else if (S.trail === 'air') s.ribbon(p.path, (u) => 5 * (1 - u), c, (u) => (1 - u) * 0.35, R.trail);
     else if (S.r) {
@@ -417,7 +432,7 @@ export class Magic extends Effects {
     const lie = min(1, q.age / (q.hero ? 1.5 : 1.1));
     const last = clamp((q.age - q.dur * 0.62) / (q.dur * 0.38));
     const y = view.land.at(q.x, q.z);
-    q.fig.update({ t: q.t, dead: lie, move: 0 }, { x: q.x, y: y + q.lift * (1 - lie) - last * 34, z: q.z, yaw: q.yaw, scale: q.scale }, dt);
+    q.fig.update({ t: q.t, dead: lie, face: q.face, move: 0 }, { x: q.x, y: y + q.lift * (1 - lie) - last * 34, z: q.z, yaw: q.yaw, scale: q.scale }, dt);
     view.crowd.add(q.fig, { group: 2, team: TEAM[q.team] ?? TEAM[2], alpha: 1 - last, tint: [0.35, 0.36, 0.42, 0.35 * lie], glow: 1 - lie * 0.7, seed: q.seed });
   }
 
@@ -430,34 +445,34 @@ export class Magic extends Effects {
     const mid = this.unitMid(e);
     const top = e.modelTop ?? 90;
 
-    // the path of a blade
-    const st = fig.model.info.stance;
-    if (e.atk && BLADES.has(st) && fig.tipAt) {
+    // the path of a blade, from the moment it comes down
+    const { trail } = fig.stance;
+    if (e.atk && trail && fig.tipAt) {
       const t = this.g.state.rt - e.atk.t - e.atk.point;
-      if (t > -70 && t < 210) {
-        const left = (st === 'dual' || st === 'brawl') && e.odd;
-        const tip = left ? mirrorTip(fig) : fig.tip([0, 0, 0]);
-        const side = left || fig.model.info.tipBone?.endsWith('L') ? 'L' : 'R';
-        const hand = fig.joint(`weapon${side}`, [0, 0, 0]) ?? fig.joint(`hand${side}`, [0, 0, 0]);
-        if (tip && hand) {
-          let q = this.trails.get(e.id);
-          if (!q || q.atk !== e.atk) this.trails.set(e.id, (q = { atk: e.atk, p: [] }));
+      if (t > -0.4 * e.atk.point && t < 170) {
+        for (const side of trail[(e.blow ?? 0) % trail.length]) {
+          const tip = side === 'L' ? mirrorTip(fig) : fig.tip([0, 0, 0]);
+          const hand = fig.joint(`weapon${side}`, [0, 0, 0]) ?? fig.joint(`hand${side}`, [0, 0, 0]);
+          if (!tip || !hand) continue;
+          let q = this.trails.get(e.id + side);
+          if (!q || q.atk !== e.atk) this.trails.set(e.id + side, (q = { atk: e.atk, p: [] }));
           q.p.unshift([hand.map((v, i) => lerp(v, tip[i], 0.35)), tip]);
-          if (q.p.length > 14) q.p.pop();
+          if (q.p.length > 20) q.p.pop();
         }
       }
     }
-    const q = this.trails.get(e.id);
-    if (q) {
+    for (const side of ['L', 'R']) {
+      const q = this.trails.get(e.id + side);
+      if (!q) continue;
       const t = this.g.state.rt - q.atk.t - q.atk.point;
-      if (t > 330 || q.atk !== e.atk) this.trails.delete(e.id);
-      else if (q.p.length > 2) s.sweep(q.p, col(HERO_COLOR[e.type] ?? (e.team === 1 ? '#ff8a4a' : '#ffe6b0'), e.isHero ? 2 : 0.9), (e.isHero ? 0.95 : 0.5) * clamp(1 - (t - 120) / 210));
+      if (t > 330 || q.atk !== e.atk) this.trails.delete(e.id + side);
+      else if (q.p.length > 2) s.sweep(q.p, col(HERO_COLOR[e.type] ?? (e.team === 1 ? '#ff8a4a' : '#ffe6b0'), e.isHero ? 2 : 0.9), (e.isHero ? 0.95 : 0.5) * clamp(1 - (t - 110) / 220));
     }
     if (e.kind === K.BOSS && e.moveBlend > 0.5 && often(8)) this.dust(e.px, e.py, 2, 60, 60);
     if (e.isHero && e.moveBlend > 0.6 && often(7) && y < -22) this.spray(e.px, -20, e.py, 3, 90, { kind: P.flake, c: [0.7, 0.9, 0.95], a: 0.6, r: 3, life: 0.4, g: 300, add: 0.4 }, 1);
 
     // spells that stay
-    if (e.isHero || e.type === 'pot') AURAS3.body[e.type]?.(this, s, e, fig, { y, mid, top, often, now });
+    if (e.isHero || e.type === 'mine') AURAS3.body[e.type]?.(this, s, e, fig, { y, mid, top, often, now });
     for (const b of e.buffList) AURAS3.buff[b.id]?.(this, s, e, b, { y, mid, top, often, now });
     if (e.hasBuff('rot_cloud')) {
       s.mark(D.fumes, e.px, e.py, 260, [0.34, 0.5, 0.07], 0.95, { add: 0 });
@@ -527,17 +542,26 @@ export class Magic extends Effects {
     const { c } = view;
     c.textAlign = 'center';
     c.lineJoin = 'round';
+    const boxes = [];
     for (const t of this.texts) {
       const k = t.age / t.life;
       const pop = t.pop ? 1 + max(0, 0.16 - t.age) * 5 : 1;
       const p = view.toScreen(t.x, t.y, 118 + (t.high ?? 0) + t.up);
       c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1;
       c.font = `700 ${t.size * pop}px "Barlow Condensed", sans-serif`;
+      if (!t.w) {
+        t.w = c.measureText(t.str).width / pop;
+        const [dx, dy] = freeSpot(boxes, p.x + t.sx, p.y, t.w, t.size);
+        t.sx += dx;
+        t.sy = dy;
+      }
+      const [x, y] = [p.x + t.sx, p.y + t.sy];
+      boxes.push([x, y, t.w, t.size]);
       c.lineWidth = 4;
       c.strokeStyle = 'rgba(10,8,8,0.85)';
-      c.strokeText(t.str, p.x + t.sx, p.y);
+      c.strokeText(t.str, x, y);
       c.fillStyle = t.c;
-      c.fillText(t.str, p.x + t.sx, p.y);
+      c.fillText(t.str, x, y);
     }
     c.globalAlpha = 1;
     this.drawSpeech(view);
@@ -553,9 +577,8 @@ export class Magic extends Effects {
 }
 
 const TEAM = [linear('#ffc83d'), linear('#e2453a'), [0.5, 0.45, 0.4]];
-const BLADES = new Set(['twohand', 'katana', 'onehand', 'dual', 'fists', 'brawl']);
 const BLOOD = { any: [0.34, 0.012, 0.012], golem: [0.3, 0.3, 0.32] };
-/** The knife in the left hand is the mirror image of the one in the right hand. */
+/** The knife in the left hand is the mirror image of the one in the right hand, and so are the claws. */
 function mirrorTip(fig) {
   const r = fig.tipAt;
   return fig.solver.point(fig.model.info.tipBone ? 'handL' : 'weaponL', [-r[0], r[1], r[2]], [0, 0, 0]);

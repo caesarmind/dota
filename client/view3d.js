@@ -7,7 +7,7 @@ import { clamp, lerp } from '/shared/util.js';
 import { hop } from './fx.js';
 import { GL } from './gl/core.js';
 import { Crowd, GHOST_FS } from './gl/crowd.js';
-import { Figure } from './gl/figure.js';
+import { AFTER, Figure, stepOf } from './gl/figure.js';
 import { Frame } from './gl/frame.js';
 import { Land } from './gl/land.js';
 import { invert, linear, lookAt, mul, ortho, perspective, project } from './gl/mat.js';
@@ -16,13 +16,14 @@ import { Post, postPrograms } from './gl/post.js';
 import { DEPTH_FS, MODEL_FS, MODEL_VS } from './gl/shaders.js';
 import { soilPrograms } from './gl/soil.js';
 import { D, P, Sparks, sparkPrograms } from './gl/sparks.js';
+import { GESTURE } from './gl/stances.js';
 import { HERO_COLOR, Magic } from './magic.js';
 import { BUFF_LOOK } from './originals3d.js';
 import { TOWER_RANGE, REL_COLOR, Renderer, VIEW_H, VIEW_W } from './renderer.js';
 
 const FOV = 0.66;
 const PITCH = 0.98; // radians below the horizon
-const { sin, cos, tan, atan2, PI, min, max, hypot } = Math;
+const { abs, sin, cos, tan, atan2, PI, min, max, hypot } = Math;
 
 /**
  * Picture settings. dpr: at most this many pixels per CSS pixel; pixels: at most this many in all; detail: how much
@@ -460,17 +461,21 @@ export class Renderer3D extends Renderer {
     const id = hex ? 'toad' : MODEL_OF[e.kind]?.(e) ?? e.type;
     const f = this.figure(e.id, id);
     if (!f) return;
-    const pose = this.pose(e, state.rt);
-    const s = { t: now + (e.id % 17), walk: e.walk * (STRIDE[f.model.info.rig] ?? 1) * (f.model.info.heavy ? 0.7 : 1), move: e.moveBlend, atk: null, cast: null, stun: 0, turn: 0 };
+    const pose = this.pose(e, state.rt, 540);
+    e.pace = this.pace(f.model, e.isHero);
+    const s = { t: now + (e.id % 17), walk: e.walk * e.pace, move: e.moveBlend, atk: null, cast: null, hurt: null, stun: 0, turn: 0 };
     if (pose.windup !== null) s.atk = ['wind', pose.windup];
     else if (pose.swing !== null) s.atk = ['swing', pose.swing];
     if (e.atk !== e.lastAtk) {
       e.lastAtk = e.atk;
-      if (e.atk) e.odd = !e.odd;
+      if (e.atk) e.blow = (e.blow ?? -1) + 1;
     }
-    s.alt = e.odd;
-    if (pose.cast !== null) s.cast = { k: pose.cast, id: e.casting?.ab ?? e.lastCast };
-    if (e.casting) e.lastCast = e.casting.ab;
+    s.blow = e.blow ?? 0;
+    s.cast = this.spell(e, state.rt);
+    if (e.hurt) {
+      s.hurt = { ...e.hurt, age: now - e.hurt.t };
+      if (s.hurt.age > 0.5) e.hurt = null;
+    }
     e.stunned = lerp(e.stunned ?? 0, e.has(F.STUN) ? 1 : 0, min(1, this.dt * 9));
     s.stun = e.stunned;
     let turn = ((e.angle - (e.oldAngle ?? e.angle)) / max(this.dt, 0.001)) * 0.16;
@@ -502,7 +507,7 @@ export class Renderer3D extends Renderer {
     scale *= 1 + e.might * 0.22 + e.pep * 0.08;
     const ground = this.land.at(e.px, e.py);
     const y = (e.kind === K.COURIER || e.has(F.AIR) ? max(ground, -22) : ground) + e.lift + e.air;
-    f.update(s, { x: e.px, y, z: e.py, yaw, scale }, this.dt);
+    f.update(s, { x: e.px, y, z: e.py, yaw, scale, floor: ground }, this.dt);
     e.modelTop = f.model.info.top * scale;
     e.fig = f;
 
@@ -531,6 +536,30 @@ export class Renderer3D extends Renderer {
     if (hero) this.sparks.mark(D.base, e.px, e.py, e.radius + 24, REL[rel], 0.85, { turn: e.angle, x: rel === 'self' ? 1 : 0, add: 0.75 });
     if (hero && f.model.info.light) this.sparks.lamp(e.px, e.py, 260, f.model.info.light.map((v) => (v / 255) ** 2.2), (0.55 + this.night * 0.7) * (1 + 0.08 * sin(now * 13)));
     fx.around(this, e, f, now);
+  }
+
+  /** Long legs take fewer steps, so that feet stay where they stand; very short ones slide a little rather than scurry. */
+  pace(model, hero) {
+    const step = stepOf(model);
+    if (!step) return (STRIDE[model.info.rig] ?? 1) * (model.info.heavy ? 0.7 : 1);
+    return clamp(1 / (step * (hero ? HERO_SIZE * 0.042 : 0.05)), 0.55, 1.25);
+  }
+
+  /** The gesture for a spell: gather until it goes off, let go, come back. What takes no time to cast still needs a moment to be seen. */
+  spell(e, rt) {
+    const c = e.casting;
+    if (c) e.lastCast = c.ab;
+    const lead = c ? max(QUICK, c.point) : QUICK;
+    const t = c ? rt - c.t : QUICK;
+    const rise = lead > c?.point ? 0.4 : undefined;
+    if (e.has(F.CHANNEL)) return { id: e.lastCast, k: min(1, t / lead), after: 0, hold: true, rise };
+    if (!c) return null;
+    if (e.has(F.STUN) || (t > 100 && t < lead && e.moveBlend > 0.35 && c.point > 100)) { // interrupted
+      e.casting = null;
+      return null;
+    }
+    const after = max(0, (t - lead) / 1000);
+    return after < AFTER ? { id: c.ab, k: min(1, t / lead), after, rise } : null;
   }
 
   // --- things on the ground ------------------------------------------------------------------------------------------------------
@@ -833,8 +862,9 @@ export class Renderer3D extends Renderer {
   face(canvas, fig, id, { yaw = 0, now = 1.4, scale = 1, glow = 1 } = {}) {
     const head = fig.joint('head') ?? fig.joint('root');
     const [c, s] = [cos(yaw), sin(yaw)];
-    const at = [head[0] + s * 3, head[1] + 8 * scale, head[2] + c * 3];
-    this.studio(canvas, { at, dist: 235 * scale, pitch: 0.1, yaw: yaw + 0.5, color: HERO_COLOR[id] ?? '#5a6a80', now, add: () => this.crowd.add(fig, { group: G.hero, team: TEAMS[0], glow }) });
+    const { above = 0 } = fig.model.info; // room for what he wears on his head
+    const at = [head[0] + s * 3, head[1] + (8 + above) * scale, head[2] + c * 3];
+    this.studio(canvas, { at, dist: (235 + above * 4) * scale, pitch: 0.1, yaw: yaw + 0.5, color: HERO_COLOR[id] ?? '#5a6a80', now, add: () => this.crowd.add(fig, { group: G.hero, team: TEAMS[0], glow }) });
   }
 
   /** Portraits of all heroes: Map of id to canvas. */
@@ -862,18 +892,32 @@ export class Renderer3D extends Renderer {
   showcase(canvas, h, now, dt) {
     const m = this.models.get(h.id);
     if (this.lost || !m) return;
-    if (this.star?.id !== h.id) this.star = { id: h.id, fig: new Figure(m), t0: now - 0.4 };
-    const { fig, t0 } = this.star;
+    const { top, show = 0.1, float: up = 0 } = m.info; // show: which side it turns towards you, wide: how much room it needs to the side
+    if (this.star?.id !== h.id) {
+      const fig = new Figure(m);
+      fig.update({ t: now }, { x: 0, y: up, z: 0, yaw: show - 0.2, scale: 1 }, 0);
+      const wide = m.info.wide ?? max(...[fig.joint('handL'), fig.joint('handR'), fig.tip()].map((p) => abs(p?.[0] ?? 0)));
+      this.star = { id: h.id, fig, t0: now - 0.4, wide };
+    }
+    const { fig, t0, wide } = this.star;
     const round = Math.floor((now - t0) / 11);
     const t = (now - t0) % 11;
-    const s = { t: now, move: 0, atk: null, cast: null, alt: round % 2 === 1 };
-    if (t > 0.6 && t < 1.05) s.atk = ['wind', (t - 0.6) / 0.45];
-    else if (t >= 1.05 && t < 1.55) s.atk = ['swing', (t - 1.05) / 0.5];
-    else if (t > 5 && t < 6.5) s.cast = { k: (t - 5) / 1.5, id: h.abilities[round % 2 ? 0 : 3] };
-    const top = m.info.top;
-    fig.update(s, { x: 0, y: m.info.float ?? 0, z: 0, yaw: 0.1 + sin(now * 0.4) * 0.55, scale: 1 }, dt);
+    const s = { t: now, move: 0, atk: null, cast: null, blow: 0 };
+    // two blows in a row, later two spells
+    const n = t < 1.9 ? 0 : 1;
+    const b = t - 0.6 - n * 1.3;
+    if (b > 0 && b < 0.45) s.atk = ['wind', b / 0.45];
+    else if (b >= 0.45 && b < 1) s.atk = ['swing', (b - 0.45) / 0.55];
+    s.blow = round * 2 + n;
+    const magic = h.abilities.filter((a) => GESTURE[a]);
+    const c = t < 7 ? t - 4.6 : t - 7.4;
+    if (magic.length && c > 0 && c < 0.5 + AFTER) s.cast = { id: magic[(round * 2 + (t < 7 ? 0 : 1)) % magic.length], k: min(1, c / 0.5), after: max(0, c - 0.5) };
+    fig.update(s, { x: 0, y: up, z: 0, yaw: show + sin(now * 0.4) * (show > 0.5 ? 0.4 : 0.55), scale: 1 }, dt);
+    // a long weapon should be seen as well, but not at the price of a small hero
+    const near = top * 0.62 / tan(0.17) + 60;
+    const dist = clamp(wide * 1.12 * canvas.height / canvas.width / tan(0.17), near, near * 1.25);
     this.studio(canvas, {
-      at: [0, top * 0.44, 0], dist: top * 0.62 / tan(0.17) + 60, pitch: 0.2, yaw: 0.2, fov: 0.34, color: HERO_COLOR[h.id], now, room: 130,
+      at: [0, top * 0.44, 0], dist, pitch: 0.2, yaw: 0.2, fov: 0.34, color: HERO_COLOR[h.id], now, room: 130,
       add: () => {
         this.sparks.thing('pedestal', [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], [1, 1, 1], 1.1);
         this.crowd.add(fig, { group: G.hero, team: TEAMS[0] });
@@ -888,6 +932,7 @@ const norm3 = (a) => { const l = hypot(...a); return a.map((v) => v / l); };
 /** Doors look towards the middle of the map. */
 const facing = (x, y, team) => (team === 0 ? 0.35 : team === 1 ? 0.35 : 0);
 const STRIDE = { wagon: 1.33, beast: 0.9, toad: 0.8 };
+const QUICK = 140; // ms, the shortest gesture
 const MODEL_OF = {
-  [K.CREEP]: (e) => `${e.team ? 'dusk' : 'dawn'}_${e.type}`, [K.BOSS]: () => 'behemoth', [K.COURIER]: () => 'courier', [K.WARD]: (e) => (e.type === 'pot' ? 'pot' : 'ward'), [K.SUMMON]: () => 'totem',
+  [K.CREEP]: (e) => `${e.team ? 'dusk' : 'dawn'}_${e.type}`, [K.BOSS]: () => 'behemoth', [K.COURIER]: () => 'courier', [K.WARD]: (e) => (e.type === 'mine' ? 'mine' : 'ward'), [K.SUMMON]: () => 'totem',
 };

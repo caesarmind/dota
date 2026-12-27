@@ -118,6 +118,6 @@ export default function maleth() {
   m.part({ mat: 'bone', k: 2, detail: 1.4 }, [['weaponR', cut(cut(ell(on(0, 0, 53), [6.4, 7, 6.8]), ball(on(2.9, -6, 53), 2.3)), ball(on(-2.9, -6, 53), 2.3))], ['weaponR', cap(on(0, -3, 47.4), on(0, -4.4, 45.4), 4, 3.2)]]);
   m.geo({ mat: 'glow', bone: 'weaponR' }, bead(on(2.9, -5, 53), 1.8, 8), bead(on(-2.9, -5, 53), 1.8, 8));
   m.geo({ mat: 'hornTip', bone: 'weaponR' }, ...[1, -1].map((s) => strand([on(s * 4.6, 0, 57), on(s * 10, 0, 62), on(s * 9.6, -1, 71)], [2.2, 1.8, 0.1], { sides: 6, n: 7 })));
-  Object.assign(m.info, { stance: 'staff', tip: on(0, -3, 56), top: 142, stride: 0.85 });
+  Object.assign(m.info, { stance: 'wand', tip: on(0, -3, 56), top: 142, stride: 0.85 });
   return m;
 }

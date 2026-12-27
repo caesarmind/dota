@@ -103,6 +103,6 @@ export default function korgath() {
     m.geo({ mat: 'iron', bone: 'weaponR', color: (u) => (u < 0.5 ? 'edge' : 'iron') }, place(slab(flip(moon), 2, { edge: 3.2 }), { at: at(61), rot: [0, -90, 0] }));
     m.geo({ mat: 'dark', bone: 'weaponR' }, place(slab(flip(smoothOutline([-5, 9, -6, 18, 0, 25, 7, 18, 6, 9], 3)), 2.9), { at: at(61), rot: [0, -90, 0] }));
   }
-  Object.assign(m.info, { stance: 'twohand', grip: at(-28), tip: at(84), top: 150 });
+  Object.assign(m.info, { stance: 'axe', grip: at(-28), tip: at(84), top: 150, show: 0.4 });
   return m;
 }

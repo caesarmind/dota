@@ -1,8 +1,9 @@
 // Timed modifiers. A buff is a plain object:
-//   { id, dur, props?, states?, debuff?, dispel?, stacks?, maxStacks?, count?, shield?, every?, onTick?, onEnd?, ...hooks }
+//   { id, dur, props?, states?, debuff?, dispel?, aura?, stacks?, maxStacks?, count?, shield?, every?, onTick?, onEnd?, ...hooks }
 // `props` count once per stack; `count` is only a number to show on the icon.
 // `id` doubles as the icon key in the client: an ability id, item id or an id from shared/buffs.js,
-// optionally with a ":suffix" to keep several effects of one spell apart.
+// optionally with a ":suffix" to keep several effects of one spell apart. An `aura` is renewed for as long as somebody stands
+// in it. Status resistance does not shorten it, or the effect would come and go between two renewals.
 import { F } from '../../shared/constants.js';
 import { HARD_DISABLE } from './unit.js';
 
@@ -13,7 +14,7 @@ export function addBuff(w, t, def, src = null) {
   if (hostile) {
     if (t.states & F.INVULN) return null;
     if ((t.states & F.IMMUNE) && !def.pierce) return null;
-    dur *= 1 - t.statusRes / 100;
+    if (!def.aura) dur *= 1 - t.statusRes / 100;
   }
   const until = w.time + dur;
   let b = t.buff(def.id);

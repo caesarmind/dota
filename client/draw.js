@@ -140,3 +140,11 @@ export function drawIcon(c, name, x, y, size, color) {
 export function iconSvg(name, cls = '') {
   return `<svg class="ico ${cls}" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="${ICONS[name] ?? ''}"/></svg>`;
 }
+
+const SPOTS = [[0, 0], [0, -1], [0, 1], [1.7, 0], [-1.7, 0], [0, -2], [1.7, -1], [-1.7, -1], [0, 2], [0, -3]];
+/** Where a new number goes, as a shift from (x, y): beside or above the ones already there. 53 on top of 230 would read as 53230. */
+export function freeSpot(boxes, x, y, w, h) {
+  const free = ([i, j]) => !boxes.some((b) => Math.abs(b[0] - x - i * w) < (b[2] + w + h) / 2 && Math.abs(b[1] - y - j * h) < (b[3] + h) * 0.45);
+  const [i, j] = SPOTS.find(free) ?? SPOTS[0];
+  return [i * w, j * h];
+}

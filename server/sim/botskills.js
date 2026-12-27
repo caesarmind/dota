@@ -229,10 +229,10 @@ export const SKILL_AI = {
   // --- Techies
   buried_pot(b, ab, t) {
     const { h } = b;
-    if (b.mode === 'retreat') return b.chaser && b.distTo(b.chaser) < 900 && !potNear(b, h, 170) ? { x: h.x, y: h.y } : null;
+    if (b.mode === 'retreat') return b.chaser && b.distTo(b.chaser) < 900 && !mineNear(b, h, 170) ? { x: h.x, y: h.y } : null;
     if (t && fighting(b) && b.distTo(t) < ab.castRange + 200) {
       const p = disabled(t) ? { x: t.x, y: t.y } : b.predict(t, 0.9);
-      if (!potNear(b, p, 110)) return p;
+      if (!mineNear(b, p, 110)) return p;
     }
     if (b.pushing && ab.charges > 1 && b.manaPct > 0.5) return b.wavePoint(ab, 3);
     return null;
@@ -372,7 +372,7 @@ export const SKILL_AI = {
 };
 
 /** Is one of our mines closer than `r` to this place? */
-const potNear = (b, p, r) => b.w.units.some((q) => q.type === 'pot' && q.team === b.h.team && !q.dead && Math.hypot(q.x - p.x, q.y - p.y) < r);
+const mineNear = (b, p, r) => b.w.units.some((q) => q.type === 'mine' && q.team === b.h.team && !q.dead && Math.hypot(q.x - p.x, q.y - p.y) < r);
 
 function towards(from, to, d) {
   const a = Math.atan2(to.y - from.y, to.x - from.x);
@@ -384,7 +384,7 @@ export function trapSpot(b) {
   const ab = b.h.abilities[0];
   if (ab.id !== 'buried_pot' || ab.charges < 2 || b.manaPct < 0.45 || b.mode === 'retreat' || b.nearHome() || !ab.ready(b.w, b.h)) return null;
   const p = towards(b.h, b.ahead(1500), 300 + b.w.rng() * 120);
-  return potNear(b, p, 280) || b.w.nav.blockedAt(p.x, p.y) || b.underTower(p.x, p.y) ? null : { ab, ...p };
+  return mineNear(b, p, 280) || b.w.nav.blockedAt(p.x, p.y) || b.underTower(p.x, p.y) ? null : { ab, ...p };
 }
 
 /** Order in which abilities are considered during a fight. */

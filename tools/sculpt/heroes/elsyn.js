@@ -80,6 +80,6 @@ export default function elsyn() {
     return strand([p(1, 40), p(7, 45), p(9.4, 54), p(6, 64)], [1.9, 1.8, 1.4, 0.2], { sides: 6, n: 10 });
   }));
   m.geo({ mat: 'ice', bone: 'weaponR' }, place(shard(32, 5.8, { sides: 6, seed: 3, base: 0.4 }), { at: at(0, 43), rot: [90, 0, 0] }), ...around(4, (a, i) => place(shard(13 + (i % 2) * 4, 2.4, { sides: 5, seed: i + 5 }), { at: at(Math.cos(a + 0.78) * 2.6, 45, Math.sin(a + 0.78) * 2.6), rot: [90 - Math.cos(a + 0.78) * 30, Math.sin(a + 0.78) * 30, 0] })));
-  Object.assign(m.info, { stance: 'staff', tip: at(0, 62), top: 142, stride: 0.75 });
+  Object.assign(m.info, { stance: 'frost', tip: at(0, 62), top: 142, stride: 0.75 });
   return m;
 }

@@ -93,10 +93,11 @@ your operating system, and only one that works without the internet.
 
 ## What is in it
 
-- 22 heroes with four abilities each, up to level 25. Every one is a 3D figure with its own movements, weapon sounds and voice.
+- 22 heroes with four abilities each, up to level 25. Every one is a 3D figure with its own stance, weapon and voice, swings back before a blow,
+  has a gesture for each spell, and staggers when it is hit.
   Names and abilities come from Dota: Axe, Pudge, Sven, Earthshaker, Juggernaut, Sniper, Phantom Assassin, Drow Ranger, Crystal Maiden,
   Lina, Lion, Omniknight, Techies, Necrophos, Ogre Magi, Zeus, Wraith King, Tidehunter, Riki, Viper, Ursa and Luna.
-  The last ten have figures and voices made up for this game, see below
+  The last ten have figures and voices made up for this game from what their names and abilities promise, see below
 - 86 items from Dota, half of them built from others, with a suggested plan for every hero
 - Three lanes with towers and barracks, 16 jungle camps, runes, and Roshan, whose slayer gets a second life
 - A river, two forests that look and sound different, sun and moon with shadows, spells that light up their surroundings
@@ -113,16 +114,16 @@ your operating system, and only one that works without the internet.
 
 | Hero | Figure in this game | Abilities |
 |---|---|---|
-| Techies | An old lady who cooks with gunpowder | Proximity Mines, Sticky Bomb, Blast Off!, Remote Mines |
-| Necrophos | An abbess under a mushroom cap | Death Pulse, Ghost Shroud, Heartstopper Aura, Reaper's Scythe |
-| Ogre Magi | An ogress with dice for a hammer | Fireblast, Ignite, Bloodlust, Multicast |
-| Zeus | A scarecrow full of lightning | Arc Lightning, Lightning Bolt, Static Field, Thundergod's Wrath |
-| Wraith King | A king made of candle wax | Wraithfire Blast, Vampiric Aura, Mortal Strike, Reincarnation |
-| Tidehunter | A crab who lives in a watchtower | Gush, Kraken Shell, Anchor Smash, Ravage |
-| Riki | A chameleon with two sickles | Smoke Screen, Blink Strike, Backstab, Cloak and Dagger |
-| Viper | A huntress grown from thorns | Poison Attack, Nethertoxin, Corrosive Skin, Viper Strike |
-| Ursa | A badger who boxes | Earthshock, Overpower, Fury Swipes, Enrage |
-| Luna | A hare from the circus who throws rings | Lucent Beam, Moon Glaives, Lunar Blessing, Eclipse |
+| Techies | A mole in a miner's helmet, with a barrel of powder and a lit bomb | Proximity Mines, Sticky Bomb, Blast Off!, Remote Mines |
+| Necrophos | A plague doctor with a beak mask and a scythe | Death Pulse, Ghost Shroud, Heartstopper Aura, Reaper's Scythe |
+| Ogre Magi | An ogre in a wizard's robe, candles on his club | Fireblast, Ignite, Bloodlust, Multicast |
+| Zeus | A marble statue with a thundercloud on his shoulder and lightning on his cape | Arc Lightning, Lightning Bolt, Static Field, Thundergod's Wrath |
+| Wraith King | An empty robe under a floating crown | Wraithfire Blast, Vampiric Aura, Mortal Strike, Reincarnation |
+| Tidehunter | A hammerhead shark who swings a ship's anchor | Gush, Kraken Shell, Anchor Smash, Ravage |
+| Riki | A hooded chameleon with two daggers | Smoke Screen, Blink Strike, Backstab, Cloak and Dagger |
+| Viper | A yellow snake, coiled and ready to strike | Poison Attack, Nethertoxin, Corrosive Skin, Viper Strike |
+| Ursa | A black bear with a golden constellation on his back | Earthshock, Overpower, Fury Swipes, Enrage |
+| Luna | A rider who stands on a crescent moon | Lucent Beam, Moon Glaives, Lunar Blessing, Eclipse |
 
 | Speed | Gold / experience | Buildings crumble from | Usual length |
 |---|---|---|---|
@@ -152,7 +153,7 @@ The server simulates the whole match 30 times per second and sends each team onl
 Everything about the last ten heroes is in files called `originals`: data in `shared/originals.js`, behaviour in `server/sim/originals.js`, spells in 3D
 in `client/originals3d.js`, on the flat map in `client/originals2d.js`, sounds, voices and lines in `client/sound/originals.js`. To add a hero, extend these
 files, tell bots when to use the abilities in `server/sim/botskills.js`, give the hero a body in `tools/sculpt/heroes/`, add it to `tools/sculpt/index.js` and run
-`node tools/build-models.js <name>`. The tests say what is still missing. An ability can have charges instead of a cooldown: see `charges` and `restore` in *Shrapnel*.
+`node tools/build-models.js <name>`. How heroes stand, strike and cast is in `client/gl/stances.js`. The tests say what is still missing. An ability can have charges instead of a cooldown: see `charges` and `restore` in *Shrapnel*.
 
 In the code the heroes and abilities have names of their own: `korgath` is Axe, `morg` Pudge, `aldric` Sven, `terrok` Earthshaker, `ryuken` Juggernaut, `boltz` Sniper,
 `vesper` Phantom Assassin, `sylara` Drow Ranger, `elsyn` Crystal Maiden, `ignia` Lina, `maleth` Lion, `thalia` Omniknight, `kettle` Techies,
