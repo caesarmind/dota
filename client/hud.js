@@ -716,6 +716,7 @@ export class Hud {
         this.feed(this.tag(ev[2]), ico('minotaur'), 'Roshan slain');
         this.announce('Roshan has fallen', `The ${TEAM_NAMES[ev[1]]} took the Aegis`, ev[1] === myTeam ? 'good' : 'bad');
         sound.play('horn', null, { bus: 'news' });
+        sound.say('Roshan has fallen', { drums: false, wait: 1500 });
         break;
       case 'bb': this.feed(this.tag(ev[1]), ico('two-coins'), 'bought back'); break;
       case 'glyph':
@@ -728,9 +729,11 @@ export class Hud {
       case 'siege':
         this.announce('The walls are crumbling', 'From now on buildings fall faster and heroes stay dead longer', 'bad');
         sound.play('horn', null, { bus: 'news' });
+        sound.say('The walls are crumbling', { drums: false, wait: 1500 });
         break;
       case 'over':
         sound.finish(myTeam > 1 || ev[1] === myTeam);
+        sound.say(`${TEAM_NAMES[ev[1]]} victory`, { drums: false, wait: 1400 });
         this.announce(`${TEAM_NAMES[ev[1]]} victory`, '', 'big');
         break;
       default:

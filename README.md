@@ -88,8 +88,8 @@ Open the menu with `Esc`, or with *Menu* in the lobby.
 | *3D, all details* / *medium* / *fast* | Less of everything from left to right: resolution, shadows, grass, leaves, glow |
 | *Flat map* / *Flat map, fast* | The view from straight above. Also takes over by itself where a browser or graphics card cannot do 3D |
 
-There are sliders for the music, the effects and the voices. If the heroes talk too much, switch off *Heroes talk*. *Spoken announcements* use a voice of
-your operating system, and only one that works without the internet.
+There are sliders for the music, the effects and the voices. If the heroes talk too much, switch off *Heroes talk*. *Spoken announcements* is the deep
+voice that tells you about first blood, fallen towers and victory.
 
 ## What is in it
 
@@ -101,7 +101,9 @@ your operating system, and only one that works without the internet.
 - 86 items from Dota, half of them built from others, with a suggested plan for every hero
 - Three lanes with towers and barracks, 16 jungle camps, runes, and Roshan, whose slayer gets a second life
 - A river, two forests that look and sound different, sun and moon with shadows, spells that light up their surroundings
-- Music that follows the match: calm by day and by night, drums when heroes fight near you
+- Music that follows the match: calm by day and by night, drums when heroes fight near you. An orchestra plays it, note by note from real recordings
+- 23 voices that speak more than 450 lines, and over 200 sounds mixed from real blades, fire, thunder and beasts. While the server runs, you can listen to
+  all of them at <http://localhost:8080/client/sounds.html>
 - Fog of war, day and night, wards, invisibility and detection. The server never sends you what your team cannot see
 - Couriers, town portals, buyback, denying, super and mega creeps
 - Everybody walks around units that stand in the way
@@ -145,14 +147,15 @@ The server simulates the whole match 30 times per second and sends each team onl
 | `shared/` | Numbers and rules both sides need: heroes, abilities, items, map. Start here to change the balance |
 | `server/` | Web server, WebSocket, lobby, running match. `server/sim/` is the simulation and the bots |
 | `client/` | Interface and input. `view3d.js` and `magic.js` draw the match and the spells in 3D on top of a small WebGL2 renderer in `client/gl/`; `renderer.js` and `fx.js` are the flat map |
-| `client/sound/` | Makes every sound, voice and piece of music when the page opens. There are no audio files. `client/audio.js` decides what to play |
+| `client/sound/` | The finished sounds, voices and music as `.bank` files, and what the heroes say (`lines.js`). `client/audio.js` decides what to play |
 | `test/` | `node --test "test/*.test.js"` runs all tests |
 | `tools/sculpt/` | Describes all 3D models. After a change, `node tools/build-models.js` writes them to `client/models.bin` (about 15 seconds on 16 cores) |
+| `tools/sound/` | Recipes for all sounds, notes of the music, directions for the voices. `node tools/build-sounds.js` makes the `.bank` files from them. This needs recordings and a speech model that are not part of the project: [how to](tools/sound/README.md) |
 | `tools/` | `node tools/simulate.js` plays a bot match in the terminal, `tools/batch.sh 192 hard` plays many on all cores and prints win rates |
 
 Everything about the last ten heroes is in files called `originals`: data in `shared/originals.js`, behaviour in `server/sim/originals.js`, spells in 3D
-in `client/originals3d.js`, on the flat map in `client/originals2d.js`, sounds, voices and lines in `client/sound/originals.js`. To add a hero, extend these
-files, tell bots when to use the abilities in `server/sim/botskills.js`, give the hero a body in `tools/sculpt/heroes/`, add it to `tools/sculpt/index.js` and run
+in `client/originals3d.js`, on the flat map in `client/originals2d.js`, sounds in `tools/sound/originals.js`. To add a hero, extend these files, write what they say
+into `client/sound/lines.js` and how into `tools/sound/cast.js`, tell bots when to use the abilities in `server/sim/botskills.js`, give the hero a body in `tools/sculpt/heroes/`, add it to `tools/sculpt/index.js` and run
 `node tools/build-models.js <name>`. How heroes stand, strike and cast is in `client/gl/stances.js`. The tests say what is still missing. An ability can have charges instead of a cooldown: see `charges` and `restore` in *Shrapnel*.
 
 In the code the heroes and abilities have names of their own: `korgath` is Axe, `morg` Pudge, `aldric` Sven, `terrok` Earthshaker, `ryuken` Juggernaut, `boltz` Sniper,
@@ -167,14 +170,17 @@ view was built this way.
 
 ## Licence and credits
 
-The code, models, sounds and music are under the [MIT licence](LICENSE). It does not cover the following, which belong to others:
+The code, models and music are under the [MIT licence](LICENSE). It does not cover the following, which belong to others:
 
 - The names of all heroes, abilities, items, teams and creatures, and the shapes of the first twelve heroes, follow Dota, which began as a free map for
   Warcraft III. They belong to their owners (Dota is a trademark of Valve), and the MIT licence gives you no rights to them. The figures, voices and
   texts of the last ten heroes are original to this project and under the MIT licence like the rest of it
+- The recordings that sounds and music are made of come from many people who gave them away for any use (CC0), and the singers of the choir from a SoundFont
+  under the MIT licence. Everybody is named in [client/sound/CREDITS.md](client/sound/CREDITS.md). The voices are made up by the speech model
+  [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache-2.0) from written descriptions; no real person was imitated
 - Icons by Lorc, Delapouite and contributors from [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - Fonts [Cinzel](https://github.com/NDISCOVER/Cinzel) and [Barlow Condensed](https://github.com/jpt/barlow), [SIL Open Font License 1.1](https://openfontlicense.org), licence texts in `client/fonts/`
 
-All models, sounds and music are made by the code in this folder. No files are copied from Dota or Warcraft III.
+All models are made by the code in this folder, the music was written for this game. No files are copied from Dota or Warcraft III.
 
 A free, independent hobby project, not affiliated with or endorsed by Valve.

@@ -3,17 +3,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { register } from 'node:module';
+import { TEAM_NAMES } from '../shared/constants.js';
 import { ABILITIES, HEROES, HERO_IDS } from '../shared/heroes.js';
 import { Figure, stepOf } from '../client/gl/figure.js';
 import { MAX_BONES, Pose, Skeleton, Solver } from '../client/gl/rig.js';
 import { GESTURE, STANCES } from '../client/gl/stances.js';
-import { EFFECTS, recipe } from '../client/sound/effects.js';
+import { OVERLAP, unpack } from '../client/sound/bank.js';
 import { LINES } from '../client/sound/lines.js';
-import { make } from '../client/sound/make.js';
-import { PIECES, PLACES } from '../client/sound/music.js';
-import { ORIGINAL_IMPACTS } from '../client/sound/originals.js';
-import { VOICES } from '../client/sound/voice.js';
-import { WORDS } from '../client/sound/words.js';
+import { script } from '../tools/sound/cast.js';
+import { CALLS, EFFECTS } from '../tools/sound/effects.js';
+import { PIECES, PLACES } from '../tools/sound/music.js';
 
 const HEADER = 8;
 
@@ -23,15 +22,42 @@ function readModels() {
   return { buf, data: HEADER + n, models: JSON.parse(buf.subarray(HEADER, HEADER + n)).models };
 }
 
-/** Loudest sample, average level, largest step between neighbours. NaN shows up in all of them. */
-function measure(d) {
-  let [peak, sum, step] = [0, 0, 0];
-  for (let i = 0; i < d.length; i++) {
-    peak = Math.max(peak, Math.abs(d[i]));
-    sum += d[i] * d[i];
-    if (i) step = Math.max(step, Math.abs(d[i] - d[i - 1]));
+/** A file with recordings, taken apart: { list, mp3 }. */
+function readBank(name) {
+  const b = readFileSync(new URL(`../client/sound/${name}.bank`, import.meta.url));
+  return unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+}
+
+/** How long an MP3 plays, by counting its frames. Fails if anything else is in between. */
+function mp3Seconds(buffer) {
+  const b = new Uint8Array(buffer);
+  const RATES = [[11025, 12000, 8000], null, [22050, 24000, 16000], [44100, 48000, 32000]]; // MPEG 2.5, -, 2, 1
+  const KBIT = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  const KBIT1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  let [at, seconds] = [0, 0];
+  while (at < b.length) {
+    assert.ok(b[at] === 0xff && (b[at + 1] & 0xe6) === 0xe2, `no MP3 frame at ${at} of ${b.length}`);
+    const version = (b[at + 1] >> 3) & 3;
+    const rate = RATES[version][(b[at + 2] >> 2) & 3];
+    const kbit = (version === 3 ? KBIT1 : KBIT)[b[at + 2] >> 4];
+    const samples = version === 3 ? 1152 : 576;
+    at += Math.floor((samples * kbit * 125) / rate) + ((b[at + 2] >> 1) & 1);
+    seconds += samples / rate;
   }
-  return { peak, rms: Math.sqrt(sum / d.length), step };
+  assert.equal(at, b.length, 'the last frame is complete');
+  return seconds;
+}
+
+/** All recordings of a bank are there from start to end, can be heard and are not too loud. longest: seconds */
+function check(name, { list, mp3 }, longest) {
+  for (const [key, clip] of Object.entries(list.clips)) {
+    const [, , seconds, peak, rms] = clip;
+    assert.ok(peak > 0.01 && peak <= 1, `${name} ${key}: peak ${peak}`);
+    assert.ok(rms > 0.0005, `${name} ${key}: silent`);
+    assert.ok(seconds > 0.03 && seconds < longest, `${name} ${key} takes ${seconds} s`);
+    const played = mp3Seconds(mp3(clip));
+    assert.ok(played >= seconds && played < seconds + 0.15, `${name} ${key}: ${seconds} s, but the MP3 has ${played} s`);
+  }
 }
 
 test('models.bin has every hero, creep, building and rune, and all indices are valid', () => {
@@ -157,53 +183,61 @@ test('a weapon that is pushed into the ground lies down on it, whichever way it 
   }
 });
 
-test('every effect is audible, does not clip and starts and ends without a click', () => {
-  for (const [name, r] of Object.entries(EFFECTS)) {
-    for (let i = 0; i < (r.n ?? 1); i++) {
-      const [d] = make('fx', name, i).parts.all;
-      const { peak, rms } = measure(d);
-      assert.ok(peak > 0.02 && peak <= 1, `${name} ${i}: peak ${peak}`);
-      assert.ok(rms > 0.002, `${name} ${i}: silent`);
-      assert.ok(Math.abs(d[d.length - 1]) < 0.02, `${name} ${i}: ends with a click`);
-    }
-  }
+test('every effect of the recipes is in the bank, complete and audible', () => {
+  const effects = readBank('effects');
+  const { sounds } = effects.list;
+  assert.deepEqual(Object.keys(sounds).sort(), Object.keys({ ...EFFECTS, ...CALLS }).sort(), 'run node tools/build-sounds.js effects');
+  for (const [name, { n = 1 }] of Object.entries(sounds)) for (let i = 0; i < n; i++) assert.ok(effects.list.clips[`${name}.${i}`], `${name}.${i}`);
+  assert.ok(effects.list.clips.hall, 'the echo of the battlefield');
+  check('effects', effects, 8);
 });
 
 test('every active ability has a sound of its own', () => {
   for (const [id, a] of Object.entries(ABILITIES)) if (a.target !== 'passive' && !a.passive) assert.ok(EFFECTS[`cast:${id}`], id);
-  assert.equal(recipe('no such sound'), null);
 });
 
 test('every hero has a voice and something to say on every occasion', () => {
+  const parts = script(LINES);
   for (const id of HERO_IDS) {
-    assert.ok(VOICES[id], `${id} has no voice`);
     for (const what of ['start', 'order', 'attack', 'kill', 'ult', 'death', 'respawn']) assert.ok(LINES[id]?.[what]?.length >= 2, `${HEROES[id].name}: ${what}`);
-    const words = Object.values(LINES[id]).flat().flatMap((s) => s.toLowerCase().match(/[a-z']+/g));
-    assert.deepEqual(words.filter((w) => !WORDS.has(w)), [], `${id} says words that are missing in words.js`);
-    for (const text of [LINES[id].start[0], '<groan>', '<huh>']) {
-      const [d] = make('line', id, text).parts.all;
-      const { peak, rms } = measure(d);
-      assert.ok(peak > 0.05 && peak <= 1 && rms > 0.01, `${id}: ${text} peak ${peak} level ${rms}`);
-      assert.ok(d.length > 0.2 * 44100 && d.length < 5 * 44100, `${id}: ${text} takes ${d.length / 44100} s`);
-    }
+    const voice = readBank(`voices/${id}`);
+    assert.deepEqual(Object.keys(voice.list.clips).sort(), parts.filter((p) => p.who === id).map((p) => p.key).sort(), `${HEROES[id].name}: run node tools/build-sounds.js voices/${id}`);
+    for (const text of Object.values(LINES[id]).flat()) assert.ok(voice.list.clips[text], `${HEROES[id].name} has not recorded "${text}"`);
+    for (const cry of ['<huh>', '<groan>']) assert.ok(voice.list.cries[cry] >= 2, `${HEROES[id].name}: ${cry}`);
+    check(`voices/${id}`, voice, 9);
   }
 });
 
-test('music and surroundings: layers of one piece are equally long, loops have no seam', () => {
+test('the announcer has recorded everything the game asks for', () => {
+  const announcer = readBank('voices/announcer');
+  const source = ['client/hud.js', 'client/main.js'].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('\n');
+  const table = (name) => [...new RegExp(`const ${name} = \\{([^}]*)\\}`).exec(source)[1].matchAll(/(\d+): '([^']+)'/g)];
+  const lanes = ['top ', 'mid ', 'bot ', 'base '];
+  const wanted = [
+    ...[...source.matchAll(/\bsay\('([^']+)'/g)].map((m) => m[1]),
+    ...table('MULTI').map((m) => m[2]), ...table('STREAK').filter((m) => m[1] >= 5).map((m) => m[2].replace(/^(is|has)( a)?( on a)? /, '')),
+    ...TEAM_NAMES.slice(0, 2).map((t) => `${t} victory`),
+    ...lanes.flatMap((l) => ['Your', 'Enemy'].map((w) => `${w} ${l}tower has fallen`)), ...lanes.map((l) => `Your ${l}tower is under attack`), 'Your Ancient is under attack',
+    ...lanes.slice(0, 3).flatMap((l) => [`Your ${l}barracks is under attack`, ...['melee', 'ranged'].flatMap((t) => ['Your', 'Enemy'].map((w) => `${w} ${l}${t} barracks has fallen`))]),
+  ];
+  assert.ok(wanted.length > 40 && wanted.includes('First blood') && wanted.includes('Rampage') && wanted.includes('godlike'), 'the announcements were found in the source');
+  assert.deepEqual(wanted.filter((t) => !announcer.list.clips[t.toLowerCase()]), [], 'announcements that nobody recorded');
+  check('announcer', announcer, 9);
+});
+
+test('music and surroundings: all layers of a piece are as long as one round, with some of the other end on both sides', () => {
   assert.deepEqual(Object.keys(PIECES).sort(), ['battle', 'day', 'defeat', 'night', 'theme', 'victory']);
-  for (const [kind, name] of [['music', 'battle'], ['music', 'victory'], ...Object.keys(PLACES).map((p) => ['place', p])]) {
-    const { parts } = make(kind, name);
-    const lengths = new Set(Object.values(parts).flat().map((d) => d.length));
-    assert.equal(lengths.size, 1, `${name}: ${[...lengths]}`);
-    for (const [layer, channels] of Object.entries(parts)) {
-      assert.equal(channels.length, 2);
-      for (const d of channels) {
-        const { peak, rms, step } = measure(d);
-        assert.ok(peak <= 1 && rms > 0.01, `${name} ${layer}: peak ${peak} level ${rms}`);
-        assert.ok(Math.abs(d[0] - d[d.length - 1]) <= step * 1.01, `${name} ${layer} jumps at the seam`);
-      }
-    }
+  for (const [name, p] of Object.entries(PIECES)) {
+    const { list, mp3 } = readBank(`music/${name}`);
+    assert.deepEqual(Object.keys(list.clips).sort(), Object.keys(p.layers).sort(), name);
+    assert.equal(!list.loop, !!p.once, name);
+    if (list.loop) for (const [, , seconds] of Object.values(list.clips)) assert.ok(Math.abs(seconds - list.loop - 2 * OVERLAP) < 0.001, `${name}: ${seconds} s for a loop of ${list.loop} s`);
+    check(`music/${name}`, { list, mp3 }, 60);
   }
+  const places = readBank('places');
+  assert.deepEqual(Object.keys(places.list.clips).sort(), Object.keys(PLACES).sort());
+  for (const [name, [, , seconds]] of Object.entries(places.list.clips)) assert.ok(Math.abs(seconds - places.list.loops[name] - 2 * OVERLAP) < 0.001, name);
+  check('places', places, 60);
 });
 
 test('whatever the server shows or shoots has a picture in both views and a sound', async () => {
@@ -212,6 +246,7 @@ test('whatever the server shows or shoots has a picture in both views and a soun
   register(`data:text/javascript,export const resolve = (s, c, next) => next(s.startsWith('/shared/') ? '${root}' + s.slice(1) : s, c);`);
   const { PICTURES } = await import('../client/fx.js');
   const { PICTURES3 } = await import('../client/magic.js');
+  const { IMPACT } = await import('../client/audio.js');
   const read = (...files) => files.map((f) => readFileSync(new URL(f, root), 'utf8')).join('\n');
   const folder = (dir) => read(...readdirSync(new URL(dir, root)).filter((f) => f.endsWith('.js')).map((f) => dir + f));
   const server = folder('server/sim/');
@@ -231,8 +266,8 @@ test('whatever the server shows or shoots has a picture in both views and a soun
   assert.deepEqual(missing(shots, PICTURES3.shots), [], 'missiles without a 3D picture');
   assert.deepEqual(missing(shots, PICTURES.shots), [], 'missiles without a flat picture');
   for (const id of own) assert.ok(EFFECTS[`shot:${id}`], `shot:${id}`);
-  for (const id of new Set(Object.values(ORIGINAL_IMPACTS))) assert.ok(EFFECTS[`wpn:${id}`], `wpn:${id}`);
-  for (const id of Object.keys(ORIGINAL_IMPACTS)) assert.ok(shots.includes(id), `nobody shoots ${id}`);
+  for (const id of new Set(Object.values(IMPACT))) assert.ok(EFFECTS[`wpn:${id}`], `wpn:${id}`);
+  for (const id of own) assert.ok(IMPACT[id], `${id} arrives without a sound`);
 
   const zones = all(server, /addZone\(\{\s*type: '(\w+)'/g);
   assert.ok(zones.length >= 6, 'the areas were found in the source');
