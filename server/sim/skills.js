@@ -1,4 +1,5 @@
-// Behaviour of every hero ability. Numbers live in shared/heroes.js.
+// Behaviour of the hero abilities; the ten heroes of shared/originals.js have theirs in originals.js. Numbers live in
+// shared/heroes.js and shared/originals.js.
 //
 // cast(w, u, ab, o)    runs when the cast finishes; o has { t } or { x, y }. May return a channel:
 //                      { dur, every, onTick() -> false to stop, onEnd(completed) }
@@ -9,21 +10,9 @@ import { angleDiff, segDist } from '../../shared/util.js';
 import { addBuff, dispel, removeBuff, removeBuffById } from './buffs.js';
 import { blinkTo, dealDamage, giveMana, heal, knockback, launchHoming, launchLinear, performAttack } from './combat.js';
 import { giveOrder } from './orders.js';
+import { ORIGINALS } from './originals.js';
+import { angleTo, cached, hexUnit, stun } from './skillkit.js';
 import { Unit } from './unit.js';
-
-const stun = (w, u, t, dur, id, pierce = false) => addBuff(w, t, { id, dur, states: F.STUN, debuff: true, pierce }, u);
-const angleTo = (u, o) => {
-  const dx = o.x - u.x;
-  const dy = o.y - u.y;
-  return Math.hypot(dx, dy) < 1 ? u.facing : Math.atan2(dy, dx);
-};
-
-/** Per-level constant objects, so that re-applied auras do not trigger a stat recalculation. */
-function cached(ab, key, make) {
-  const k = `_${key}`;
-  if (!ab[k] || ab[k].level !== ab.level) ab[k] = { level: ab.level, value: make() };
-  return ab[k].value;
-}
 
 export const SKILLS = {
   // --- Axe --------------------------------------------------------------------------------------
@@ -51,7 +40,8 @@ export const SKILLS = {
   whirling_axe: {
     passive: (w, u, ab) => ({
       onAttacked(ww, me, src) {
-        if (src.isBuilding || w.time < (ab.icd ?? LONG_AGO) || w.rng() * 100 >= ab.val('chance')) return;
+        if (src.isBuilding || ++ab.stacks < ab.val('attacks') || w.time < (ab.icd ?? LONG_AGO)) return;
+        ab.stacks = 0;
         ab.icd = w.time + 0.3;
         w.fx('spin', me.x, me.y, { r: ab.def.radius, u: me.id });
         for (const e of w.enemiesIn(me, me.x, me.y, ab.def.radius)) dealDamage(w, me, e, ab.val('damage'), 'physical');
@@ -329,16 +319,18 @@ export const SKILLS = {
     cast(w, u, ab, o) {
       const every = 0.5;
       w.fx('volleyup', u.x, u.y, { x: Math.round(o.x), y: Math.round(o.y) });
-      w.after(0.5, () => w.addZone({
-        type: 'grapeshot', x: o.x, y: o.y, radius: ab.def.radius, team: u.team, src: u, dur: ab.val('duration'), every, reveal: true, hostile: true,
+      w.addZone({
+        type: 'grapeshot', x: o.x, y: o.y, radius: ab.val('radius'), team: u.team, src: u, dur: ab.val('duration'), every, reveal: true, hostile: true,
         onTick(z) {
           const props = cached(ab, 'slow', () => ({ msPct: -ab.val('slow') }));
           for (const e of w.enemiesIn(u, z.x, z.y, z.radius)) {
+            const b = e.buff('grapeshot');
+            if (b?.src === u && w.time < b.again) continue; // already hurt by another cloud
+            addBuff(w, e, { id: 'grapeshot', dur: 0.7, debuff: true, props, again: w.time + every - 0.05 }, u);
             dealDamage(w, u, e, ab.val('dps') * every, 'magic');
-            addBuff(w, e, { id: 'grapeshot', dur: 0.7, debuff: true, props }, u);
           }
         },
-      }));
+      });
     },
   },
   headshot: {
@@ -347,7 +339,7 @@ export const SKILLS = {
         if (t.isBuilding || w.rng() * 100 >= ab.val('chance')) return;
         atk.flat += ab.val('damage');
         atk.onHit = [...(atk.onHit ?? []), () => {
-          addBuff(w, t, { id: 'headshot', dur: 0.5, debuff: true, props: cached(ab, 'slow', () => ({ msPct: -ab.val('slow') })) }, me);
+          addBuff(w, t, { id: 'headshot', dur: ab.val('duration'), debuff: true, props: cached(ab, 'slow', () => ({ msPct: -ab.val('slow') })) }, me);
         }];
       },
     }),
@@ -446,13 +438,16 @@ export const SKILLS = {
     },
   },
   marksmanship: {
-    passive: (w, u, ab) => ({ props: ab.on ? { agi: ab.val('agi') } : {} }),
+    passive: (w, u, ab) => ({
+      onAttack(ww, me, t, atk) {
+        if (!ab.on || t.isBuilding || w.rng() * 100 >= ab.val('chance')) return;
+        atk.flat += ab.val('damage');
+        atk.pureHit = true;
+        atk.onHit = [...(atk.onHit ?? []), () => w.fx('blast', t.x, t.y, { r: 70, c: '#7fffd0' })];
+      },
+    }),
     periodic(w, u, ab) {
-      const on = !w.heroes.some((h) => h.team !== u.team && !h.dead && Math.hypot(h.x - u.x, h.y - u.y) < ab.def.radius);
-      if (on !== ab.on) {
-        ab.on = on;
-        u.modsDirty = true;
-      }
+      ab.on = !w.heroes.some((h) => h.team !== u.team && !h.dead && Math.hypot(h.x - u.x, h.y - u.y) < ab.def.radius);
     },
   },
 
@@ -470,7 +465,7 @@ export const SKILLS = {
   frostbite: {
     cast(w, u, ab, o) {
       const { t } = o;
-      const dur = ab.val('root') * (t.isHero || t.kind === K.BOSS ? 1 : 2);
+      const dur = ab.val('root') * (t.isHero || t.kind === K.BOSS ? 1 : 3);
       const every = 0.5;
       const per = (ab.val('damage') / ab.val('root')) * every;
       w.fx('frostbite', t.x, t.y, { u: t.id, d: dur });
@@ -495,6 +490,7 @@ export const SKILLS = {
       const r = ab.def.radius;
       const slow = { msPct: -ab.val('slow'), as: -30 };
       const amp = 1 + (u.ultAmp || 0) / 100;
+      const size = 290; // of one explosion
       addBuff(w, u, { id: 'blizzard', dur: ab.def.channel, props: { armor: ab.val('armor') } }, u);
       const zone = w.addZone({ type: 'blizzard', x: u.x, y: u.y, radius: r, team: u.team, src: u, dur: ab.def.channel, hostile: true });
       let n = 0;
@@ -504,11 +500,11 @@ export const SKILLS = {
           if (n++ % 3 === 0) for (const e of w.enemiesIn(u, u.x, u.y, r)) addBuff(w, e, { id: 'blizzard:slow', dur: 0.9, debuff: true, props: slow }, u);
           // explosions walk around the circle so that no spot is safe for long
           const a = (n * 2.399963) % (Math.PI * 2);
-          const d = 130 + Math.sqrt(w.rng()) * (r - 190);
+          const d = 150 + Math.sqrt(w.rng()) * (r - 230);
           const x = u.x + Math.cos(a) * d;
           const y = u.y + Math.sin(a) * d;
-          w.fx('icicle', x, y, { r: 270 });
-          for (const e of w.enemiesIn(u, x, y, 270)) dealDamage(w, u, e, ab.val('damage') * amp, 'magic', { aggro: true });
+          w.fx('icicle', x, y, { r: size });
+          for (const e of w.enemiesIn(u, x, y, size)) dealDamage(w, u, e, ab.val('damage') * amp, 'magic', { aggro: true });
           return true;
         },
         onEnd() {
@@ -600,7 +596,6 @@ export const SKILLS = {
           dealDamage(w, u, t, ab.val('dps') * every, 'magic', { aggro: true });
           return !t.dead;
         },
-        onEnd: () => w.fx('leechend', u.x, u.y, { a: u.id }),
       };
     },
   },
@@ -646,7 +641,4 @@ export const SKILLS = {
   },
 };
 
-export function hexUnit(w, u, t, dur, id) {
-  w.fx('hex', t.x, t.y, { u: t.id });
-  addBuff(w, t, { id, dur, states: F.HEX | F.SILENCE | F.DISARM, debuff: true, dispel: false }, u);
-}
+Object.assign(SKILLS, ORIGINALS);

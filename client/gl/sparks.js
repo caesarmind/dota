@@ -8,7 +8,7 @@ export const P = { glow: 0, smoke: 1, spark: 2, star: 3, leaf: 4, ring: 5, flake
 /** Kinds of marks on the ground. */
 export const D = { area: 0, ring: 1, wave: 2, cracks: 3, circle: 4, arrow: 5, cone: 6, scorch: 7, frost: 8, line: 9, splat: 10, glow: 11, base: 12, arc: 13, click: 14, fumes: 15, target: 16 };
 /** Kinds of ribbons. */
-export const R = { beam: 0, trail: 1, stream: 2 };
+export const R = { beam: 0, trail: 1, stream: 2, solid: 3 };
 
 const DOT_VS = `
 ${FRAME}
@@ -247,10 +247,14 @@ void main() {
     c = mix(c, c * 0.5 + max(c.r, max(c.g, c.b)) * vec3(0.62, 0.58, 0.5), exp(-d * d * 60.0) * 0.8);
   }
   else if (k == 1) { float n = vnoise(vec2(vUv.x * 7.0, vUv.y * 5.0)); a = smoothstep(1.0, 0.1, d) * (0.55 + 0.75 * n) * (0.35 + 0.65 * smoothstep(1.0, -0.4, vUv.y)); }
-  else { float n = vnoise(vec2(vUv.x * 6.0 - uTime * 7.0, vUv.y * 1.5 + 7.0)); a = exp(-d * d * 4.0) * (0.3 + 1.3 * n * n); }
+  else if (k == 2) { float n = vnoise(vec2(vUv.x * 6.0 - uTime * 7.0, vUv.y * 1.5 + 7.0)); a = exp(-d * d * 4.0) * (0.3 + 1.3 * n * n); }
+  else { // a cord: it does not glow, light falls on it from above
+    a = smoothstep(1.0, 0.82, d);
+    c *= uSky.rgb * 0.75 + uSunCol.rgb * (0.12 + 0.62 * smoothstep(0.5, -0.75, vUv.y)) * sqrt(max(0.0, 1.0 - d * d * 0.8));
+  }
   a *= vCol.a;
   if (a < 0.004) discard;
-  o = vec4(c * a, min(a, 1.0) * 0.4);
+  o = vec4(c * a, min(a, 1.0) * (k == 3 ? 1.0 : 0.4));
 }`;
 
 const LAMP_VS = `

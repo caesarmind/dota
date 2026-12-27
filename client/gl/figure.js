@@ -70,6 +70,32 @@ export const STANCES = {
     wind: { armR: [-38, 0, -44], foreR: [-94, 0, 0], weaponR: [132, 6, 0], chest: [4, -28, 0], spine: [6, -8, 0], head: [6, 30, -10] },
     hit: { armR: [-22, 0, -50], foreR: [-104, 0, 0], weaponR: [118, 6, 0], chest: [-8, -36, 0], spine: [-8, -10, 0], head: [0, 34, -8] },
   },
+  /** A blowpipe: carried across the body, put to the lips to shoot. */
+  pipe: {
+    left: 1, wide: 7,
+    idle: { armR: [-12, 0, -24], foreR: [-74, 0, 0], weaponR: [44, 34, 0], chest: [2, -16, 0], head: [0, 14, 0] },
+    run: { armR: [-6, 0, -26], foreR: [-66, 0, 0], weaponR: [34, 46, 0] },
+    wind: { armR: [-85, 27, 42], foreR: [-69, 0, 0], weaponR: [133, -8, -7], chest: [2, -26, 0], spine: [2, -8, 0], hips: [0, -6, 0], head: [2, 38, 0] },
+    hit: { armR: [-85, 27, 42], foreR: [-69, 0, 0], weaponR: [131, -8, -7], chest: [10, -28, 0], spine: [6, -8, 0], hips: [0, -6, 0], head: [8, 38, 0] },
+  },
+  /** Boxing: guard up, left and right in turn. */
+  brawl: {
+    wide: 12,
+    idle: { armR: [-30, 0, -20], foreR: [-86, 0, 0], armL: [-44, 0, 18], foreL: [-78, 0, 0], chest: [12, -14, 0], spine: [6, 0, 0], head: [-12, 12, 0] },
+    run: { armR: [-8, 0, -24], foreR: [-66, 0, 0], armL: [-8, 0, 24], foreL: [-66, 0, 0] }, swing: 0.9, lean: 15,
+    wind: { armR: [28, 0, -44], foreR: [-116, 0, 0], armL: [-62, 0, 16], foreL: [-84, 0, 0], chest: [6, -48, 0], spine: [4, -16, 0], hips: [0, -10, 0], head: [-6, 56, 0] },
+    hit: { armR: [-94, 0, 14], foreR: [-6, 0, 0], armL: [-14, 0, 26], foreL: [-104, 0, 0], chest: [20, 42, 0], spine: [14, 18, 0], hips: [4, 12, 0], head: [-22, -52, 0] },
+    alt: { wind: { armL: [28, 0, 44], foreL: [-116, 0, 0], armR: [-62, 0, -16], foreR: [-84, 0, 0], chest: [6, 48, 0], spine: [4, 16, 0], hips: [0, 10, 0], head: [-6, -56, 0] }, hit: { armL: [-94, 0, -14], foreL: [-6, 0, 0], armR: [-14, 0, -26], foreR: [-104, 0, 0], chest: [20, -42, 0], spine: [14, -18, 0], hips: [4, -12, 0], head: [-22, 52, 0] } },
+  },
+  /** Rings, thrown from the hip like a discus, with either hand. */
+  toss: {
+    wide: 6,
+    idle: { armR: [-24, 0, -30], foreR: [-76, 0, 0], weaponR: [36, 0, 0], armL: [-24, 0, 30], foreL: [-76, 0, 0], weaponL: [36, 0, 0] },
+    run: { armR: [34, 0, -36], foreR: [-30, 0, 0], armL: [34, 0, 36], foreL: [-30, 0, 0] }, swing: 0.3, lean: 13,
+    wind: { armR: [-46, 0, 44], foreR: [-96, 0, 0], weaponR: [40, 0, 0], armL: [16, 0, 40], foreL: [-40, 0, 0], chest: [6, 44, 0], spine: [6, 14, 0], hips: [0, 8, 0], head: [-4, -48, 0] },
+    hit: { armR: [-88, 0, -40], foreR: [-4, 0, 0], weaponR: [86, 0, 0], armL: [24, 0, 30], foreL: [-70, 0, 0], chest: [8, -38, 0], spine: [6, -12, 0], hips: [0, -8, 0], head: [-6, 42, 0] },
+    alt: { wind: { armL: [-46, 0, -44], foreL: [-96, 0, 0], weaponL: [40, 0, 0], armR: [16, 0, -40], foreR: [-40, 0, 0], chest: [6, -44, 0], spine: [6, -14, 0], hips: [0, -8, 0], head: [-4, 48, 0] }, hit: { armL: [-88, 0, 40], foreL: [-4, 0, 0], weaponL: [86, 0, 0], armR: [24, 0, -30], foreR: [-70, 0, 0], chest: [8, 38, 0], spine: [6, 12, 0], hips: [0, 8, 0], head: [-6, -42, 0] } },
+  },
   staff: {
     wide: 5,
     idle: { armR: [-26, 0, -22], foreR: [-58, 0, 0], weaponR: [-4, 0, 0], armL: [-4, 0, 14], foreL: [-34, 0, 0] },
@@ -126,6 +152,18 @@ const CASTS = {
     const w = smooth(clamp(k / 0.5));
     p.toward({ armL: [-94, 0, -2], foreL: [-2, 0, 0], armR: [6, 0, -26], chest: [4, -34, 0], spine: [4, -12, 0], head: [-2, 36, 0] }, w);
   },
+  /** Lean back, then spit something out. */
+  spit: (p, k) => {
+    const w = smooth(clamp(k / 0.55));
+    const h = outBack(clamp((k - 0.55) / 0.3));
+    p.toward({ chest: [-20, 0, 0], spine: [-14, 0, 0], head: [-26, 0, 0], armL: [30, 0, 40], foreL: [-60, 0, 0], armR: [30, 0, -40], foreR: [-60, 0, 0] }, w * (1 - clamp(h)));
+    p.toward({ chest: [28, 0, 0], spine: [20, 0, 0], head: [-30, 0, 0], jaw: [34, 0, 0], armL: [44, 0, 34], armR: [44, 0, -34] }, clamp(h, 0, 1.1));
+  },
+  /** Once around with the arms stretched out. */
+  spin: (p, k) => {
+    p.toward({ armL: [-78, 0, 66], foreL: [-6, 0, 0], armR: [-78, 0, -66], foreR: [-6, 0, 0], chest: [14, 0, 0], spine: [10, 0, 0], head: [-16, 0, 0] }, smooth(clamp(k / 0.25)));
+    p.add('root', 0, -38 * smooth(clamp(k / 0.25)) + 398 * smooth(clamp((k - 0.25) / 0.75)), 0);
+  },
   weave: (p, k, t) => {
     const w = smooth(clamp(k / 0.3));
     p.toward({ armL: [-104 + sin(t * 5) * 10, 0, 34 + cos(t * 5) * 16], foreL: [-44, 0, 0], armR: [-104 + cos(t * 5) * 10, 0, -34 - sin(t * 5) * 16], foreR: [-44, 0, 0], chest: [-6, sin(t * 2.4) * 8, 0], head: [-12, 0, 0] }, w);
@@ -138,6 +176,8 @@ export const GESTURE = {
   warlords_taunt: 'shout', blood_hunger: 'point', headsman: 'strike', chain_hook: 'throw', devour: 'bite', storm_hammer: 'throw', war_cry: 'shout', gods_might: 'shout', fissure: 'slam', titan_grip: 'shout',
   echo_slam: 'slam', healing_totem: 'throw', omnislash: 'strike', grapeshot: 'aim', assassinate: 'aim', shadow_dagger: 'throw', phantom_strike: 'strike', gust: 'throw', multishot: 'aim', frost_nova: 'raise', frostbite: 'point',
   blizzard: 'weave', flame_wave: 'throw', pillar_of_flame: 'raise', soulfire_bolt: 'point', bone_spikes: 'slam', hex: 'point', mana_leech: 'claw', finger_of_doom: 'claw', purifying_light: 'raise', dawn_shield: 'point', guardian_angel: 'raise',
+  buried_pot: 'throw', sticky_stew: 'strike', boil_over: 'shout', dinner_is_served: 'raise', spore_ring: 'raise', dormancy: 'raise', back_to_the_soil: 'point', firecracker: 'throw', treacle: 'throw', pep_pie: 'claw', skipping_spark: 'strike', sky_needle: 'raise', whole_sky: 'raise',
+  hot_wax: 'throw', brine_jet: 'spit', claw_sweep: 'spin', undertow: 'slam', ink_cloud: 'throw', tongue_snatch: 'spit', nettle_patch: 'raise', deep_thorn: 'aim', ground_pound: 'slam', frenzy: 'shout', too_angry: 'shout', lucent_beam: 'point', curtain_call: 'raise',
 };
 
 // --- cloth, hair, tails: chains of bones that lag behind -----------------------------------------------------------
@@ -150,6 +190,8 @@ const CHAINS = {
   flap: { n: 3, back: [0, 0, 0], run: [-14, -4, 0], wave: 3, front: 1 },
   wingL: { n: 3, back: [0, 0, 0], run: [0, 0, 0], wave: 3 },
   wingR: { n: 3, back: [0, 0, 0], run: [0, 0, 0], wave: 3 },
+  earL: { n: 3, back: [0, 0, 0], run: [-34, -16, -10], wave: 3 },
+  earR: { n: 3, back: [0, 0, 0], run: [-34, -16, -10], wave: 3 },
 };
 
 const skeletons = new Map();
@@ -301,6 +343,11 @@ const RIGS = {
         (CASTS[g] ?? CASTS.raise)(p, s.cast.k, t);
         if (g === 'throw' || g === 'raise' || g === 'weave' || g === 'shout') free = 1;
       }
+    }
+    if (s.leap) {
+      const q = sin(clamp(s.leap) * PI);
+      p.toward({ legL: [-70, 0, 12], legR: [-34, 0, -12], shinL: [96, 0, 0], shinR: [78, 0, 0], footL: [24, 0, 0], footR: [30, 0, 0], armL: [-50, 0, 74], armR: [-50, 0, -74], foreL: [-40, 0, 0], foreR: [-40, 0, 0], spine: [14, 0, 0], chest: [8, 0, 0], head: [-18, 0, 0] }, smooth(clamp(q * 1.8)));
+      free = 1;
     }
     if (s.stun) {
       const w = sin(t * 5);

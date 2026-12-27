@@ -3,7 +3,8 @@
 import { F, K, TILES, WORLD } from '/shared/constants.js';
 import { clamp, hash2, lerp } from '/shared/util.js';
 import { TAU, alpha, circle, drawIcon, ellipse, glow, makeCanvas, poly, shade } from './draw.js';
-import { Effects } from './fx.js';
+import { Effects, hop } from './fx.js';
+import { ORIGINAL_OVER, ORIGINAL_UNDER, ORIGINAL_ZONES } from './originals2d.js';
 import { TEAM_COLOR, drawBuilding, drawRune, drawToad, drawUnit } from './sprites.js';
 
 export const VIEW_W = 2500; // world units visible at zoom 1 (whichever is reached first)
@@ -243,6 +244,8 @@ export class Renderer {
       lift = 62 + Math.sin(now * 6) * 8;
       angle = now * 9;
     } else if (e.has(F.SPIN)) angle = now * 26;
+    e.air = (hop(e, now)?.h ?? 0) * 0.8;
+    lift += e.air;
     c.save();
     c.translate(e.px, e.py);
     c.globalAlpha = e.fade * (e.has(F.INVIS) ? 0.42 + Math.sin(now * 3) * 0.06 : 1);
@@ -303,6 +306,9 @@ export class Renderer {
   auras(e, over) {
     const { c, now } = this;
     const { fx } = this.g;
+    const more = over ? ORIGINAL_OVER : ORIGINAL_UNDER;
+    if (e.isHero && !e.has(F.HEX)) more[e.type]?.(c, e, now, fx);
+    for (const b of e.buffList) more[b.id]?.(c, e, now, fx, b);
     if (!over) {
       if (e.hasBuff('rot_cloud')) {
         c.fillStyle = 'rgba(120,150,40,0.17)';
@@ -388,7 +394,7 @@ export class Renderer {
         c.strokeStyle = 'rgba(230,248,255,0.9)';
         c.lineWidth = 2.5;
         c.stroke();
-      } else {
+      } else if (!e.hasBuff('sticky_stew')) {
         c.strokeStyle = 'rgba(110,200,90,0.9)';
         c.lineWidth = 5;
         for (let i = 0; i < 5; i++) {
@@ -553,7 +559,7 @@ export class Renderer {
     const mine = rel === 'self';
     const w = 96;
     const h = 11;
-    const p = this.over(u, u.radius + (u.has(F.AIR) ? 112 : 44));
+    const p = this.over(u, u.radius + (u.has(F.AIR) ? 112 : 44) + (u.air ?? 0));
     const x = Math.round(p.x - w / 2) + 9;
     const y = Math.round(p.y);
     c.globalAlpha = u.fade * (u.has(F.INVIS) ? 0.7 : 1);
@@ -631,6 +637,10 @@ export class Renderer {
     if (left <= 0) return;
     const age = time - z.born / 1000;
     const n = dt * 60;
+    if (ORIGINAL_ZONES[z.type]) {
+      ORIGINAL_ZONES[z.type](c, z, { left, age, now, n, fx });
+      return;
+    }
     switch (z.type) {
       case 'fissure': {
         const dx = z.x2 - z.x;

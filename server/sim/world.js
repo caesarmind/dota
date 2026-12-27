@@ -4,7 +4,7 @@ import {
   BOUNTY_RUNE_INTERVAL, DAY_LENGTH, DT, F, GLYPH_COOLDOWN, GLYPH_DURATION, INVENTORY_SLOTS, K, LONG_AGO, NEUTRAL_INTERVAL,
   POWER_RUNE_INTERVAL, PREGAME_TIME, SPEEDS, START_GOLD, WAVE_INTERVAL, speedRules,
 } from '../../shared/constants.js';
-import { HEROES } from '../../shared/heroes.js';
+import { HEROES, HERO_BASE } from '../../shared/heroes.js';
 import { HERO_SPAWNS, RUNE_SPOTS } from '../../shared/map.js';
 import { mulberry32 } from '../../shared/util.js';
 import { Ability, Portal } from './ability.js';
@@ -146,7 +146,7 @@ export class World {
       kind: K.HERO, type: p.hero, name: d.name, team: p.team, x, y, radius: 26, facing: p.team === 0 ? -Math.PI / 4 : (Math.PI * 3) / 4,
       attr: { primary: d.attr, str: d.str, agi: d.agi, int: d.int },
       base: {
-        hp: 280, mp: 75, hpRegen: 1.2, mpRegen: 0.6, mr: 25, armor: d.armor, dmg: d.dmg, ms: d.ms, range: d.range, bat: d.bat, atkPoint: d.atkPoint,
+        ...HERO_BASE, hpRegen: d.regen ?? 0.25, armor: d.armor, dmg: d.dmg, ms: d.ms, range: d.range, bat: d.bat, atkPoint: d.atkPoint, as: d.as ?? 100,
         proj: d.proj ?? null, projSpeed: d.projSpeed ?? 0, turn: 13,
       },
     });
@@ -303,9 +303,19 @@ export class World {
 
   // --- death --------------------------------------------------------------------------------------------
 
+  /** Seconds until a dying hero gets up again right where it falls; 0 if it does not. */
+  secondLife(t) {
+    for (const ab of t.abilities) {
+      const sec = ab.level > 0 ? SKILLS[ab.id].secondLife?.(this, t, ab) : 0;
+      if (sec) return [sec, false];
+    }
+    return t.buffs.some((b) => b.aegis) ? [3, true] : [0, false];
+  }
+
   kill(t, src) {
     if (t.dead) return;
-    const aegis = t.isHero && t.buffs.some((b) => b.aegis);
+    const [again, aegis] = t.isHero ? this.secondLife(t) : [0, false];
+    const kept = again && !aegis ? t.buffs.filter((b) => b.aegis) : [];
     t.dead = true;
     t.hp = 0;
     t.interrupt();
@@ -315,7 +325,7 @@ export class World {
     t.order = null;
     t.queue.length = 0;
     const { buffs } = t;
-    t.buffs = [];
+    t.buffs = kept;
     for (const b of buffs) b.onEnd?.(this, t, b, false);
     if (t.isHero) {
       for (const ab of t.abilities) if (ab.def.target === 'toggle') ab.on = false;
@@ -323,9 +333,9 @@ export class World {
     }
     t.recalc();
     this.ev(['x', t.id, src ? src.id : 0], t.x, t.y);
-    if (aegis) {
-      t.reviveAt = this.time + 3;
-      this.fx('aegis', t.x, t.y, { d: 3 });
+    if (again) {
+      t.reviveAt = this.time + again;
+      if (aegis) this.fx('aegis', t.x, t.y, { d: again });
       return;
     }
     if (!src && (t.kind === K.WARD || t.kind === K.SUMMON)) return; // expired
@@ -426,6 +436,7 @@ export class World {
       spawnNeutrals(this);
     }
     if (!this.boss && time >= this.bossAt) spawnBoss(this);
+    for (const h of this.heroes) for (const ab of h.abilities) if (ab.def.charges) ab.refill(this, h);
     this.spawnRunes();
     if (tick % 4 === 0) this.pickRunes();
     if (tick % 30 === 0) economyTick(this);

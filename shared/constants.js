@@ -30,9 +30,9 @@ export const SIEGE_TIME = 2400;
 
 /** Match speeds the host can choose. `length` is where about half of all bot matches end (see tools/batch.sh). */
 export const SPEEDS = {
-  classic: { label: 'Classic', goldMul: 1, xpMul: 1, siegeAt: SIEGE_TIME, length: '33-43 min' },
-  quick: { label: 'Quick', goldMul: 1.35, xpMul: 1.45, siegeAt: SIEGE_TIME, length: '30-39 min' },
-  turbo: { label: 'Turbo', goldMul: 2, xpMul: 2.2, siegeAt: 900, length: '21-27 min' },
+  classic: { label: 'Classic', goldMul: 1, xpMul: 1, siegeAt: SIEGE_TIME, length: '33-44 min' },
+  quick: { label: 'Quick', goldMul: 1.35, xpMul: 1.45, siegeAt: SIEGE_TIME, length: '29-41 min' },
+  turbo: { label: 'Turbo', goldMul: 2, xpMul: 2.2, siegeAt: 900, length: '21-28 min' },
 };
 /** The part of a speed that the simulation needs. */
 export const speedRules = ({ goldMul, xpMul, siegeAt }) => ({ goldMul, xpMul, siegeAt });

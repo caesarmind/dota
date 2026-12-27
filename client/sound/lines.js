@@ -1,7 +1,10 @@
 // What the heroes say. The letters are read aloud by voice.js in a language of their own, and shown in a speech bubble.
 // start: the match begins, order: sent somewhere, attack: sent to fight, kill, ult: biggest ability, death, respawn
 
+import { ORIGINAL_LINES } from './originals.js';
+
 export const LINES = {
+  ...ORIGINAL_LINES,
   korgath: {
     start: ['Who dies first?', 'Axe is hungry!'], order: ['I walk where I want.', 'Hrm. Fine.', 'Lead me to a fight.', 'Move, or be moved.'], attack: ['Come here!', 'Stand still!', 'Mine!'],
     kill: ['Weak!', 'Next!', 'Axe wins. Again.', 'Ha! Was that all?'], ult: ['Heads up!', 'One clean cut!'], death: ['Not... enough... blood...', 'A good fight.'], respawn: ['Again! Again!', 'Now I am angry.'],

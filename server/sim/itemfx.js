@@ -2,7 +2,7 @@
 import { F, K, LONG_AGO } from '../../shared/constants.js';
 import { addBuff, dispel } from './buffs.js';
 import { blinkTo, dealDamage, giveMana, heal, knockback } from './combat.js';
-import { hexUnit } from './skills.js';
+import { hexUnit } from './skillkit.js';
 import { Unit } from './unit.js';
 
 const NO_MOVE = Object.freeze({});

@@ -14,6 +14,9 @@ export class Ability {
     this.on = false; // toggle / autocast state
     this.stacks = 0; // persistent stacks (kills etc.)
     this.isItem = false;
+    this.charges = this.maxCharges; // spells that are stored up instead of having a long cooldown
+    this.chargeEnd = LONG_AGO; // when the next charge is ready
+    this.chargeTotal = 0;
   }
 
   /** Value of a data key at the current level. */
@@ -28,14 +31,36 @@ export class Ability {
   get manaCost() { return this.def.mana ? this.val('mana') : 0; }
   get maxLevel() { return abilityMaxLevel(this.id); }
   get isUlt() { return !!this.def.ult; }
+  get maxCharges() { return this.def.charges ? this.val('charges') : 0; }
   /** Point-targeted without having to walk into range first. */
   get anywhere() { return !!this.def.anywhere; }
 
-  cooldown(u) {
-    let cd = this.def.cd ? this.val('cd') : 0;
-    cd *= 1 - u.cdr / 100;
-    if (this.isUlt) cd *= 1 - u.ultCdr / 100;
-    return cd;
+  /** Seconds after cooldown reduction. */
+  shorten(u, sec) { return sec * (1 - u.cdr / 100) * (this.isUlt ? 1 - u.ultCdr / 100 : 1); }
+  cooldown(u) { return this.shorten(u, this.def.cd ? this.val('cd') : 0); }
+
+  /** Use up one charge. Without any left, the ability cools down until the next one is ready. */
+  spendCharge(w, u) {
+    this.charges--;
+    if (w.time >= this.chargeEnd) this.loadCharge(w, u);
+    if (this.charges > 0) return;
+    this.cdEnd = Math.max(this.cdEnd, this.chargeEnd);
+    this.cdTotal = this.chargeTotal;
+  }
+
+  loadCharge(w, u) {
+    this.chargeTotal = this.shorten(u, this.val('restore'));
+    this.chargeEnd = w.time + this.chargeTotal;
+  }
+
+  /** Every tick, for abilities with charges. */
+  refill(w, u) {
+    if (this.charges >= this.maxCharges) return;
+    if (w.time >= this.chargeEnd) {
+      if (this.chargeEnd > LONG_AGO) this.charges++;
+      this.chargeEnd = LONG_AGO;
+      if (this.charges < this.maxCharges) this.loadCharge(w, u);
+    }
   }
 
   canLevel(heroLevel) {
@@ -44,7 +69,7 @@ export class Ability {
 
   /** Off cooldown and affordable (does not look at silences etc.). */
   ready(w, u) {
-    return this.level > 0 && this.def.target !== 'passive' && w.time >= this.cdEnd && u.mana >= this.manaCost;
+    return this.level > 0 && this.def.target !== 'passive' && w.time >= this.cdEnd && u.mana >= this.manaCost && (!this.def.charges || this.charges > 0);
   }
 }
 

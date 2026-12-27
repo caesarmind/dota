@@ -57,6 +57,7 @@ export const buybackCost = (p) => Math.round(100 + netWorth(p) * 0.07);
 
 export function onKill(w, t, src) {
   const by = creditOf(src);
+  if (by && by.team !== t.team && !t.isBuilding) by.forEachMod('onKill', (m) => m.onKill(w, by, t, m));
   switch (t.kind) {
     case K.HERO:
       heroKilled(w, t, src);
@@ -93,7 +94,7 @@ export function onKill(w, t, src) {
       buildingKilled(w, t, by);
       break;
     case K.WARD:
-      if (by && by.team !== t.team) addGold(w, by.player, 50, 1);
+      if (by && by.team !== t.team) addGold(w, by.player, t.bounty ?? 50, 1);
       break;
     case K.COURIER:
       t.player.courierAt = w.time + 45;

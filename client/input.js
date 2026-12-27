@@ -119,7 +119,7 @@ export class Input {
     const val = (v) => (v === undefined ? 0 : atLevel(v, L));
     return {
       id, name: d.name, target: d.target, on: d.on, range: val(d.range) + (d.range ? me.st?.[15] ?? 0 : 0), radius: val(d.radius), width: val(d.width),
-      cone: d.cone, mana: val(d.mana), cdEnd: ab[1], level: ab[0], color: d.color, pierce: d.pierce, ability: true,
+      cone: d.cone, anywhere: !!d.anywhere, empty: !!d.charges && ab[0] > 0 && ab[5] < 1, mana: val(d.mana), cdEnd: ab[1], level: ab[0], color: d.color, pierce: d.pierce, ability: true,
     };
   }
 
@@ -520,6 +520,11 @@ export class Input {
       out.push({ kind: 'line', ...at, x2: u.px, y2: u.py, color, opacity: far ? 0.35 : 0.8 }, { kind: 'lock', x: u.px, y: u.py, r: u.radius + 20, color });
       if (info.radius) out.push({ kind: 'area', x: u.px, y: u.py, r: info.radius, color: info.color });
     } else if (info.target === 'point') {
+      const d = Math.hypot(p.x - h.px, p.y - h.py);
+      if (info.anywhere && info.range && d > info.range) { // as far as it goes, in this direction
+        p.x = h.px + ((p.x - h.px) / d) * info.range;
+        p.y = h.py + ((p.y - h.py) / d) * info.range;
+      }
       out.push({ kind: 'area', ...p, r: info.radius || 70, color: info.color });
       if (info.id === 'tp') out.push({ kind: 'portal', ...p, color: '#ffe9a0' });
       else if (info.range && Math.hypot(p.x - h.px, p.y - h.py) > info.range) out.push({ kind: 'line', ...at, x2: p.x, y2: p.y, color: '#ffffff', opacity: 0.35, dash: true });

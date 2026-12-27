@@ -47,6 +47,45 @@ export function poly(c, pts) {
   c.closePath();
 }
 
+export function line(c, x0, y0, x1, y1, w, color) {
+  c.strokeStyle = color;
+  c.lineWidth = w;
+  c.beginPath();
+  c.moveTo(x0, y0);
+  c.lineTo(x1, y1);
+  c.stroke();
+}
+
+export function fillStroke(c, fill, stroke = 'rgba(12,9,8,0.75)', w = 1.6) {
+  c.fillStyle = fill;
+  c.fill();
+  c.strokeStyle = stroke;
+  c.lineWidth = w;
+  c.stroke();
+}
+
+/** Jagged bolt between two points. */
+export function bolt(c, x0, y0, x1, y1, col, w, seed) {
+  const d = Math.hypot(x1 - x0, y1 - y0) || 1;
+  const n = Math.max(3, Math.round(d / 42));
+  const px = -(y1 - y0) / d;
+  const py = (x1 - x0) / d;
+  c.beginPath();
+  c.moveTo(x0, y0);
+  for (let i = 1; i < n; i++) {
+    const k = i / n;
+    const o = Math.sin(seed * 91.7 + i * 2.4 + Math.sin(i * 5.1)) * 26;
+    c.lineTo(x0 + (x1 - x0) * k + px * o, y0 + (y1 - y0) * k + py * o);
+  }
+  c.lineTo(x1, y1);
+  c.strokeStyle = alpha(col, 0.5);
+  c.lineWidth = w * 3;
+  c.stroke();
+  c.strokeStyle = '#ffffff';
+  c.lineWidth = w;
+  c.stroke();
+}
+
 const glows = new Map();
 /** Cached soft light sprite; draw it additively. */
 export function glowSprite(color) {

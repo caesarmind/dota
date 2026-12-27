@@ -1,0 +1,344 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { F, K } from '../shared/constants.js';
+import { ABILITIES, HEROES, HERO_IDS } from '../shared/heroes.js';
+import { dealDamage } from '../server/sim/combat.js';
+import { arena, cast, events, giveOrder, hero, run } from './helpers.js';
+
+const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} expected ~${b}, got ${a}`);
+const magic = (t, v) => v * (1 - t.mr);
+/** The value of an ability at its highest level. */
+const top = (id, key) => [ABILITIES[id].v[key]].flat().at(-1);
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const pots = (w) => w.units.filter((u) => u.type === 'pot' && !u.dead);
+
+test('22 heroes: four abilities each, one of them the ultimate, and an order in which bots can learn them', () => {
+  assert.equal(HERO_IDS.length, 22);
+  const count = (attr) => HERO_IDS.filter((id) => HEROES[id].attr === attr).length;
+  assert.deepEqual([count('str'), count('agi'), count('int')], [8, 8, 6]);
+  for (const id of HERO_IDS) {
+    const h = HEROES[id];
+    const defs = h.abilities.map((a) => ABILITIES[a]);
+    assert.ok(defs.length === 4 && defs.every(Boolean), `${id} has four abilities`);
+    assert.deepEqual(defs.map((d) => !!d.ult), [false, false, false, true], `${id}: R is the ultimate`);
+    assert.equal([...h.skill].sort().join(''), 'EEEEQQQQRRRWWWW', `${id} learns everything by level 15`);
+    assert.equal(h.skill[5], 'R', `${id} learns the ultimate at level 6`);
+  }
+  assert.equal(new Set(HERO_IDS.map((id) => HEROES[id].name)).size, 22);
+  assert.equal(new Set(Object.values(ABILITIES).map((d) => d.name)).size, Object.keys(ABILITIES).length, 'no name is used twice');
+});
+
+test('Shrapnel falls at once, near and far, and has three charges that come back', () => {
+  for (const d of [300, 1700]) {
+    const w = arena(['boltz'], ['korgath']);
+    const [u, e] = w.heroes;
+    [u.x, u.y] = [3000, 7000]; // along the diagonal of the map there is a lane without trees
+    [e.x, e.y] = [u.x + d * Math.SQRT1_2, u.y - d * Math.SQRT1_2];
+    w.vision.update(w);
+    const hp = e.hp;
+    cast(w, u, 0, { x: e.x, y: e.y });
+    run(w, 0.3);
+    assert.ok(e.hp < hp, `${d} away: hurt after 0.3 seconds`);
+  }
+  const w = arena(['boltz'], ['korgath']);
+  const [u, e] = w.heroes;
+  const ab = u.abilities[0];
+  for (let i = 0; i < 3; i++) {
+    u.mana = u.maxMana;
+    cast(w, u, 0, { x: e.x + i * 40, y: e.y });
+    run(w, 0.8);
+  }
+  assert.equal(ab.charges, 0);
+  const mana = u.mana;
+  cast(w, u, 0, { x: e.x, y: e.y });
+  run(w, 0.5);
+  assert.ok(u.mana >= mana, 'without a charge nothing happens');
+  run(w, ab.def.restore - 2);
+  assert.equal(ab.charges, 1);
+  run(w, ab.def.restore * 3);
+  assert.equal(ab.charges, 3, 'never more than three');
+});
+
+test('Proximity Mines hide, wait for a foe, and Remote Mines set them off', () => {
+  const w = arena(['kettle'], ['korgath', 'ignia']);
+  const [u, e, far] = w.heroes;
+  [e.x, e.y] = [u.x + 900, u.y - 900];
+  [far.x, far.y] = [u.x + 1500, u.y - 1500];
+  const spot = { x: u.x + 200, y: u.y - 200 };
+  cast(w, u, 0, spot);
+  run(w, 0.5);
+  const [pot] = pots(w);
+  assert.ok(pot && !pot.has(F.INVIS), 'it can be seen while it is being buried');
+  run(w, 1.2);
+  assert.ok(pot.has(F.INVIS));
+  assert.ok(!w.vision.canSee(1, pot), 'the other side does not see it');
+  const hp = e.hp;
+  [e.x, e.y] = [pot.x + 60, pot.y - 60];
+  run(w, 0.3);
+  assert.ok(!pot.has(F.INVIS) && !pot.dead, 'the fuse burns, everybody sees it');
+  assert.ok(e.hp >= hp);
+  run(w, 1);
+  assert.ok(pot.dead);
+  near(hp - e.hp, magic(e, top('buried_pot', 'damage')), 25, 'the blast');
+
+  [e.x, e.y] = [u.x + 900, u.y - 900];
+  u.mana = u.maxMana;
+  cast(w, u, 0, spot);
+  run(w, 1.6);
+  assert.equal(pots(w).length, 1);
+  u.mana = u.maxMana;
+  cast(w, u, 3, spot);
+  run(w, 2.9);
+  assert.equal(pots(w).length, 0, 'the big charge takes the mine with it');
+});
+
+test('a hero destroys a mine with one hit, and there are never more than twelve', () => {
+  const w = arena(['kettle'], ['korgath']);
+  const [u, e] = w.heroes;
+  [e.x, e.y] = [u.x + 330, u.y - 330];
+  const ab = u.abilities[0];
+  cast(w, u, 0, { x: u.x + 60, y: u.y - 60 });
+  run(w, 0.4);
+  const [pot] = pots(w);
+  giveOrder(w, e, { type: 'attack', t: pot });
+  run(w, 1.1);
+  assert.ok(pot.dead);
+  [e.x, e.y] = [u.x + 1500, u.y - 1500];
+  for (let i = 0; i < 14; i++) {
+    ab.charges = 3;
+    ab.cdEnd = 0;
+    u.mana = u.maxMana;
+    cast(w, u, 0, { x: u.x + Math.cos(i) * 260, y: u.y + Math.sin(i) * 260 });
+    run(w, 0.3);
+  }
+  assert.equal(pots(w).length, 12);
+});
+
+test("Reaper's Scythe hurts for what is missing and feeds Necrophos for good", () => {
+  const w = arena(['mycel'], ['ignia', 'korgath']);
+  const [u, e, big] = w.heroes;
+  const ab = u.abilities[3];
+  cast(w, u, 3, { t: big });
+  run(w, 1);
+  assert.ok(big.has(F.STUN));
+  run(w, 1.5);
+  assert.ok(big.maxHp - big.hp < big.maxHp * 0.2, 'nothing missing, nothing lost (only the rot around her)');
+  ab.cdEnd = 0;
+  u.mana = u.maxMana;
+  const regen = u.hpRegen;
+  e.hp = e.maxHp * 0.3;
+  cast(w, u, 3, { t: e });
+  run(w, 2.4);
+  assert.ok(e.dead);
+  assert.equal(ab.stacks, 1);
+  near(u.hpRegen - regen, top('back_to_the_soil', 'regen'), 0.01, 'more regeneration');
+});
+
+test('Ghost Shroud: no blow hurts, spells hurt more, and no attacks', () => {
+  const w = arena(['mycel'], ['korgath']);
+  const [u, e] = w.heroes;
+  cast(w, u, 1);
+  run(w, 0.2);
+  assert.ok(u.has(F.DISARM));
+  let hp = u.hp;
+  dealDamage(w, e, u, 300, 'physical');
+  assert.equal(u.hp, hp);
+  const mr = u.mr;
+  dealDamage(w, e, u, 300, 'magic');
+  near(hp - u.hp, 300 * (1 - mr), 3);
+  assert.ok(mr < 0.12, `less magic resistance: ${mr}`);
+  hp = e.ms;
+  assert.ok(hp < HEROES.korgath.ms, 'enemies nearby are slower');
+});
+
+test('Multicast repeats spells about as often as it says', () => {
+  const w = arena(['hulda'], ['korgath']);
+  const [u, e] = w.heroes;
+  const ab = u.abilities[0];
+  let extra = 0;
+  const n = 120;
+  for (let i = 0; i < n; i++) {
+    for (const h of w.heroes) [h.hp, h.mana] = [h.maxHp, h.maxMana];
+    ab.cdEnd = 0;
+    e.buffs.length = 0;
+    cast(w, u, 0, { t: e });
+    run(w, 2.6, () => { for (const l of events(w, 'fx').filter((q) => q.d[1] === 'lucky')) if (!l.seen) { l.seen = true; extra += l.d[4].n - 1; } });
+  }
+  const { x2, x3, x4 } = ABILITIES.twice_lucky.v;
+  near(extra / n, (x2[2] + x3[2] + x4[2]) / 100, 0.25, 'extra casts for each cast');
+});
+
+test('Reincarnation brings Wraith King back once, without giving a kill', () => {
+  const w = arena(['tallow'], ['korgath']);
+  const [u, e] = w.heroes;
+  dealDamage(w, e, u, 99999, 'pure');
+  assert.equal(e.player.stats.kills, 0);
+  run(w, 1);
+  assert.ok(u.dead || u.hp <= 0 || u.invuln, 'he is out for a moment');
+  run(w, 2.5);
+  assert.ok(!u.dead);
+  near(u.hp, u.maxHp, u.maxHp * 0.05);
+  dealDamage(w, e, u, 99999, 'pure');
+  run(w, 4);
+  assert.ok(u.dead, 'not a second time');
+  assert.equal(e.player.stats.kills, 1);
+});
+
+test('Ravage drags everybody close and stuns; Kraken Shell shakes a stun off', () => {
+  const w = arena(['barnacle'], ['ignia', 'aldric']);
+  const [u, e, a] = w.heroes;
+  [e.x, e.y] = [u.x + 500, u.y - 500];
+  cast(w, u, 3);
+  run(w, 1);
+  assert.ok(dist(u, e) < 220, `dragged close: ${dist(u, e)}`);
+  assert.ok(e.has(F.STUN) && a.has(F.STUN));
+  run(w, 4);
+  u.hp = u.maxHp;
+  cast(w, a, 0, { t: u });
+  run(w, 0.8);
+  assert.ok(u.has(F.STUN));
+  for (let i = 0; i < 3; i++) dealDamage(w, a, u, 260, 'pure');
+  assert.ok(!u.has(F.STUN), 'enough damage and he shakes himself');
+});
+
+test('Riki: unseen when he keeps still, deadly from behind', () => {
+  const w = arena(['zilk'], ['korgath']);
+  const [u, e] = w.heroes;
+  run(w, 2.6);
+  assert.ok(u.has(F.INVIS) && !w.vision.canSee(1, u));
+  const hp = e.hp;
+  e.facing = Math.atan2(u.y - e.y, u.x - e.x); // looks at him, but Blink Strike takes him behind
+  cast(w, u, 1, { t: e });
+  run(w, 0.7);
+  assert.ok(!u.has(F.INVIS));
+  assert.ok(Math.cos(e.facing - Math.atan2(u.y - e.y, u.x - e.x)) < 0, 'he stands behind');
+  assert.ok(hp - e.hp > 150, `a stab in the back: ${hp - e.hp}`);
+  // the same blow with and without Backstab
+  const blow = (level) => {
+    const v = arena(['zilk'], ['korgath']);
+    const [a, b] = v.heroes;
+    a.abilities[2].level = level;
+    a.modsDirty = true;
+    run(v, 0.1);
+    cast(v, a, 1, { t: b });
+    const full = b.hp;
+    run(v, 3, () => { if (b.hp < full - 20) a.autoAttack = false; });
+    return [full - b.hp, a.agi];
+  };
+  const [[plain], [stab]] = [blow(0), blow(4)];
+  assert.ok(stab > plain * 1.2, `${plain} without, ${stab} with it`);
+});
+
+test('Poison Attack adds up, Corrosive Skin answers whoever hits', () => {
+  const w = arena(['bryony'], ['korgath']);
+  const [u, e] = w.heroes;
+  cast(w, u, 0);
+  run(w, 0.1);
+  giveOrder(w, u, { type: 'attack', t: e });
+  run(w, 6);
+  assert.equal(e.buff('poison_darts').stacks, top('poison_darts', 'stacks'), 'no more than that');
+  giveOrder(w, u, { type: 'stop' });
+  [e.x, e.y] = [u.x + 100, u.y];
+  giveOrder(w, e, { type: 'attack', t: u });
+  run(w, 2);
+  assert.ok(e.buff('thornskin'));
+});
+
+test('Fury Swipes hurt more with every hit, Overpower hits fast, Enrage barely feels it', () => {
+  const w = arena(['grimbrok'], ['korgath']);
+  const [u, e] = w.heroes;
+  [e.x, e.y] = [u.x + 120, u.y];
+  e.hp = e.maxHp = 9000;
+  const hits = [];
+  cast(w, u, 1);
+  run(w, 0.1);
+  giveOrder(w, u, { type: 'attack', t: e });
+  let hp = e.hp;
+  run(w, 1.6, () => {
+    if (e.hp < hp - 20) hits.push(hp - e.hp);
+    hp = e.hp;
+  });
+  assert.ok(hits.length >= 5, `six blows at once, saw ${hits.length}`);
+  assert.ok(hits.at(-1) > hits[0] + 60, `${hits.map(Math.round)}`);
+  giveOrder(w, u, { type: 'stop' });
+  cast(w, u, 3);
+  run(w, 0.1);
+  hp = u.hp;
+  dealDamage(w, e, u, 400, 'pure');
+  near(hp - u.hp, 400 * (1 - top('too_angry', 'less') / 100), 3);
+});
+
+test('Lucent Beam hurts and stuns, Lunar Blessing helps friends and sees at night, Eclipse shares its beams out', () => {
+  const w = arena(['hopscotch', 'aldric'], ['korgath', 'ignia']);
+  const [u, a, e, f] = w.heroes;
+  run(w, 0.6);
+  assert.ok(a.buff('lunar_blessing') && !e.buff('lunar_blessing'));
+  assert.equal(a.bonusDmg, top('lunar_blessing', 'damage'));
+  assert.equal(u.visionRadius(true) - a.visionRadius(true), top('lunar_blessing', 'night'));
+  assert.equal(u.visionRadius(false), a.visionRadius(false));
+  let { hp } = e;
+  cast(w, u, 0, { t: e });
+  run(w, 0.5);
+  assert.ok(e.has(F.STUN));
+  near(hp - e.hp, magic(e, top('lucent_beam', 'damage')), 8);
+  run(w, 1);
+  for (const h of [e, f]) h.hp = h.maxHp = 9000;
+  hp = 9000;
+  cast(w, u, 3);
+  run(w, 6);
+  const { rings, damage, max } = ABILITIES.curtain_call.v;
+  const beams = [e, f].map((h) => Math.round((hp - h.hp) / magic(h, damage[2])));
+  assert.ok(beams.every((n) => n > 0 && n <= max), `${beams}`);
+  assert.ok(beams[0] + beams[1] <= rings[2]);
+});
+
+test('Moon Glaives go on to the next enemies and get weaker', () => {
+  const w = arena(['hopscotch'], ['korgath', 'aldric', 'morg']);
+  const [u, a, b, c] = w.heroes;
+  [a.x, a.y] = [u.x + 300, u.y];
+  [b.x, b.y] = [u.x + 550, u.y + 60];
+  [c.x, c.y] = [u.x + 800, u.y];
+  w.vision.update(w);
+  const hp = [a, b, c].map((h) => h.hp);
+  giveOrder(w, u, { type: 'attack', t: a });
+  run(w, 1.4);
+  const lost = [a, b, c].map((h, i) => hp[i] - h.hp);
+  assert.ok(lost.every((l) => l > 0), `all three were hit: ${lost.map(Math.round)}`);
+  assert.ok(lost[2] < lost[0], 'the last one least');
+});
+
+test("Arc Lightning jumps along, Static Field burns with every spell, Thundergod's Wrath finds everybody", () => {
+  const w = arena(['straw'], ['korgath', 'aldric', 'morg']);
+  const [u, a, b, c] = w.heroes;
+  [a.x, a.y] = [u.x + 300, u.y];
+  [b.x, b.y] = [u.x + 650, u.y];
+  [c.x, c.y] = [u.x + 1000, u.y - 60];
+  w.vision.update(w);
+  const hp = [a, b, c].map((h) => h.hp);
+  cast(w, u, 0, { t: a });
+  run(w, 1);
+  assert.ok([a, b, c].every((h, i) => h.hp < hp[i] - 60), 'the spark reached all three');
+  [c.x, c.y] = [8000, 2600]; // far away in the dark
+  w.vision.update(w);
+  assert.ok(!w.vision.canSee(0, c));
+  c.hp = c.maxHp;
+  u.mana = u.maxMana;
+  cast(w, u, 3);
+  run(w, 1);
+  near(c.maxHp - c.hp, magic(c, top('whole_sky', 'damage')), 30, 'struck far away');
+  assert.ok(w.vision.canSee(0, c), 'and seen');
+});
+
+test('a dead mine, dart or glaive leaves nothing behind', () => {
+  const w = arena(['kettle', 'zilk', 'bryony'], ['hopscotch', 'grimbrok']);
+  for (const u of w.heroes) for (let i = 0; i < 4; i++) {
+    const e = w.heroes.find((h) => h.team !== u.team && !h.dead);
+    if (!u.dead && e && ABILITIES[HEROES[u.type].abilities[i]].target !== 'passive') cast(w, u, i, { t: e, x: e.x, y: e.y });
+    run(w, 0.4);
+  }
+  for (const h of [...w.heroes]) w.kill(h, null);
+  run(w, 20);
+  assert.equal(w.projectiles.length, 0);
+  assert.equal(w.zones.length, 0);
+  assert.ok(w.units.filter((q) => q.kind === K.WARD && !q.dead).length <= 1, 'only the waiting mine');
+});

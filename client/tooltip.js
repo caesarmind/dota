@@ -44,7 +44,7 @@ function abilityTip(id, level) {
   const next = level < max ? `<footer>${level ? 'Next level' : 'Learn'} at hero level ${requiredHeroLevel(id, level + 1)}</footer>` : '';
   return `<header>${badge(d.icon, d.color)}<div><h4>${esc(d.name)}</h4><small>${kind}</small></div><em>${level ? `Level ${level}` : 'Not learned'}</em></header>
     <p>${describe(d, level)}</p>
-    <dl>${dmg}${d.dmg && d.pierce ? '<dt>Spell immunity</dt><dd>Pierces</dd>' : ''}${row('Range', d.range)}${row('Radius', d.radius)}${row('Cooldown', d.cd, 's')}${row('Mana', d.mana)}</dl>${next}`;
+    <dl>${dmg}${d.dmg && d.pierce ? '<dt>Spell immunity</dt><dd>Pierces</dd>' : ''}${row('Range', d.range)}${row('Radius', d.radius)}${d.charges ? `${row('Charges', d.charges)}${row('New charge every', d.restore, 's')}` : row('Cooldown', d.cd, 's')}${row('Mana', d.mana)}</dl>${next}`;
 }
 
 export function propLines(d) {

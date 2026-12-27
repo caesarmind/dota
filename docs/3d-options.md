@@ -38,7 +38,7 @@ Measured in Chrome on Windows with a GeForce RTX 4060, 1920 x 1080, ten heroes i
 
 60 frames per second leave 16.7 ms for each. No other graphics card has been measured yet. Trees take the largest share, so they are the first place to save.
 
-- 109 models with 540,000 triangles, 18.2 MB on disk. The server sends them compressed: a player loads 8.0 MB when opening the game for the first time.
+- 129 models with 800,000 triangles, 26.1 MB on disk. The server sends them compressed: a player loads 11.4 MB when opening the game for the first time.
 - On the computer that runs the server, the lobby appears 3 seconds after opening the page for the first time (6 in Firefox) and 1.5 seconds after that, when the
   browser has kept the translated shaders. All sounds are ready after 6 seconds.
 

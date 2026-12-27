@@ -6,7 +6,7 @@ import { VISION } from './vision.js';
 const PROP_KEYS = [
   'str', 'agi', 'int', 'all', 'primary', 'dmg', 'dmgPct', 'creepDmg', 'as', 'armor', 'ms', 'msPct', 'hp', 'mp',
   'hpRegen', 'mpRegen', 'hpRegenPct', 'lifesteal', 'spellLifesteal', 'spellAmp', 'castRange', 'cdr', 'ultCdr', 'ultAmp',
-  'statusRes', 'cleave', 'block', 'range', 'dmgTaken', 'reflect', 'mpRegenPct',
+  'statusRes', 'cleave', 'block', 'plate', 'range', 'dmgTaken', 'healTaken', 'reflect', 'mpRegenPct',
 ];
 
 /** States that break casts and channels when applied. */
@@ -34,7 +34,7 @@ export class Unit {
     const b = o.base ?? {};
     this.base = {
       hp: 100, mp: 0, hpRegen: 0, mpRegen: 0, armor: 0, mr: 0, ms: 0, dmg: [0, 0], range: 100, bat: 1.7, atkPoint: 0.4,
-      proj: null, projSpeed: 900, turn: 14, ...b,
+      proj: null, projSpeed: 900, turn: 14, as: 100, ...b,
     };
     this.attr = o.attr ?? null; // heroes: { primary, str: [base, gain], ... }
     this.level = o.level ?? 1;
@@ -120,7 +120,7 @@ export class Unit {
     let hpRegen = b.hpRegen + P.hpRegen;
     let mpRegen = b.mpRegen + P.mpRegen;
     let armor = b.armor + P.armor;
-    let as = 100 + P.as;
+    let as = b.as + P.as;
     let main = 0;
     if (this.attr) {
       const a = this.attr;
@@ -132,9 +132,9 @@ export class Unit {
       this.int = a.int[0] + a.int[1] * lv + P.int + bonus + (a.primary === 'int' ? prim : 0);
       hp += this.str * 20;
       mp += this.int * 12;
-      hpRegen += this.str * 0.09;
+      hpRegen += this.str * 0.1;
       mpRegen += this.int * 0.05;
-      armor += this.agi * 0.16;
+      armor += this.agi / 6;
       as += this.agi;
       main = this[a.primary];
     }
@@ -173,7 +173,9 @@ export class Unit {
     this.ultAmp = P.ultAmp;
     this.statusRes = Math.min(70, P.statusRes);
     this.cleave = P.cleave;
-    this.block = P.block;
+    this.block = P.block; // stops a part of most attacks
+    this.plate = P.plate; // takes the same amount off every attack
+    this.healTakenMul = Math.max(0, 1 + P.healTaken / 100);
     this.reflect = P.reflect;
     this.dmgTakenMul = Math.max(0, 1 + P.dmgTaken / 100);
 

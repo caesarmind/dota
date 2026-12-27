@@ -1,5 +1,6 @@
 // Timed modifiers. A buff is a plain object:
-//   { id, dur, props?, states?, debuff?, dispel?, stacks?, maxStacks?, shield?, every?, onTick?, onEnd?, ...hooks }
+//   { id, dur, props?, states?, debuff?, dispel?, stacks?, maxStacks?, count?, shield?, every?, onTick?, onEnd?, ...hooks }
+// `props` count once per stack; `count` is only a number to show on the icon.
 // `id` doubles as the icon key in the client: an ability id, item id or an id from shared/buffs.js,
 // optionally with a ":suffix" to keep several effects of one spell apart.
 import { F } from '../../shared/constants.js';

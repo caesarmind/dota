@@ -1,7 +1,8 @@
 // The parts of the client that run without a browser: 3D models, sounds, voices and music.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { register } from 'node:module';
 import { ABILITIES, HEROES, HERO_IDS } from '../shared/heroes.js';
 import { EFFECTS, recipe } from '../client/sound/effects.js';
 import { LINES } from '../client/sound/lines.js';
@@ -98,4 +99,39 @@ test('music and surroundings: layers of one piece are equally long, loops have n
       }
     }
   }
+});
+
+test('whatever the server shows or shoots has a picture in both views and a sound', async () => {
+  const root = new URL('../', import.meta.url);
+  // browsers ask the server for /shared/...
+  register(`data:text/javascript,export const resolve = (s, c, next) => next(s.startsWith('/shared/') ? '${root}' + s.slice(1) : s, c);`);
+  const { PICTURES } = await import('../client/fx.js');
+  const { PICTURES3 } = await import('../client/magic.js');
+  const read = (...files) => files.map((f) => readFileSync(new URL(f, root), 'utf8')).join('\n');
+  const folder = (dir) => read(...readdirSync(new URL(dir, root)).filter((f) => f.endsWith('.js')).map((f) => dir + f));
+  const server = folder('server/sim/');
+  const all = (text, pattern) => [...new Set([...text.matchAll(pattern)].map((m) => m[1]))];
+  const missing = (names, known) => names.filter((n) => !known.includes(n));
+
+  const fx = all(server, /\bfx\('(\w+)'/g).filter((n) => n !== 'leap'); // that one moves the hero itself
+  assert.ok(fx.length > 50, 'the effects were found in the source');
+  assert.deepEqual(missing(fx, PICTURES.fx), [], 'effects without a flat picture');
+  assert.deepEqual(missing(fx, PICTURES3.fx), [], 'effects without a 3D picture');
+
+  const own = HERO_IDS.map((id) => HEROES[id].proj).filter(Boolean);
+  const lines = all(server, /launchLinear\(w, \{[^{]*?sprite: '(\w+)'/g); // these fly straight ahead and are drawn one by one
+  assert.ok(lines.length >= 4, 'the missiles were found in the source');
+  for (const view of [read('client/magic.js'), read('client/fx.js', 'client/originals2d.js')]) for (const id of lines) assert.match(view, new RegExp(`'${id}'|\\b${id}\\(`));
+  const shots = [...new Set([...all(server, /sprite: '(\w+)'/g), ...all(server, /sprite = '(\w+)'/g), ...own])].filter((id) => !lines.includes(id));
+  assert.deepEqual(missing(shots, PICTURES3.shots), [], 'missiles without a 3D picture');
+  assert.deepEqual(missing(shots, PICTURES.shots), [], 'missiles without a flat picture');
+  for (const id of own) assert.ok(EFFECTS[`shot:${id}`], `shot:${id}`);
+
+  const zones = all(server, /addZone\(\{\s*type: '(\w+)'/g);
+  assert.ok(zones.length >= 6, 'the areas were found in the source');
+  assert.deepEqual(missing(zones, PICTURES3.zones), [], 'areas without a 3D picture');
+
+  const played = all(folder('client/'), /\bplay\((?:e, )?'([\w:]+)'/g);
+  assert.ok(played.length > 50, 'the sounds were found in the source');
+  assert.deepEqual(missing(played, Object.keys(EFFECTS)), [], 'sounds that nobody made');
 });

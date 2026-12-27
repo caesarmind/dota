@@ -26,7 +26,7 @@ test('every hero can cast every active ability without breaking the simulation',
       if (def.target === 'autocast' || def.target === 'toggle') assert.ok(ab.on, `${def.name} toggled on`);
       else {
         assert.ok(ab.cdEnd > w.time - 3 && ab.cdTotal > 0, `${def.name} went on cooldown`);
-        if (def.id !== 'mana_leech') assert.ok(u.mana < mana, `${def.name} used mana`);
+        if (ab.manaCost > 0) assert.ok(u.mana < mana, `${def.name} used mana`);
       }
       run(w, 12);
       for (const h of w.heroes) assert.ok(Number.isFinite(h.x + h.y + h.hp + h.mana), `${def.name} left finite state`);
@@ -43,7 +43,7 @@ test('Storm Hammer damages and stuns', () => {
   cast(w, u, 0, { t: e });
   run(w, 0.8);
   assert.ok(e.has(F.STUN));
-  near(hp - e.hp, magic(e, 320), 12);
+  near(hp - e.hp, magic(e, ABILITIES.storm_hammer.v.damage[3]), 12);
   run(w, 2.2);
   assert.ok(!e.has(F.STUN));
 });
@@ -92,7 +92,7 @@ test('Fissure blocks movement and later opens again', () => {
   assert.ok(zone);
   const mid = [(zone.x + zone.x2) / 2, (zone.y + zone.y2) / 2];
   assert.ok(w.nav.blockedAt(...mid));
-  run(w, 7);
+  run(w, 8);
   assert.ok(!w.nav.blockedAt(...mid));
 });
 

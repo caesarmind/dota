@@ -272,7 +272,7 @@ function updateCastOrder(w, u, o, dt) {
       return;
     }
     u.moving = false;
-    if (o.t !== u && d > 5 && !ab.anywhere && turn(u, Math.atan2(y - u.y, x - u.x), dt) > 0.12) return;
+    if (o.t !== u && d > 5 && !ab.anywhere && !ab.def.noTurn && turn(u, Math.atan2(y - u.y, x - u.x), dt) > 0.12) return;
   }
   u.moving = false;
   u.windup = null;
@@ -317,6 +317,7 @@ function finishCast(w, u, o) {
   const cd = ab.cooldown(u);
   ab.cdTotal = cd;
   ab.cdEnd = w.time + cd;
+  if (ab.def.charges && !ab.isItem) ab.spendCharge(w, u);
   const amp = u.spellAmp;
   if (ab.isUlt && u.ultAmp) u.spellAmp += u.ultAmp;
   const ch = impl.cast(w, u, ab, o);
@@ -324,7 +325,7 @@ function finishCast(w, u, o) {
   if (ab.isItem) w.itemUsed(u, ab);
   else {
     w.ev(['k', u.id, ab.id], u.x, u.y);
-    u.forEachMod('onCast', (m) => m.onCast(w, u, ab, m));
+    u.forEachMod('onCast', (m) => m.onCast(w, u, ab, m, o));
     w.chargeSticks(u);
   }
   if (ch && !u.dead && !u.stunned) {

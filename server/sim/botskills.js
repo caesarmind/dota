@@ -101,13 +101,18 @@ export const SKILL_AI = {
 
   // --- Sniper
   grapeshot(b, ab, t) {
-    if (t && b.canReach(ab, t, -100) && (fighting(b) || b.mode === 'retreat' || (b.mode === 'harass' && b.manaPct > 0.65))) return b.predict(t, 0.8);
-    if (b.pushing && b.manaPct > 0.7) return b.wavePoint(ab, 4);
-    return null;
+    // one cloud per place, and the last charge is for fights
+    const covered = (p) => b.w.zones.some((z) => z.type === 'grapeshot' && z.src === b.h && z.until > b.w.time + 1.5 && Math.hypot(z.x - p.x, z.y - p.y) < z.radius * 0.8);
+    const spare = ab.charges > 1;
+    let p = null;
+    if (t && b.canReach(ab, t, -100) && (fighting(b) || b.mode === 'retreat' || (b.mode === 'harass' && spare && b.manaPct > 0.55))) p = b.predict(t, 0.6);
+    else if (b.pushing && spare && b.manaPct > 0.6) p = b.wavePoint(ab, 4);
+    return p && !covered(p) ? p : null;
   },
   assassinate(b, ab) {
     if (b.foesNear(b.h.x, b.h.y, 450).length) return null;
-    const t = b.w.heroes.find((e) => b.visibleFoe(e) && b.canReach(ab, e) && e.hp < magicOn(e, ab.val('damage')) * 0.98 && e.hp > 60);
+    const enough = fighting(b) && b.manaPct > 0.4 ? 1.35 : 0.98;
+    const t = b.w.heroes.find((e) => b.visibleFoe(e) && b.canReach(ab, e) && e.hp < magicOn(e, ab.val('damage')) * enough && e.hp > 60);
     return t ? { t } : null;
   },
 
@@ -220,18 +225,193 @@ export const SKILL_AI = {
     const avg = group.reduce((s, a) => s + a.hp / a.maxHp, 0) / group.length;
     return b.foes.length >= 2 && group.length >= 2 && avg < 0.62 && group.some((a) => b.w.time - a.lastHeroHit < 1.5) ? NOW : null;
   },
+
+  // --- Techies
+  buried_pot(b, ab, t) {
+    const { h } = b;
+    if (b.mode === 'retreat') return b.chaser && b.distTo(b.chaser) < 900 && !potNear(b, h, 170) ? { x: h.x, y: h.y } : null;
+    if (t && fighting(b) && b.distTo(t) < ab.castRange + 200) {
+      const p = disabled(t) ? { x: t.x, y: t.y } : b.predict(t, 0.9);
+      if (!potNear(b, p, 110)) return p;
+    }
+    if (b.pushing && ab.charges > 1 && b.manaPct > 0.5) return b.wavePoint(ab, 3);
+    return null;
+  },
+  sticky_stew(b, ab, t) {
+    if (b.mode === 'retreat') return b.chaser && b.canReach(ab, b.chaser) ? b.predict(b.chaser, 0.75) : null;
+    if (!t || !b.canReach(ab, t, 60) || !poke(b, ab, t, { harassMana: 0.75 }) || disabled(t)) return null;
+    return b.aoePoint(ab, t, 0.75);
+  },
+  boil_over(b, ab, t) {
+    if (b.mode === 'retreat') return b.chaser && b.distTo(b.chaser) < 550 && b.h.hp > 120 ? b.homeward(ab.castRange) : null;
+    if (!t || !fighting(b) || !b.canReach(ab, t) || b.hpPct < 0.45) return null;
+    const crowd = b.foesNear(t.x, t.y, 320).length;
+    return t.hp < magicOn(t, ab.val('damage')) * 1.6 || (crowd >= 2 && b.mates.length) ? b.predict(t, 0.8) : null;
+  },
+  dinner_is_served(b, ab, t) {
+    if (b.mode === 'retreat') return null;
+    const held = b.foes.find((e) => disabled(e) && b.canReach(ab, e) && !e.immune && e.hp > 150);
+    if (held && fighting(b)) return { x: held.x, y: held.y };
+    return t && fighting(b) && b.canReach(ab, t) && b.foesNear(t.x, t.y, 420).length >= 3 ? b.aoePoint(ab, t, 1) : null;
+  },
+
+  // --- Necrophos
+  spore_ring(b, ab) {
+    const { h } = b;
+    const r = ab.def.radius - 20;
+    const foes = b.foesNear(h.x, h.y, r).length;
+    const hurt = [h, ...b.mates].filter((a) => b.distTo(a) < r && a.maxHp - a.hp > ab.val('heal') * 1.5).length;
+    if (foes && (fighting(b) || b.mode === 'retreat' || b.manaPct > 0.5)) return NOW;
+    if (hurt >= 2 || (hurt && b.manaPct > 0.6)) return NOW;
+    return b.manaPct > (b.pushing ? 0.45 : 0.75) && b.creepsNear(h.x, h.y, r).length >= 3 ? NOW : null;
+  },
+  dormancy: (b) => (b.w.time - b.h.lastHeroHit < 0.8 && b.hpPct < 0.5 && b.foesNear(b.h.x, b.h.y, 700).length ? NOW : null),
+  back_to_the_soil(b, ab) {
+    const lethal = (e) => (e.maxHp - e.hp) * ab.val('per') * (1 - e.mr) * (fighting(b) ? 1.12 : 1) > e.hp;
+    const t = b.foes.find((e) => !e.immune && b.canReach(ab, e, 40) && lethal(e) && e.hp > 60);
+    return t ? { t } : null;
+  },
+
+  // --- Ogre Magi
+  firecracker(b, ab, t) {
+    if (b.mode === 'retreat') return b.chaser && b.canReach(ab, b.chaser) ? { t: b.chaser } : null;
+    return poke(b, ab, t, { harassMana: 0.75 }) && !lockdown(t) ? { t } : null;
+  },
+  treacle(b, ab, t) {
+    if (poke(b, ab, t, { harassMana: 0.6 }) && !t.buff('treacle')) return { t };
+    if (!b.pushing || b.manaPct < 0.6) return null;
+    const c = b.wavePoint(ab, 4);
+    return c ? { t: b.creepsNear(c.x, c.y, 5)[0] } : null;
+  },
+  pep_pie(b, ab) {
+    if (b.mode === 'retreat' || (!b.foes.length && !(b.pushing && b.manaPct > 0.6))) return null;
+    const a = [b.h, ...b.mates].filter((q) => b.canReach(ab, q, 100) && !q.buff('pep_pie')).sort((p, q) => q.avgDamage - p.avgDamage)[0];
+    return a ? { t: a } : null;
+  },
+
+  // --- Zeus
+  skipping_spark(b, ab, t) {
+    if (poke(b, ab, t, { harassMana: 0.45 })) return { t };
+    if (b.mode === 'retreat' || b.manaPct < (b.pushing ? 0.4 : 0.7)) return null;
+    const near = b.creepsNear(b.h.x, b.h.y, ab.castRange);
+    return near.length >= 3 ? { t: near[0] } : null;
+  },
+  sky_needle: (b, ab, t) => (poke(b, ab, t, { harassMana: 0.6 }) ? { t } : null),
+  whole_sky(b, ab) {
+    const low = b.w.heroes.some((e) => b.visibleFoe(e) && !e.immune && e.hp < magicOn(e, ab.val('damage')) * 0.97 && e.hp > 40);
+    const crowd = b.foes.length >= 3 && b.foes.reduce((s, e) => s + e.hp / e.maxHp, 0) / b.foes.length < 0.7;
+    return low || (fighting(b) && crowd) ? NOW : null;
+  },
+
+  // --- Wraith King
+  hot_wax(b, ab, t) {
+    if (b.mode === 'retreat') return b.chaser && b.canReach(ab, b.chaser) ? { t: b.chaser } : null;
+    return poke(b, ab, t, { harassMana: 0.8 }) && !lockdown(t) ? { t } : null;
+  },
+
+  // --- Tidehunter
+  brine_jet(b, ab, t) {
+    if (b.mode === 'retreat') return b.chaser && b.canReach(ab, b.chaser) ? { t: b.chaser } : null;
+    return poke(b, ab, t, { harassMana: 0.65 }) ? { t } : null;
+  },
+  claw_sweep(b, ab) {
+    const { h } = b;
+    if (b.foesNear(h.x, h.y, ab.def.radius - 15).length) return NOW;
+    return b.mode !== 'retreat' && b.manaPct > 0.4 && b.creepsNear(h.x, h.y, ab.def.radius - 15).length >= 3 ? NOW : null;
+  },
+  undertow(b, ab) {
+    const near = b.foesNear(b.h.x, b.h.y, ab.def.radius - 60).filter((e) => !e.immune);
+    if (near.length >= 2) return NOW;
+    return near.length && b.mates.length && near[0].hp < near[0].maxHp * 0.6 && near[0].hp > 200 ? NOW : null;
+  },
+
+  // --- Riki
+  ink_cloud(b, ab, t) {
+    if (b.mode === 'retreat') return b.chaser && b.canReach(ab, b.chaser) ? b.predict(b.chaser, 0.4) : null;
+    return t && fighting(b) && b.canReach(ab, t, 120) && !t.silenced ? b.aoePoint(ab, t, 0.4) : null;
+  },
+  tongue_snatch: (b, ab, t) => (t && fighting(b) && b.canReach(ab, t) && (b.distTo(t) > 220 || b.hpPct > 0.4) ? { t } : null),
+
+  // --- Viper
+  poison_darts(b, ab, t) {
+    const want = (fighting(b) || b.mode === 'harass') && !!t && b.manaPct > 0.15;
+    return want !== ab.on ? NOW : null;
+  },
+  nettle_patch(b, ab, t) {
+    if (b.mode === 'retreat') return b.chaser && b.canReach(ab, b.chaser) ? b.predict(b.chaser, 0.6) : null;
+    if (t && fighting(b) && b.canReach(ab, t, 150)) return b.aoePoint(ab, t, 0.6);
+    return b.pushing && b.manaPct > 0.65 ? b.wavePoint(ab, 4) : null;
+  },
+  deep_thorn: (b, ab, t) => (t && fighting(b) && b.canReach(ab, t, 60) && t.hp > 160 && (t.hp < t.maxHp * 0.85 || b.foes.length >= 2) ? { t } : null),
+
+  // --- Ursa
+  ground_pound(b, ab, t) {
+    const { h } = b;
+    if (b.mode === 'retreat') return b.chaser && b.distTo(b.chaser) < 330 ? NOW : null;
+    if (t && fighting(b)) return b.distTo(t) < 480 && Math.cos(h.facing - Math.atan2(t.y - h.y, t.x - h.x)) > 0.6 ? NOW : null;
+    return b.pushing && b.manaPct > 0.6 && b.creepsNear(h.x, h.y, 300).length >= 3 ? NOW : null;
+  },
+  frenzy(b, ab, t) {
+    if (t && fighting(b) && b.distTo(t) < 330) return NOW;
+    const target = b.h.order?.t;
+    const worth = b.sieging || target?.kind === K.BOSS || target?.kind === K.NEUTRAL;
+    return worth && b.manaPct > 0.5 && b.distTo(target ?? b.h) < 300 ? NOW : null;
+  },
+  too_angry: (b) => (b.w.time - b.h.lastHeroHit < 0.7 && b.hpPct < (b.foes.length >= 2 ? 0.7 : 0.5) ? NOW : null),
+
+  // --- Luna
+  lucent_beam(b, ab, t) {
+    if (b.mode === 'retreat') return b.chaser && b.canReach(ab, b.chaser) ? { t: b.chaser } : null;
+    return poke(b, ab, t, { harassMana: 0.6 }) && !lockdown(t) ? { t } : null;
+  },
+  curtain_call(b) {
+    const { h } = b;
+    const foes = b.foesNear(h.x, h.y, 620).filter((e) => !e.immune);
+    return fighting(b) && foes.length && (foes.length >= 2 || foes[0].hp < 900) && b.creepsNear(h.x, h.y, 675).length < 4 + foes.length ? NOW : null;
+  },
 };
+
+/** Is one of our mines closer than `r` to this place? */
+const potNear = (b, p, r) => b.w.units.some((q) => q.type === 'pot' && q.team === b.h.team && !q.dead && Math.hypot(q.x - p.x, q.y - p.y) < r);
+
+function towards(from, to, d) {
+  const a = Math.atan2(to.y - from.y, to.x - from.x);
+  return { x: from.x + Math.cos(a) * d, y: from.y + Math.sin(a) * d };
+}
+
+/** Techies have mines to spare: a place on the way the enemy will come. */
+export function trapSpot(b) {
+  const ab = b.h.abilities[0];
+  if (ab.id !== 'buried_pot' || ab.charges < 2 || b.manaPct < 0.45 || b.mode === 'retreat' || b.nearHome() || !ab.ready(b.w, b.h)) return null;
+  const p = towards(b.h, b.ahead(1500), 300 + b.w.rng() * 120);
+  return potNear(b, p, 280) || b.w.nav.blockedAt(p.x, p.y) || b.underTower(p.x, p.y) ? null : { ab, ...p };
+}
 
 /** Order in which abilities are considered during a fight. */
 export const CAST_ORDER = {
   korgath: [3, 0, 1], morg: [0, 3, 1], aldric: [2, 0, 3], terrok: [3, 0, 1], ryuken: [3, 0, 1], boltz: [3, 0],
   vesper: [0, 1], sylara: [0, 1, 2], elsyn: [3, 1, 0], ignia: [3, 1, 0], maleth: [3, 1, 0, 2], thalia: [3, 0, 1],
+  kettle: [3, 1, 0, 2], mycel: [3, 1, 0], hulda: [0, 1, 2], straw: [3, 1, 0], tallow: [0], barnacle: [3, 0, 2],
+  zilk: [0, 1], bryony: [3, 0, 1], grimbrok: [3, 1, 0], hopscotch: [3, 0],
 };
+
+/** Heroes that jump into a group: the ability that must be ready for it. */
+const INITIATORS = { terrok: 3, korgath: 0, barnacle: 3 };
+/** Heroes that jump at a single target, and how far from it they want to land. */
+const HUNTERS = { grimbrok: 0, maleth: 460 };
 
 export const ITEM_AI = {
   tango: (b, it) => (b.h.maxHp - b.h.hp > 130 && !b.h.buff('tango') && !b.h.buff('salve') && b.hpPct < 0.86 ? NOW : null),
   salve: (b) => (b.hpPct < 0.55 && b.calm(4) && !b.h.buff('salve') && !b.foes.length ? { t: b.h } : null),
   clarity: (b) => (b.manaPct < 0.5 && b.calm(4) && !b.h.buff('clarity') && !b.foes.length ? { t: b.h } : null),
+  /** An enemy vanished a moment ago, right here. */
+  dust(b) {
+    const { w, h } = b;
+    return w.heroes.some((e) => {
+      const last = b.mind.seen.get(e);
+      return e.team !== h.team && !e.dead && e.hidden && !w.vision.canSee(h.team, e) && last && w.time - last.t < 4 && Math.hypot(last.x - h.x, last.y - h.y) < 750;
+    }) ? NOW : null;
+  },
   magic_stick: stick,
   wand: stick,
   phase_boots: (b) => (b.h.moving ? NOW : null),
@@ -255,11 +435,18 @@ export const ITEM_AI = {
   blink(b, it, t) {
     if (b.mode === 'retreat') return b.chaser ? b.homeward(1200) : null;
     if (b.mode !== 'fight' || !t || b.hpPct < 0.45) return null;
-    // initiators jump onto groups, casters only use it defensively
-    if (b.h.type === 'terrok' || b.h.type === 'korgath') {
+    // initiators jump onto groups, hunters at their target, the others only use it to get away
+    const { type } = b.h;
+    if (type in INITIATORS) {
       const p = b.clusterPoint(420);
-      const ult = b.h.abilities[b.h.type === 'terrok' ? 3 : 0];
-      return p && b.distTo(p) > 400 && b.distTo(p) < 1250 && ult.ready(b.w, b.h) && (p.n >= 2 || t.hp < t.maxHp * 0.5) ? p : null;
+      const ready = b.h.abilities[INITIATORS[type]].ready(b.w, b.h);
+      return p && b.distTo(p) > 400 && b.distTo(p) < 1250 && ready && (p.n >= 2 || t.hp < t.maxHp * 0.5) ? p : null;
+    }
+    if (type in HUNTERS) {
+      const gap = HUNTERS[type];
+      const d = b.distTo(t) - gap;
+      if (d < 330 || d > 1200 || b.hpPct < 0.6 || (gap && (!b.mates.length || !b.h.abilities[1].ready(b.w, b.h) || lockdown(t)))) return null;
+      return towards(b.predict(t, 0.1), b.h, gap);
     }
     return null;
   },

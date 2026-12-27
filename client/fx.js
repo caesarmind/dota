@@ -1,6 +1,7 @@
 // Projectiles, particles, spell effects and floating numbers. Everything here is cosmetic.
 import { F, K } from '/shared/constants.js';
-import { TAU, alpha, circle, drawIcon, ellipse, glow, poly, shade } from './draw.js';
+import { TAU, alpha, bolt, circle, drawIcon, ellipse, glow, poly, shade } from './draw.js';
+import { ORIGINAL_FX, ORIGINAL_MISSILES } from './originals2d.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const MAX_PARTICLES = 900;
@@ -11,7 +12,19 @@ const PROJ = {
   creepbolt: { c: '#d8ff9a', r: 6, glow: 1 }, boulder: { c: '#8a8074', shape: 'rock' }, feather: { c: '#d0b8f0', shape: 'arrow' },
   tower: { c: '#ffc060', r: 13, glow: 1, trail: 2 }, fountain: { c: '#ffffff', r: 12, glow: 1, trail: 2 }, hammer: { c: '#7fb8ff', shape: 'hammer', glow: 1, trail: 2 },
   snipe: { c: '#ff6a4a', r: 11, glow: 1, trail: 3 }, dagger: { c: '#aab4ff', shape: 'dagger', glow: 1, trail: 1 },
+  ...ORIGINAL_MISSILES,
 };
+
+/** Somebody jumps through the air: how far along (0 to 1) and how high, or null. */
+export function hop(u, now) {
+  if (!u.hop) return null;
+  const k = (now - u.hop.t) / u.hop.d;
+  if (k >= 1) {
+    u.hop = null;
+    return null;
+  }
+  return { k: Math.max(0, k), h: k < 0 ? 0 : 4 * u.hop.h * k * (1 - k) };
+}
 
 export class Effects {
   constructor(game) {
@@ -134,7 +147,12 @@ export class Effects {
         }
         break;
       }
-      case 'fx': this.table[ev[1]]?.(this, ev[2], ev[3], ev[4] || {}); break;
+      case 'fx': {
+        const u = ev[1] === 'leap' && this.unit(ev[4].u);
+        if (u) u.hop = { t: performance.now() / 1000, d: ev[4].d, h: ev[4].h };
+        this.table[ev[1]]?.(this, ev[2], ev[3], ev[4] || {});
+        break;
+      }
       default:
     }
   }
@@ -386,7 +404,8 @@ export class Effects {
     c.translate(p.x, p.y);
     if (P.glow) glow(c, 0, 0, (P.r ?? 14) * 3.4, P.c, 0.9);
     c.rotate(p.a);
-    if (P.shape === 'arrow') {
+    if (P.draw) P.draw(c, p);
+    else if (P.shape === 'arrow') {
       c.strokeStyle = '#6a4a2a';
       c.lineWidth = 3;
       c.beginPath();
@@ -469,31 +488,10 @@ function hookHead(c, x, y, a) {
   c.restore();
 }
 
-/** Jagged bolt between two points. */
-function bolt(c, x0, y0, x1, y1, col, w, seed) {
-  const d = Math.hypot(x1 - x0, y1 - y0);
-  const n = Math.max(3, Math.round(d / 42));
-  const px = -(y1 - y0) / d;
-  const py = (x1 - x0) / d;
-  c.beginPath();
-  c.moveTo(x0, y0);
-  for (let i = 1; i < n; i++) {
-    const k = i / n;
-    const o = Math.sin(seed * 91.7 + i * 12.9) * 26;
-    c.lineTo(x0 + (x1 - x0) * k + px * o, y0 + (y1 - y0) * k + py * o);
-  }
-  c.lineTo(x1, y1);
-  c.strokeStyle = alpha(col, 0.5);
-  c.lineWidth = w * 3;
-  c.stroke();
-  c.strokeStyle = '#ffffff';
-  c.lineWidth = w;
-  c.stroke();
-}
-
 // --- one entry per server-side effect name -----------------------------------------------------------------------
 
 const FX = {
+  ...ORIGINAL_FX,
   taunt(e, x, y, p) {
     e.ring(x, y, p.r, '#ff5a3a', 0.55, 16);
     e.g.shake(4);
@@ -600,8 +598,8 @@ const FX = {
     for (let i = 0; i < 9; i++) {
       const tx = p.x + rnd(-260, 260);
       const ty = p.y + rnd(-260, 260);
-      const d = rnd(0, 0.18);
-      e.anim(0.55 + d, (c, k) => {
+      const d = rnd(0, 0.1);
+      e.anim(0.24 + d, (c, k) => {
         const q = Math.max(0, k * 1.3 - 0.3);
         const h = Math.sin(q * Math.PI) * 240;
         glow(c, x + (tx - x) * q, y + (ty - y) * q - h, 18, '#ffc060', 1);
@@ -836,4 +834,5 @@ const FX = {
   },
 };
 
-export const FX_NAMES = Object.keys(FX);
+/** For the tests: everything the flat view can show. */
+export const PICTURES = { fx: Object.keys(FX), shots: Object.keys(PROJ) };

@@ -8,7 +8,7 @@ import { netWorth } from './sim/economy.js';
 export const SPECTATOR = 2;
 
 /** Buffs that only exist for the engine and should not show up as icons. */
-const HIDDEN_BUFFS = new Set(['totem', 'ward']);
+const HIDDEN_BUFFS = new Set(['totem', 'ward', 'pot']);
 
 function packBuffs(u) {
   if (u.buffs.length === 0) return '';
@@ -17,7 +17,7 @@ function packBuffs(u) {
     if (HIDDEN_BUFFS.has(b.id)) continue;
     // auras are refreshed constantly; do not send a timer for them
     const end = b.dur < 1.3 && b.props ? 0 : b.until === Infinity ? 0 : Math.round(b.until * 10);
-    s += `${s ? '|' : ''}${b.id}~${end}~${b.stacks}${b.debuff ? '~1' : ''}`;
+    s += `${s ? '|' : ''}${b.id}~${end}~${b.count ?? b.stacks}${b.debuff ? '~1' : ''}`;
   }
   return s;
 }
@@ -188,7 +188,11 @@ export class PrivateView {
     const { p } = this;
     const h = p.hero;
     const t10 = (t) => Math.round(t * 10) / 10;
-    const ab = (a) => [a.level, a.cdEnd > w.time ? t10(a.cdEnd) : LONG_AGO, t10(a.cdTotal), a.on ? 1 : 0, a.stacks ?? 0];
+    const ab = (a) => {
+      const out = [a.level, a.cdEnd > w.time ? t10(a.cdEnd) : LONG_AGO, t10(a.cdTotal), a.on ? 1 : 0, a.stacks ?? 0];
+      if (a.maxCharges) out.push(a.charges, a.chargeEnd > w.time ? t10(a.chargeEnd) : LONG_AGO, t10(a.chargeTotal));
+      return out;
+    };
     const it = (i) => (i ? [i.id, i.charges, i.cdEnd > w.time ? t10(i.cdEnd) : LONG_AGO, t10(i.cdTotal), i.reserved ? 1 : 0, w.time - i.boughtAt < 10 ? 1 : 0] : 0);
     return {
       gold: p.gold,

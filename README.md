@@ -87,8 +87,10 @@ your operating system, and only one that works without the internet.
 
 ## What is in it
 
-- 12 heroes from Dota with four abilities each, up to level 25: Axe, Pudge, Sven, Earthshaker, Juggernaut, Sniper, Phantom Assassin, Drow Ranger,
-  Crystal Maiden, Lina, Lion and Omniknight. Every one is a 3D figure with its own movements, weapon sounds and voice
+- 22 heroes with four abilities each, up to level 25. Every one is a 3D figure with its own movements, weapon sounds and voice.
+  Names and abilities come from Dota: Axe, Pudge, Sven, Earthshaker, Juggernaut, Sniper, Phantom Assassin, Drow Ranger, Crystal Maiden,
+  Lina, Lion, Omniknight, Techies, Necrophos, Ogre Magi, Zeus, Wraith King, Tidehunter, Riki, Viper, Ursa and Luna.
+  The last ten have figures and voices made up for this game, see below
 - 86 items from Dota, half of them built from others, with a suggested plan for every hero
 - Three lanes with towers and barracks, 16 jungle camps, runes, and Roshan, whose slayer gets a second life
 - A river, two forests that look and sound different, sun and moon with shadows, spells that light up their surroundings
@@ -99,11 +101,28 @@ your operating system, and only one that works without the internet.
 - Bots that lane, last-hit, deny, fight, push, defend, hunt Roshan, shop and place wards, in four levels. *Brutal* is the only level that gets
   a bonus: 30% more gold and experience
 
+![All 22 heroes](docs/heroes.jpg)
+
+![The ten heroes with figures of their own](docs/new-heroes.jpg)
+
+| Hero | Figure in this game | Abilities |
+|---|---|---|
+| Techies | An old lady who cooks with gunpowder | Proximity Mines, Sticky Bomb, Blast Off!, Remote Mines |
+| Necrophos | An abbess under a mushroom cap | Death Pulse, Ghost Shroud, Heartstopper Aura, Reaper's Scythe |
+| Ogre Magi | An ogress with dice for a hammer | Fireblast, Ignite, Bloodlust, Multicast |
+| Zeus | A scarecrow full of lightning | Arc Lightning, Lightning Bolt, Static Field, Thundergod's Wrath |
+| Wraith King | A king made of candle wax | Wraithfire Blast, Vampiric Aura, Mortal Strike, Reincarnation |
+| Tidehunter | A crab who lives in a watchtower | Gush, Kraken Shell, Anchor Smash, Ravage |
+| Riki | A chameleon with two sickles | Smoke Screen, Blink Strike, Backstab, Cloak and Dagger |
+| Viper | A huntress grown from thorns | Poison Attack, Nethertoxin, Corrosive Skin, Viper Strike |
+| Ursa | A badger who boxes | Earthshock, Overpower, Fury Swipes, Enrage |
+| Luna | A hare from the circus who throws rings | Lucent Beam, Moon Glaives, Lunar Blessing, Eclipse |
+
 | Speed | Gold / experience | Buildings crumble from | Usual length |
 |---|---|---|---|
-| Classic | ×1 / ×1 | minute 40 | 33-43 minutes |
-| Quick | ×1.35 / ×1.45 | minute 40 | 30-39 minutes |
-| Turbo | ×2 / ×2.2 | minute 15 | 21-27 minutes |
+| Classic | ×1 / ×1 | minute 40 | 33-44 minutes |
+| Quick | ×1.35 / ×1.45 | minute 40 | 29-41 minutes |
+| Turbo | ×2 / ×2.2 | minute 15 | 21-28 minutes |
 
 Half of all test matches between normal bots ended within these times. Once buildings crumble, they take more damage every minute, so no
 match goes on forever.
@@ -121,16 +140,18 @@ The server simulates the whole match 30 times per second and sends each team onl
 | `client/` | Interface and input. `view3d.js` and `magic.js` draw the match and the spells in 3D on top of a small WebGL2 renderer in `client/gl/`; `renderer.js` and `fx.js` are the flat map |
 | `client/sound/` | Makes every sound, voice and piece of music when the page opens. There are no audio files. `client/audio.js` decides what to play |
 | `test/` | `node --test "test/*.test.js"` runs all tests |
-| `tools/sculpt/` | Describes all 3D models. After a change, `node tools/build-models.js` writes them to `client/models.bin` (about 11 seconds on 16 cores) |
+| `tools/sculpt/` | Describes all 3D models. After a change, `node tools/build-models.js` writes them to `client/models.bin` (about 15 seconds on 16 cores) |
 | `tools/` | `node tools/simulate.js` plays a bot match in the terminal, `tools/batch.sh 192 hard` plays many on all cores and prints win rates |
 
-To add a hero, describe it in `shared/heroes.js`, put the behaviour of its abilities in `server/sim/skills.js`, tell bots when to use them in
-`server/sim/botskills.js`. Then give it a body in `tools/sculpt/heroes/`, add it to `tools/sculpt/index.js` and run `node tools/build-models.js <name>`. The flat map
-draws it with `client/sprites.js`. Its weapon sounds are in `client/audio.js`, its lines in `client/sound/lines.js`, its voice in `client/sound/voice.js`.
+Everything about the last ten heroes is in files called `originals`: data in `shared/originals.js`, behaviour in `server/sim/originals.js`, spells in 3D
+in `client/originals3d.js`, on the flat map in `client/originals2d.js`, sounds, voices and lines in `client/sound/originals.js`. To add a hero, extend these
+files, tell bots when to use the abilities in `server/sim/botskills.js`, give the hero a body in `tools/sculpt/heroes/`, add it to `tools/sculpt/index.js` and run
+`node tools/build-models.js <name>`. The tests say what is still missing. An ability can have charges instead of a cooldown: see `charges` and `restore` in *Shrapnel*.
 
-In the code the heroes have short names of their own: `korgath` is Axe, `morg` Pudge, `aldric` Sven, `terrok` Earthshaker, `ryuken` Juggernaut, `boltz` Sniper,
-`vesper` Phantom Assassin, `sylara` Drow Ranger, `elsyn` Crystal Maiden, `ignia` Lina, `maleth` Lion, `thalia` Omniknight. What players see is in
-`shared/heroes.js`: to rename a hero or an ability, change its `name` there. Items work the same way in `shared/items.js`.
+In the code the heroes and abilities have names of their own: `korgath` is Axe, `morg` Pudge, `aldric` Sven, `terrok` Earthshaker, `ryuken` Juggernaut, `boltz` Sniper,
+`vesper` Phantom Assassin, `sylara` Drow Ranger, `elsyn` Crystal Maiden, `ignia` Lina, `maleth` Lion, `thalia` Omniknight, `kettle` Techies,
+`mycel` Necrophos, `hulda` Ogre Magi, `straw` Zeus, `tallow` Wraith King, `barnacle` Tidehunter, `zilk` Riki, `bryony` Viper, `grimbrok` Ursa,
+`hopscotch` Luna. What players see is in `shared/heroes.js` and `shared/originals.js`: to rename a hero or an ability, change its `name` there. Items work the same way in `shared/items.js`.
 Roshan (`behemoth`) and the forest creatures have their names in `server/sim/creeps.js`, the teams in `shared/constants.js` (`DAWN` is the Radiant, `DUSK`
 the Dire).
 
@@ -141,8 +162,9 @@ view was built this way.
 
 The code, models, sounds and music are under the [MIT licence](LICENSE). It does not cover the following, which belong to others:
 
-- Heroes, abilities, items, teams and creatures are named and shaped after those of Dota, which began as a free map for Warcraft III. They belong to their
-  owners (Dota is a trademark of Valve), and the MIT licence gives you no rights to them
+- The names of all heroes, abilities, items, teams and creatures, and the shapes of the first twelve heroes, follow Dota, which began as a free map for
+  Warcraft III. They belong to their owners (Dota is a trademark of Valve), and the MIT licence gives you no rights to them. The figures, voices and
+  texts of the last ten heroes are original to this project and under the MIT licence like the rest of it
 - Icons by Lorc, Delapouite and contributors from [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - Fonts [Cinzel](https://github.com/NDISCOVER/Cinzel) and [Barlow Condensed](https://github.com/jpt/barlow), [SIL Open Font License 1.1](https://openfontlicense.org), licence texts in `client/fonts/`
 

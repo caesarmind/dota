@@ -3,25 +3,10 @@
 import { K } from '/shared/constants.js';
 import { HEROES } from '/shared/heroes.js';
 import { RUNES } from '/shared/buffs.js';
-import { TAU, alpha, circle, drawIcon, ellipse, glow, makeCanvas, poly, shade } from './draw.js';
+import { TAU, alpha, circle, drawIcon, ellipse, fillStroke, glow, line, makeCanvas, poly, shade } from './draw.js';
+import { ORIGINAL_ARMS, ORIGINAL_WEAPONS, drawPot, originalBack, originalTop } from './originals2d.js';
 
 export const TEAM_COLOR = ['#f0c24a', '#e0503c', '#b0a890'];
-
-const line = (c, x0, y0, x1, y1, w, col) => {
-  c.strokeStyle = col;
-  c.lineWidth = w;
-  c.beginPath();
-  c.moveTo(x0, y0);
-  c.lineTo(x1, y1);
-  c.stroke();
-};
-const fillStroke = (c, fill, stroke = 'rgba(12,9,8,0.75)', w = 1.6) => {
-  c.fillStyle = fill;
-  c.fill();
-  c.strokeStyle = stroke;
-  c.lineWidth = w;
-  c.stroke();
-};
 
 // --- weapons: drawn at the hand, pointing towards +x, in units of half a shoulder width ------------------
 
@@ -132,6 +117,7 @@ const WEAPONS = {
       c.fill();
     }
   },
+  ...ORIGINAL_WEAPONS,
 };
 
 // --- people --------------------------------------------------------------------------------------------------
@@ -172,6 +158,7 @@ export function humanoid(c, L, a) {
     line(c, -0.35 * S, 0, (-len + 0.1) * S, wv * S, 0.06 * S, alpha('#000000', 0.22));
   }
   c.rotate(sway);
+  originalBack(c, S, L, a);
 
   // arms and weapons
   const hand = (x, y) => {
@@ -228,14 +215,15 @@ export function humanoid(c, L, a) {
       const f = 0.55 + Math.sin(a.t * 13 + m) * 0.12 + (a.windup ?? 0) * 0.4 + castUp * 0.5;
       glow(c, hx + 0.15 * S, hy, f * S, '#ff8a30', 0.9);
     }
-  } else {
-    const twoHanded = w === 'greatsword' || w === 'totem' || w === 'axe' || w === 'katana' || w === 'hammer';
+  } else if (ORIGINAL_ARMS[w]) ORIGINAL_ARMS[w](c, S, L, a, { hand, arm: (...o) => armAngle(a, ...o), up: castUp });
+  else {
+    const twoHanded = w === 'greatsword' || w === 'totem' || w === 'axe' || w === 'katana' || w === 'hammer' || w === 'mallet';
     const ang = armAngle(a, 0.55, 1.55, -1.05) - castUp * 0.6;
-    const ranged = w === 'staff';
+    const ranged = w === 'staff' || w === 'ladle' || w === 'rod';
     c.save();
     c.translate((ranged ? 0.45 + (a.swing !== null ? (1 - a.swing) * 0.35 : 0) : 0.32) * S, 0.66 * S);
     c.rotate(ranged ? 0.12 - (a.windup ?? 0) * 0.5 - castUp * 0.4 : ang);
-    WEAPONS[w](c, S, L);
+    WEAPONS[w](c, S, L, a);
     hand(0, 0);
     if (twoHanded) hand(-0.3 * S, 0);
     c.restore();
@@ -339,6 +327,7 @@ export function humanoid(c, L, a) {
   circle(c, 0.0, -0.12 * S, 0.13 * S);
   c.fillStyle = 'rgba(255,255,255,0.18)';
   c.fill();
+  originalTop(c, S, L, a);
 }
 
 const CREEP_LOOK = [
@@ -770,6 +759,10 @@ export function drawUnit(c, kind, type, team, level, a) {
     case K.NEUTRAL:
     case K.BOSS: MONSTERS[type]?.(c, a); break;
     case K.WARD:
+      if (type === 'pot') {
+        drawPot(c, a, level);
+        break;
+      }
       circle(c, 0, 0, 15);
       fillStroke(c, '#5a4a30');
       glow(c, 0, 0, 34, '#ffe27a', 0.6 + Math.sin(a.t * 3) * 0.2);

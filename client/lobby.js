@@ -49,12 +49,16 @@ export class Lobby {
     this.fillBtn = el('button', { onclick: () => net.send({ t: 'fill', diff: this.diff }), html: `${iconSvg('vintage-robot')}<span>Fill with bots</span>` });
     this.clearBtn = el('button', { onclick: () => net.send({ t: 'clear' }) }, 'Remove bots');
     this.hint = el('p.hint');
-    this.heroes = el('div.heroes', {}, ...HERO_IDS.map((id) => {
+    this.faces = HERO_IDS.map((id) => {
       const n = el('button.hero', { ariaLabel: HEROES[id].name, onclick: () => this.pick(id) }, el('img', { src: heroPortrait(id, 160), alt: '' }), el('span', {}, HEROES[id].name));
       n.dataset.id = id;
-      n.style.setProperty('--c', ATTR[HEROES[id].attr][1]);
       n.onmouseenter = () => this.show(id);
       return n;
+    });
+    this.heroes = el('div.heroes', {}, ...Object.entries(ATTR).map(([attr, [label, color]]) => {
+      const row = el('section', { ariaLabel: label }, el('h4', {}, label), ...this.faces.filter((n) => HEROES[n.dataset.id].attr === attr));
+      row.style.setProperty('--c', color);
+      return row;
     }));
     this.random = el('button', { onclick: () => net.send({ t: 'hero', id: null }), html: `${iconSvg('perspective-dice-six')}<span>Random hero</span>` });
     this.info = el('div.heroinfo');
@@ -187,7 +191,7 @@ export class Lobby {
 
   /** There are new portraits. */
   setFaces() {
-    for (const n of this.heroes.children) n.firstChild.src = heroPortrait(n.dataset.id, 160);
+    for (const n of this.faces) n.firstChild.src = heroPortrait(n.dataset.id, 160);
     this.render();
   }
 
@@ -208,7 +212,7 @@ export class Lobby {
     this.teams.forEach((box, t) => {
       box.replaceChildren(el('h2', {}, TEAM_NAMES[t], el('small', {}, MOTTO[t])), ...Array.from({ length: TEAM_SIZE }, (_, i) => this.seatRow(data.seats[t][i], t, i, host, mine)));
     });
-    for (const n of this.heroes.children) {
+    for (const n of this.faces) {
       const s = taken.get(n.dataset.id);
       const own = mine?.hero === n.dataset.id;
       cls(n, 'mine', own);

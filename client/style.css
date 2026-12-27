@@ -167,6 +167,10 @@ canvas#stage, canvas#view { position: fixed; inset: 0; display: block; }
 .slot .pips i.on { background: #ffd86a; border-color: #fff0bd; box-shadow: 0 0 0.3rem #ffb52a; }
 .slot.ab .mana { bottom: auto; top: 0; }
 .slot.ab .count { top: auto; bottom: 0.55rem; }
+.slot .charge { position: absolute; right: 0.12rem; bottom: 0.62rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; font-size: 1.05rem; font-weight: 700; line-height: 1; color: #fff; text-shadow: 0 0 2px #000;
+  background: radial-gradient(circle, #10151e 57%, transparent 60%), conic-gradient(#8fe6ff var(--q, 360deg), #2b3340 0); box-shadow: 0 0 0 1px #000; }
+.slot .charge:empty { display: none; }
+.slot .charge.none { color: #ff8a6a; }
 .slot .cd { position: absolute; inset: 0; display: none; background: conic-gradient(transparent calc(360deg - var(--k, 0deg)), rgba(5, 7, 11, 0.8) 0); }
 .slot.cooling .cd { display: block; }
 .slot .cdt { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.6rem; font-weight: 700; text-shadow: 0 0 4px #000, 0 1px 3px #000; pointer-events: none; }
@@ -374,7 +378,7 @@ kbd { display: inline-block; min-width: 1.5em; padding: 0 0.35em; text-align: ce
 .choice button:last-child { border-radius: 0 0.3rem 0.3rem 0; }
 .choice button.on { background: #4a3c1b; border-color: var(--gold); color: var(--gold-hi); opacity: 1; position: relative; }
 .choice small { color: var(--dim); font-size: 0.85rem; }
-.sheet main { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); gap: 1.2rem; flex: 1; }
+.sheet main { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); gap: 1.2rem; flex: 1; }
 .left, .right { display: flex; flex-direction: column; gap: 0.8rem; }
 .versus { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
 .team { padding: 0.8rem; background: rgba(20, 25, 32, 0.88); border: 1px solid var(--line); border-top: 3px solid var(--tc); border-radius: 0.5rem; display: grid; gap: 0.45rem; align-content: start; }
@@ -402,10 +406,12 @@ kbd { display: inline-block; min-width: 1.5em; padding: 0 0.35em; text-align: ce
 .pickhead { display: flex; justify-content: space-between; align-items: center; }
 .pickhead h2 { font-size: 1.45rem; color: var(--gold-hi); }
 .pickhead button { display: flex; gap: 0.4rem; align-items: center; }
-.heroes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5rem; }
-.hero { padding: 0; overflow: hidden; border-bottom: 3px solid var(--c); display: grid; }
-.hero img { width: 100%; aspect-ratio: 1.25; object-fit: cover; display: block; }
-.hero span { padding: 0.15rem; font-size: 1.05rem; }
+.heroes { display: grid; gap: 0.4rem; }
+.heroes section { display: grid; grid-template-columns: 1.2rem repeat(8, minmax(0, 1fr)); gap: 0.35rem; }
+.heroes h4 { writing-mode: vertical-rl; rotate: 180deg; text-align: center; color: var(--c); font: 600 1rem/1.3 'Barlow Condensed', sans-serif; }
+.hero { padding: 0; overflow: hidden; border-bottom: 3px solid var(--c); display: grid; align-content: start; }
+.hero img { width: 100%; aspect-ratio: 1.42; object-fit: cover; display: block; }
+.hero span { padding: 0.1rem 0 0.15rem; font-size: 0.9rem; line-height: 1.3; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero.mine { box-shadow: 0 0 0 2px var(--gold-hi), 0 0 1rem var(--gold); }
 .hero.taken { filter: grayscale(1); }
 .herocard { flex: 1; display: flex; gap: 1rem; min-height: 17.5rem; }
@@ -447,5 +453,6 @@ kbd { display: inline-block; min-width: 1.5em; padding: 0 0.35em; text-align: ce
 @keyframes slidein { from { opacity: 0; transform: translateX(1.5rem); } }
 @keyframes flash { to { opacity: 0; } }
 @keyframes pulse { to { filter: brightness(1.28); } }
+@media (max-height: 49rem) { .sheet { gap: 0.55rem; padding: 0.5rem 0; } .hero img { aspect-ratio: 1.75; } .talk .log { height: 2.4rem; } .right { padding: 0.6rem 0.9rem; gap: 0.55rem; } .stand { min-height: 17rem; } }
 @media (max-width: 75rem) { .sheet main { grid-template-columns: 1fr; } .sheet header { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; } .ann, .toast { animation: none; } }

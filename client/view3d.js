@@ -4,6 +4,7 @@ import { F, K, TILES, WORLD } from '/shared/constants.js';
 import { ANCIENTS, BARRACKS, FOUNTAINS, LANE_POINTS, RIVER, TOWERS } from '/shared/map.js';
 import { RUNES } from '/shared/buffs.js';
 import { clamp, lerp } from '/shared/util.js';
+import { hop } from './fx.js';
 import { GL } from './gl/core.js';
 import { Crowd, GHOST_FS } from './gl/crowd.js';
 import { Figure } from './gl/figure.js';
@@ -16,6 +17,7 @@ import { DEPTH_FS, MODEL_FS, MODEL_VS } from './gl/shaders.js';
 import { soilPrograms } from './gl/soil.js';
 import { D, P, Sparks, sparkPrograms } from './gl/sparks.js';
 import { HERO_COLOR, Magic } from './magic.js';
+import { BUFF_LOOK } from './originals3d.js';
 import { TOWER_RANGE, REL_COLOR, Renderer, VIEW_H, VIEW_W } from './renderer.js';
 
 const FOV = 0.66;
@@ -201,7 +203,7 @@ export class Renderer3D extends Renderer {
   }
 
   over(e) {
-    const top = (e.modelTop ?? 100) + (e.lift ?? 0);
+    const top = (e.modelTop ?? 100) + (e.lift ?? 0) + (e.air ?? 0);
     const p = this.toScreen(e.px, e.py, top);
     p.y -= e.isHero ? 20 : e.isBuilding ? 12 : 9;
     return p;
@@ -229,8 +231,9 @@ export class Renderer3D extends Renderer {
     let score = Infinity;
     for (const e of state.ents.values()) {
       if (e.kind === K.ZONE || !allowed(e) || !this.visible(e, 100)) continue;
-      const a = this.toScreen(e.px, e.py, e.lift ?? 0);
-      const b = this.toScreen(e.px, e.py, (e.lift ?? 0) + (e.modelTop ?? 60) * (e.isBuilding ? 0.8 : 0.92));
+      const lift = (e.lift ?? 0) + (e.air ?? 0);
+      const a = this.toScreen(e.px, e.py, lift);
+      const b = this.toScreen(e.px, e.py, lift + (e.modelTop ?? 60) * (e.isBuilding ? 0.8 : 0.92));
       const r = e.radius * this.scale * (e.isBuilding ? 0.82 : 1);
       const dy = b.y - a.y;
       const t = clamp((sy - a.y) / (dy || 1), 0, 1);
@@ -488,13 +491,17 @@ export class Renderer3D extends Renderer {
       s.atk = ['swing', 0.2];
     }
     e.lift = lerp(e.lift ?? lift, lift, min(1, this.dt * 10));
+    const jump = hop(e, now);
+    e.air = jump?.h ?? 0;
+    if (jump) s.leap = jump.k;
     let scale = hero ? HERO_SIZE : e.kind === K.BOSS ? 1.12 : e.kind === K.CREEP ? 1 + (max(1, e.level) - 1) * 0.12 : 1.05;
     if (hex) scale = 1.15;
     const might = e.hasBuff('gods_might');
     e.might = lerp(e.might ?? 0, might ? 1 : 0, min(1, this.dt * 5));
-    scale *= 1 + e.might * 0.22;
+    e.pep = lerp(e.pep ?? 0, e.hasBuff('pep_pie') ? 1 : 0, min(1, this.dt * 5));
+    scale *= 1 + e.might * 0.22 + e.pep * 0.08;
     const ground = this.land.at(e.px, e.py);
-    const y = (e.kind === K.COURIER || e.has(F.AIR) ? max(ground, -22) : ground) + e.lift;
+    const y = (e.kind === K.COURIER || e.has(F.AIR) ? max(ground, -22) : ground) + e.lift + e.air;
     f.update(s, { x: e.px, y, z: e.py, yaw, scale }, this.dt);
     e.modelTop = f.model.info.top * scale;
     e.fig = f;
@@ -505,6 +512,11 @@ export class Renderer3D extends Renderer {
     let rim = [...REL[rel], 0];
     if (e.hasBuff('frostbite')) tint = [0.55, 0.9, 1.5, 0.55];
     else if (e.has(F.SLOW) && !hex) tint = [0.5, 0.75, 1.35, 0.22];
+    for (const b of e.buffList) {
+      const q = BUFF_LOOK[b.id];
+      if (q?.tint) ({ tint } = q);
+      if (q?.rim) rim = [...q.rim];
+    }
     if (e === this.g.input.hover && e !== state.hero) rim[3] = 0.75;
     if (might) {
       rim = [2.2, 0.62, 0.12, 0.95 + 0.25 * sin(now * 7)];
@@ -517,7 +529,7 @@ export class Renderer3D extends Renderer {
     const flash = e.flash * (e.kind === K.BOSS ? 0.12 : 0.5); // five heroes at once would keep Roshan white all the time
     this.crowd.add(f, { group: hero ? G.hero : G.unit, team: TEAMS[e.team] ?? NEUTRAL_TEAM, alpha: e.fade * (invis ? 0.45 + sin(now * 3) * 0.06 : 1), tint, rim, flash, seed: (e.id % 97) / 97 });
     if (hero) this.sparks.mark(D.base, e.px, e.py, e.radius + 24, REL[rel], 0.85, { turn: e.angle, x: rel === 'self' ? 1 : 0, add: 0.75 });
-    if (hero && f.model.info.light) this.sparks.lamp(e.px, e.py, 230, f.model.info.light, 1);
+    if (hero && f.model.info.light) this.sparks.lamp(e.px, e.py, 260, f.model.info.light.map((v) => (v / 255) ** 2.2), (0.55 + this.night * 0.7) * (1 + 0.08 * sin(now * 13)));
     fx.around(this, e, f, now);
   }
 
@@ -877,5 +889,5 @@ const norm3 = (a) => { const l = hypot(...a); return a.map((v) => v / l); };
 const facing = (x, y, team) => (team === 0 ? 0.35 : team === 1 ? 0.35 : 0);
 const STRIDE = { wagon: 1.33, beast: 0.9, toad: 0.8 };
 const MODEL_OF = {
-  [K.CREEP]: (e) => `${e.team ? 'dusk' : 'dawn'}_${e.type}`, [K.BOSS]: () => 'behemoth', [K.COURIER]: () => 'courier', [K.WARD]: () => 'ward', [K.SUMMON]: () => 'totem',
+  [K.CREEP]: (e) => `${e.team ? 'dusk' : 'dawn'}_${e.type}`, [K.BOSS]: () => 'behemoth', [K.COURIER]: () => 'courier', [K.WARD]: (e) => (e.type === 'pot' ? 'pot' : 'ward'), [K.SUMMON]: () => 'totem',
 };

@@ -2,6 +2,7 @@
 // go through five resonances (throat and mouth) that glide from sound to sound; hisses and little explosions are added
 // where tongue, teeth and lips make them. Each hero has a throat of a different size, a pitch and a temper.
 import { Clip, R, TAU, line, mix, noise, rnd } from './dsp.js';
+import { ORIGINAL_VOICES } from './originals.js';
 import { WORDS } from './words.js';
 
 const { sin, cos, exp, PI, tanh, floor, ceil, max, min, abs, sqrt } = Math;
@@ -327,6 +328,7 @@ export const VOICES = {
   ignia: { f: 214, size: 1.1, rough: 0.22, breath: 0.18, sing: 0.8, drive: 1.5, effort: 1, pace: 1.06 }, // crackles
   maleth: { f: 98, size: 1.03, rough: 0.55, breath: 0.35, sing: 0.8, drive: 1.3, effort: 0.5, pace: 0.88 }, // hoarse
   thalia: { f: 98, size: 0.93, rough: 0.05, breath: 0.08, sing: 0.65, effort: 0.8, pace: 0.9 }, // a preacher
+  ...ORIGINAL_VOICES,
 };
 
 /** Say a line, or give a cry if the text is the name of one in angle brackets: "<groan>" */
@@ -341,8 +343,8 @@ export function utter(hero, text) {
     c = speak(read(text), { ...o, f: o.f * (1 + loud * 0.1), effort: min(1, o.effort + loud * 0.15), sing: min(1, o.sing + loud * 0.2), end: asks ? 1.32 : 0.78 });
   }
   if (hero === 'terrok') c = mix(c, noise(c.dur, 2).lp(160).gain(1.2).gain(envelopeOf(c)));
-  if (hero === 'ignia') c = mix(c, noise(c.dur).hp(3800).trem(23, 0.9).gain(0.12).gain(envelopeOf(c)));
-  if (hero === 'elsyn' || hero === 'vesper') c = c.echo(0.09, 0.22, 3, 3600);
+  if (hero === 'ignia' || o.sparks) c = mix(c, noise(c.dur).hp(3800).trem(23, 0.9).gain(o.sparks ?? 0.12).gain(envelopeOf(c)));
+  if (hero === 'elsyn' || hero === 'vesper' || o.echo) c = c.echo(0.09, o.echo ?? 0.22, 3, 3600);
   return c.fade(0.004, 0.03);
 }
 

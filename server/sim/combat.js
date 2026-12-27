@@ -26,6 +26,8 @@ function attackMul(u, t) {
  * @param {boolean} [o.pierce] ignores spell immunity
  * @param {boolean} [o.noAmp] not increased by spell amplification
  * @param {boolean} [o.nonLethal] leaves the target at 1 health
+ * @param {boolean} [o.soft] slow wasting away: does not count as being hit (healing goes on, blink works)
+ * @param {boolean} [o.pureHit] an attack that ignores armor
  * @returns {number} damage actually dealt
  */
 export function dealDamage(w, src, t, amount, type, o = {}) {
@@ -39,7 +41,7 @@ export function dealDamage(w, src, t, amount, type, o = {}) {
   if (t.hitsToKill) amount = o.attack ? (creditOf(src)?.isHero ? t.maxHp / t.hitsToKill : 5) : 0; // wards, totems
   else {
     if (!o.attack && !o.noAmp && src) amount *= 1 + src.spellAmp / 100;
-    if (type === 'physical') amount *= armorMul(t.armor);
+    if (type === 'physical') amount *= o.pureHit && t.armor > 0 ? 1 : armorMul(t.armor);
     else if (type === 'magic') amount *= 1 - t.mr;
     amount *= t.dmgTakenMul;
     if (t.isBuilding) {
@@ -47,6 +49,7 @@ export function dealDamage(w, src, t, amount, type, o = {}) {
       if (t.backdoor && src?.isHero) amount *= 0.3;
     }
     if (o.attack && t.block && w.rng() < 0.6) amount = Math.max(1, amount - (t.melee ? t.block : t.block / 2));
+    if (o.attack && t.plate) amount = Math.max(amount * 0.15, amount - t.plate);
   }
   if (!(amount > 0)) return 0;
 
@@ -67,8 +70,14 @@ export function dealDamage(w, src, t, amount, type, o = {}) {
   const by = creditOf(src);
   const enemy = src && src.team !== t.team;
   t.hp -= amount;
-  t.lastHit = w.time;
-  if (enemy) {
+  if (!o.soft) t.lastHit = w.time;
+  if (enemy && o.soft) {
+    if (by && t.isHero) {
+      t.damagers.set(by, w.time);
+      by.player.stats.heroDamage += amount;
+      t.player.stats.damageTaken += amount;
+    }
+  } else if (enemy) {
     t.lastAttacker = src;
     if (t.isHero) {
       if (by || src.kind === K.TOWER || src.kind === K.FOUNTAIN || src.kind === K.BOSS) {
@@ -86,7 +95,7 @@ export function dealDamage(w, src, t, amount, type, o = {}) {
     } else if (t.isBuilding && by) by.player.stats.buildingDamage += amount;
     else if (t.kind === K.NEUTRAL || t.kind === K.BOSS) w.provokeCamp(t, by ?? src);
   }
-  if (by || t.isHero) w.ev(['d', t.id, Math.round(amount), DMG_CODE[type], o.crit ? 1 : 0, by ? by.id : 0], t.x, t.y);
+  if ((by || t.isHero) && !(o.soft && amount < 1)) w.ev(['d', t.id, Math.round(amount), DMG_CODE[type], o.crit ? 1 : 0, by ? by.id : 0], t.x, t.y);
 
   if (src && !src.dead) {
     if (!o.attack && src.spellLifesteal && t.isHero && enemy) heal(w, src, src, (amount * src.spellLifesteal) / 100, true);
@@ -102,7 +111,7 @@ export function dealDamage(w, src, t, amount, type, o = {}) {
 export function heal(w, src, t, amount, quiet = false) {
   if (t.dead || !(amount > 0) || t.hitsToKill || t.isBuilding) return 0;
   const before = t.hp;
-  t.hp = Math.min(t.maxHp, t.hp + amount);
+  t.hp = Math.min(t.maxHp, t.hp + amount * t.healTakenMul);
   const done = t.hp - before;
   if (done > 0 && src?.isHero && t.isHero) src.player.stats.healing += done;
   if (!quiet && done >= 5) w.ev(['h', t.id, Math.round(done)], t.x, t.y);
@@ -161,7 +170,8 @@ function landAttack(w, atk) {
     return;
   }
   const raw = atk.dmg * atk.crit * attackMul(u, t) + atk.flat;
-  const dealt = dealDamage(w, u, t, raw, 'physical', { attack: true, crit: atk.crit > 1 });
+  atk.raw = raw;
+  const dealt = dealDamage(w, u, t, raw, 'physical', { attack: true, crit: atk.crit > 1, pureHit: atk.pureHit });
   if (atk.magic && !t.dead) dealDamage(w, u, t, atk.magic, 'magic', { noAmp: true });
   if (dealt > 0 && !t.isBuilding && !u.dead) {
     if (u.lifesteal) heal(w, u, u, (dealt * u.lifesteal) / 100, true);

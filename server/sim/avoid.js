@@ -52,7 +52,9 @@ export function detour(w, u, gx, gy, giveWay = false) {
   const d = Math.hypot(gx - u.x, gy - u.y);
   const k = Math.min(1, AHEAD / d);
   if (!inTheWay(list, u.x, u.y, u.x + (gx - u.x) * k, u.y + (gy - u.y) * k)) return null;
-  if (list.some(([x, y, r, o]) => Math.hypot(gx - x, gy - y) < r && Math.hypot(u.x - x, u.y - y) < elbowRoom(u, o) + 4)) return true;
+  const onGoal = list.filter(([x, y, r]) => Math.hypot(gx - x, gy - y) < r);
+  const nextTo = (gap) => onGoal.some(([x, y, , o]) => Math.hypot(u.x - x, u.y - y) < elbowRoom(u, o) + gap);
+  if (nextTo(4)) return true;
 
   // the goal, or the last point towards it that lies on the grid
   const reach = Math.min(1, ((HALF - 1) * STEP) / Math.max(Math.abs(gx - u.x), Math.abs(gy - u.y)));
@@ -130,5 +132,5 @@ export function detour(w, u, gx, gy, giveWay = false) {
     const [x, y] = at(c);
     if (from[c] === start || (!inTheWay(list, u.x, u.y, x, y) && w.nav.lineClear(u.x, u.y, x, y))) return [x, y];
   }
-  return [u.x, u.y]; // surrounded: wait
+  return nextTo(STEP) || [u.x, u.y]; // as close as the grid allows, or surrounded: wait
 }

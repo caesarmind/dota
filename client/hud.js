@@ -100,10 +100,10 @@ export class Hud {
   slot(ref, key, kind) {
     const { g } = this;
     const n = {
-      ref, kind, icon: el('span.icon'), cd: el('span.cd'), cdt: el('span.cdt'), mana: el('span.mana'), count: el('span.count'), pips: el('span.pips'),
+      ref, kind, icon: el('span.icon'), cd: el('span.cd'), cdt: el('span.cdt'), mana: el('span.mana'), count: el('span.count'), charge: el('span.charge'), pips: el('span.pips'),
       plus: el('span.plus', { html: '+' }), key: el('span.key', {}, key),
     };
-    n.root = el(`button.slot.${kind}`, {}, n.icon, n.cd, n.cdt, n.key, n.mana, n.count, n.pips);
+    n.root = el(`button.slot.${kind}`, {}, n.icon, n.cd, n.cdt, n.key, n.mana, n.count, n.charge, n.pips);
     n.wrap = el('div.slotwrap', {}, n.root);
     if (ref.k === 'a') {
       n.wrap.prepend(n.plus);
@@ -436,6 +436,13 @@ export class Hud {
         cls(n.root, 'locked', ab[0] === 0);
         cls(n.root, 'on', ab[3] === 1);
         text(n.count, ab[4] || '');
+        const stored = n.def?.charges && ab[0] > 0;
+        text(n.charge, stored ? ab[5] : '');
+        if (stored) { // the ring around the number fills up until the next charge is there
+          const wait = ab[6] - time;
+          css(n.charge, '--q', `${wait > 0 ? (360 - clamp((wait / (ab[7] || 1)) * 360, 0, 360)).toFixed(0) : 360}deg`);
+          cls(n.charge, 'none', ab[5] < 1);
+        }
         const can = input.canLevel(ref.s);
         cls(n.wrap, 'can', can);
         [...n.pips.children].forEach((p, i) => cls(p, 'on', i < ab[0]));
@@ -449,7 +456,7 @@ export class Hud {
         css(n.cd, '--k', `${clamp((left / (cdTotal || 1)) * 360, 0, 360).toFixed(1)}deg`);
         text(n.cdt, left < 1 ? left.toFixed(1) : Math.ceil(left));
       } else {
-        if (n.wasCooling && ref.k === 'a' && h) {
+        if (n.wasCooling && ref.k === 'a' && h && cdTotal > 1.5) {
           n.root.classList.remove('flash');
           void n.root.offsetWidth; // restart the animation
           n.root.classList.add('flash');

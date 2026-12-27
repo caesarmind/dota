@@ -8,7 +8,7 @@ import { HEROES } from '../../shared/heroes.js';
 import { ITEMS, missingFor } from '../../shared/items.js';
 import { BOSS_PITS, FOUNTAINS, LANE_GEO } from '../../shared/map.js';
 import { clamp, segDist } from '../../shared/util.js';
-import { CAST_ORDER, ITEM_AI, SKILL_AI, firstInLine } from './botskills.js';
+import { CAST_ORDER, ITEM_AI, SKILL_AI, firstInLine, trapSpot } from './botskills.js';
 import { armorMul, canAttack } from './combat.js';
 import { buy, buyback, buybackCost, levelAbility, nearShop, sell } from './economy.js';
 import { canCastNow, giveOrder, validTarget } from './orders.js';
@@ -21,8 +21,12 @@ export const DIFFICULTY = {
   brutal: { think: 0.17, cast: 1, aim: 1, lastHit: 1, courage: 1.05, dodge: 0.6, kite: true, income: 1.3 },
 };
 
-const MID_HEROES = ['ignia', 'boltz', 'vesper', 'ryuken', 'maleth', 'sylara', 'aldric', 'korgath', 'morg', 'elsyn', 'terrok', 'thalia'];
-const SUPPORTS = new Set(['elsyn', 'thalia', 'maleth', 'terrok', 'morg']);
+/** Who goes to the middle: the first of these that a team has. */
+const MID_HEROES = [
+  'ignia', 'straw', 'boltz', 'bryony', 'mycel', 'vesper', 'zilk', 'grimbrok', 'ryuken', 'maleth', 'hopscotch', 'sylara', 'kettle', 'aldric', 'tallow',
+  'korgath', 'morg', 'barnacle', 'elsyn', 'terrok', 'hulda', 'thalia',
+];
+const SUPPORTS = new Set(['elsyn', 'thalia', 'maleth', 'terrok', 'morg', 'hulda', 'kettle', 'mycel']);
 const LANING_TIME = 480;
 const TOWER_REACH = 650 + 70 + 26;
 const WARD_SPOTS = [[1900, 2300], [2300, 1900], [8100, 7700], [7700, 8100], [4400, 4700], [5600, 5300], [3500, 3700], [6500, 6300]];
@@ -410,7 +414,7 @@ export class BotBrain {
 
   /** Centre of an area spell that hits the target and, if possible, its neighbours. */
   aoePoint(ab, t, time = 0.4) {
-    const r = ab.def.radius;
+    const r = ab.val('radius');
     const p = this.predict(t, time);
     const group = this.foes.filter((e) => Math.hypot(e.x - p.x, e.y - p.y) < r * 1.3);
     if (group.length > 1) {
@@ -435,7 +439,7 @@ export class BotBrain {
         const a = Math.atan2(c.y - h.y, c.x - h.x);
         const half = ab.def.cone ? 200 : ab.def.width / 2;
         for (const o of creeps) if (segDist(o.x, o.y, h.x, h.y, h.x + Math.cos(a) * reach, h.y + Math.sin(a) * reach)[0] < half + 15) hits++;
-      } else for (const o of creeps) if (D(o, c) < ab.def.radius * 0.9) hits++;
+      } else for (const o of creeps) if (D(o, c) < ab.val('radius') * 0.9) hits++;
       if (hits > bestN) {
         bestN = hits;
         best = c;
@@ -458,6 +462,13 @@ export class BotBrain {
     const a = Math.atan2(f.y - this.h.y, f.x - this.h.x);
     const k = Math.min(d, this.distTo(f));
     return { x: this.h.x + Math.cos(a) * k, y: this.h.y + Math.sin(a) * k };
+  }
+
+  /** A place `d` away in the direction of the enemy base, give or take. */
+  ahead(d) {
+    const f = FOUNTAINS[1 - this.h.team];
+    const a = Math.atan2(f.y - this.h.y, f.x - this.h.x) + (this.w.rng() - 0.5) * 1.4;
+    return { x: this.h.x + Math.cos(a) * d, y: this.h.y + Math.sin(a) * d };
   }
 
   /** A friendly unit to blink to when running away. */
@@ -740,6 +751,11 @@ export class BotBrain {
       }
     }
     if (this.grabRune()) return;
+    const trap = trapSpot(this);
+    if (trap) {
+      this.cast(trap.ab, { x: trap.x, y: trap.y });
+      return;
+    }
     const { task } = mind;
     if (task.type === 'boss' && w.boss) {
       this.goBoss();
@@ -992,6 +1008,11 @@ export class BotBrain {
     } else this.travel(pit.ex + this.side * 40, pit.ey - this.side * 40);
   }
 
+  /** Does an enemy hero turn invisible? */
+  facesStealth() {
+    return this.w.heroes.some((e) => e.team !== this.h.team && (e.abilities.some((ab) => ab.id === 'change_colour' && ab.level) || e.player.items.some((it) => it?.id === 'shadow_blade')));
+  }
+
   shop() {
     const { w, p, h } = this;
     autoShop(w, p);
@@ -1000,6 +1021,10 @@ export class BotBrain {
     if (SUPPORTS.has(h.type) && w.time > (this.wardShop ?? 150) && room && p.gold > 200 && !has('ward')) {
       this.wardShop = w.time + 260;
       buy(w, p, 'ward');
+    }
+    if (w.time > (this.dustShop ?? 400) && room && p.gold > 350 && !has('dust') && (SUPPORTS.has(h.type) || h.level > 12) && this.facesStealth()) {
+      this.dustShop = w.time + 120;
+      buy(w, p, 'dust');
     }
     if (w.time < 780 && w.time > 60 && room && p.gold >= 160 && this.hpPct < 0.5 && !has('salve') && !h.buff('salve') && !this.recovering) buy(w, p, 'salve');
   }

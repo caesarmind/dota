@@ -5,6 +5,7 @@ import { ABILITIES } from '/shared/heroes.js';
 import { T, riverDist, tileAt } from '/shared/map.js';
 import { EFFECTS, recipe } from './sound/effects.js';
 import { LINES } from './sound/lines.js';
+import { ORIGINAL_BLOWS, ORIGINAL_IMPACTS } from './sound/originals.js';
 
 const { min, max, hypot, random, floor } = Math;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v));
@@ -16,10 +17,12 @@ const NEAR = 550; // up to this distance from the middle of the picture everythi
 const HERO = {
   korgath: ['heavy', 'axe', 'flesh'], morg: ['heavy', 'axe', 'flesh'], aldric: ['heavy', 'blade', 'metal'], terrok: ['heavy', 'blunt', 'flesh'], ryuken: ['blade', 'blade', 'flesh'], vesper: ['blade', 'dagger', 'flesh'],
   boltz: [0, 0, 'flesh'], sylara: [0, 0, 'flesh'], elsyn: [0, 0, 'flesh'], ignia: [0, 0, 'flesh'], maleth: [0, 0, 'flesh'], thalia: ['heavy', 'blunt', 'metal'],
+  ...ORIGINAL_BLOWS,
 };
 /** What a missile sounds like when it arrives. */
 const IMPACT = {
   bullet: 'bullet', snipe: 'bullet', arrow: 'arrow', frostarrow: 'frost', frost: 'frost', fire: 'fire', shadow: 'shadow', creepbolt: 'spark', boulder: 'boulder', tower: 'tower', fountain: 'frost', dagger: 'dagger', feather: 'claw', hammer: 'storm',
+  ...ORIGINAL_IMPACTS,
 };
 const USE = {
   salve: 'potion', clarity: 'potion', tango: 'tango', ward: 'ward', phase_boots: 'boots', arcane_boots: 'potion', warding_pipe: 'horn', guardian_helm: 'horn', magic_stick: 'potion', wand: 'potion',
@@ -27,6 +30,7 @@ const USE = {
 const materialOf = (e) => {
   if (e.isHero) return HERO[e.type]?.[2] ?? 'flesh';
   if (e.isBuilding || e.kind === K.BOSS || e.type === 'golem') return 'stone';
+  if (e.type === 'pot') return 'metal';
   if (e.kind === K.WARD || e.kind === K.SUMMON || e.type === 'siege') return 'wood';
   return e.kind === K.CREEP ? (e.team ? 'bone' : 'wood') : 'flesh';
 };
@@ -368,7 +372,7 @@ export class Sound {
       this.talk(u, u.pid === this.g.state.you ? 'death' : '<groan>', { chance: 1, force: true });
     } else if (u.isBuilding) this.play(u.kind === K.ANCIENT ? 'bigcollapse' : 'collapse', u);
     else if (u.kind === K.BOSS) this.play('death:beast', u);
-    else if (u.kind === K.WARD || u.kind === K.SUMMON) this.play('mat:wood', u);
+    else if (u.kind === K.WARD || u.kind === K.SUMMON) this.play(`mat:${materialOf(u)}`, u);
     else this.play(u.kind === K.CREEP ? `creepdeath:${u.team ? 'ember' : 'wood'}` : 'creepdeath', u);
   }
 

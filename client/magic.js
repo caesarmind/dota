@@ -5,37 +5,18 @@ import { hash2 } from '/shared/util.js';
 import { Effects } from './fx.js';
 import { linear } from './gl/mat.js';
 import { D, P, R } from './gl/sparks.js';
+import { EMBER, FIRE, TAU, clamp, col, count, jagged, lerp, lightning, mixed, out3, put, rnd } from './magickit.js';
+import { AURAS3, ORIGINAL_FX3, ORIGINAL_SHOTS3, ORIGINAL_ZONES3 } from './originals3d.js';
 
 /** The colour everybody connects with a hero: weapon trails, backgrounds. */
 export const HERO_COLOR = {
   korgath: '#d8482e', morg: '#7aa83a', aldric: '#4a8cf0', terrok: '#b88c48', ryuken: '#f07a3a', boltz: '#f0a63a',
   vesper: '#48c4c0', sylara: '#7f9cff', elsyn: '#4ab8f8', ignia: '#ff7a2a', maleth: '#8a4ae8', thalia: '#f6c440',
+  kettle: '#e8863a', mycel: '#a978e0', hulda: '#d8a83a', straw: '#5ad0e8', tallow: '#ffb050', barnacle: '#3fb0b8', zilk: '#7ad050', bryony: '#e050a0', grimbrok: '#c84a3a', hopscotch: '#f0506a',
 };
 
 const { sin, cos, PI, min, max, hypot, atan2, random, sqrt } = Math;
-const TAU = PI * 2;
-const rnd = (a, b) => a + random() * (b - a);
-const clamp = (v, a = 0, b = 1) => min(b, max(a, v));
-const lerp = (a, b, t) => a + (b - a) * t;
-const out3 = (k) => 1 - (1 - k) ** 3;
-/** How often something that happens n times per second happens in the next q = n * dt seconds. */
-const count = (q) => Math.floor(q) + (random() < q % 1 ? 1 : 0);
 const MAX = 2600;
-const FIRE = [1.9, 0.52, 0.07];
-const EMBER = [2.1, 0.86, 0.16];
-/** Colour in linear light, k times as bright. */
-const col = (hex, k = 1) => linear(hex).map((v) => v * k);
-const mixed = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-
-/** Rows of a matrix that places a small model: turned by yaw, then pitched, then rolled, scaled. */
-function put(x, y, z, yaw, pitch = 0, roll = 0, sx = 1, sy = sx, sz = sx) {
-  const [cy, sn, cp, sp, cr, sr] = [cos(yaw), sin(yaw), cos(pitch), sin(pitch), cos(roll), sin(roll)];
-  return [
-    (cy * cr + sn * sp * sr) * sx, (-cy * sr + sn * sp * cr) * sy, sn * cp * sz, x,
-    cp * sr * sx, cp * cr * sy, -sp * sz, y,
-    (-sn * cr + cy * sp * sr) * sx, (sn * sr + cy * sp * cr) * sy, cy * cp * sz, z,
-  ];
-}
 
 const SHOT = {
   bullet: { c: '#ffd890', r: 5, trail: 'streak', k: 3 }, snipe: { c: '#ff5a3a', r: 9, trail: 'streak', k: 5, light: 200 },
@@ -44,6 +25,7 @@ const SHOT = {
   creepbolt: { c: '#d8ff8a', r: 8, trail: 'glow', k: 1.8, light: 90 }, boulder: { c: '#ff8a3a', model: 'fx_boulder', arc: 150, spin: 6, trail: 'smoke' },
   feather: { c: '#c0a0ff', model: 'fx_feather', trail: 'air' }, tower: { c: '#ffb040', r: 19, trail: 'fire', k: 3, light: 330 }, fountain: { c: '#d0f0ff', r: 19, trail: 'glow', k: 3, light: 330 },
   hammer: { c: '#7fb8ff', model: 'fx_hammer', size: 1.7, spin: 15, trail: 'bolt', k: 2, light: 260 }, dagger: { c: '#c890ff', model: 'fx_dagger', size: 1.4, roll: 26, trail: 'shadow', k: 2, light: 150 },
+  ...ORIGINAL_SHOTS3,
 };
 
 export class Magic extends Effects {
@@ -58,7 +40,7 @@ export class Magic extends Effects {
 
   /** Height of the ground, or of the water above it. */
   ground(x, z) { return max(this.view.land.at(x, z), -22); }
-  unitMid(u, k = 0.5) { return [u.px, this.ground(u.px, u.py) + (u.lift ?? 0) + (u.modelTop ?? 90) * k, u.py]; }
+  unitMid(u, k = 0.5) { return [u.px, this.ground(u.px, u.py) + (u.lift ?? 0) + (u.air ?? 0) + (u.modelTop ?? 90) * k, u.py]; }
   tipOf(u) { return u.fig?.tip([0, 0, 0]) ?? this.unitMid(u, 0.6); }
 
   // --- particles ---------------------------------------------------------------------------------------------
@@ -193,7 +175,7 @@ export class Magic extends Effects {
       return;
     }
     if (u.kind === K.WARD || u.kind === K.SUMMON || u.kind === K.COURIER) {
-      this.chips(x, y, z, 16, 260, '#7d5433', 4);
+      this.chips(x, y, z, 16, 260, u.type === 'pot' ? '#c8743a' : '#7d5433', 4);
       this.spray(x, y, z, 12, 160, { kind: P.smoke, c: linear('#a89880'), a: 0.5, r: 14, grow: 20, add: 0, life: 0.8 });
       if (u.kind !== K.COURIER) return;
     }
@@ -301,7 +283,8 @@ export class Magic extends Effects {
     const often = (n) => count(dt * n);
     const at = [p.x, p.h, p.y];
     const c = col(S.c, S.k ?? 1);
-    if (S.trail === 'fire') {
+    if (typeof S.trail === 'function') S.trail(this, at, c, often);
+    else if (S.trail === 'fire') {
       for (let i = often(70); i > 0; i--) this.bit(...at, { kind: P.flame, c: random() < 0.35 ? EMBER : FIRE, r: S.r * rnd(0.7, 1.2), vx: rnd(-20, 20), vy: rnd(-10, 40), vz: rnd(-20, 20), life: 0.32, grow: -14 });
       if (often(16)) this.bit(...at, { kind: P.smoke, c: [0.05, 0.045, 0.045], a: 0.35, r: S.r, vy: 24, life: 0.7, grow: 26, add: 0 });
     } else if (S.trail === 'frost') {
@@ -322,6 +305,7 @@ export class Magic extends Effects {
     if (S.trail === 'fire') { this.embers(...at, 12, 260, S.c); for (let i = 0; i < 5; i++) this.flame(at[0] + rnd(-14, 14), at[2] + rnd(-14, 14), at[1], 16); } else if (S.trail === 'frost') this.spray(...at, 12, 200, { kind: P.chip, c: [0.7, 1.3, 1.7], r: 4, life: 0.5, g: 500, spin: 9, add: 0.5 });
     else if (S.trail === 'bolt') { this.embers(...at, 18, 330, '#8fc0ff'); this.wave(at[0], at[2], 120, c, 0.35); } else if (p.sprite === 'boulder') { this.chips(...at, 10, 260, '#8a8074', 5); this.dust(at[0], at[2], 5, 20, 90); } else this.spray(...at, 7, 160, { kind: P.spark, stretch: 4, c, r: 2.6, life: 0.3 });
     if (p.sprite === 'tower' || p.sprite === 'fountain') this.wave(at[0], at[2], 80, c, 0.3);
+    S.hit?.(this, at, c);
   }
 
   lineTrail3(l, dt) {
@@ -442,7 +426,7 @@ export class Magic extends Effects {
     const s = view.sparks;
     const { dt } = view;
     const often = (n) => random() < n * dt;
-    const y = this.ground(e.px, e.py) + (e.lift ?? 0);
+    const y = this.ground(e.px, e.py) + (e.lift ?? 0) + (e.air ?? 0);
     const mid = this.unitMid(e);
     const top = e.modelTop ?? 90;
 
@@ -451,8 +435,9 @@ export class Magic extends Effects {
     if (e.atk && BLADES.has(st) && fig.tipAt) {
       const t = this.g.state.rt - e.atk.t - e.atk.point;
       if (t > -70 && t < 210) {
-        const side = st === 'dual' && e.odd ? 'L' : 'R';
-        const tip = side === 'L' ? mirrorTip(fig) : fig.tip([0, 0, 0]);
+        const left = (st === 'dual' || st === 'brawl') && e.odd;
+        const tip = left ? mirrorTip(fig) : fig.tip([0, 0, 0]);
+        const side = left || fig.model.info.tipBone?.endsWith('L') ? 'L' : 'R';
         const hand = fig.joint(`weapon${side}`, [0, 0, 0]) ?? fig.joint(`hand${side}`, [0, 0, 0]);
         if (tip && hand) {
           let q = this.trails.get(e.id);
@@ -472,6 +457,8 @@ export class Magic extends Effects {
     if (e.isHero && e.moveBlend > 0.6 && often(7) && y < -22) this.spray(e.px, -20, e.py, 3, 90, { kind: P.flake, c: [0.7, 0.9, 0.95], a: 0.6, r: 3, life: 0.4, g: 300, add: 0.4 }, 1);
 
     // spells that stay
+    if (e.isHero || e.type === 'pot') AURAS3.body[e.type]?.(this, s, e, fig, { y, mid, top, often, now });
+    for (const b of e.buffList) AURAS3.buff[b.id]?.(this, s, e, b, { y, mid, top, often, now });
     if (e.hasBuff('rot_cloud')) {
       s.mark(D.fumes, e.px, e.py, 260, [0.34, 0.5, 0.07], 0.95, { add: 0 });
       s.lamp(e.px, e.py, 300, [0.25, 0.45, 0.05], 0.8);
@@ -518,7 +505,7 @@ export class Magic extends Effects {
         s.mark(D.frost, e.px, e.py, 70, [0.5, 0.8, 1], 0.9, { add: 0.1, seed: 0.2 });
         for (let i = 0; i < 7; i++) { const a = i * 0.9 + e.id; s.thing('fx_ice', put(e.px + cos(a) * 34, y - 6, e.py + sin(a) * 34, a, 0.3 * sin(a), 0.32 * cos(a), 0.42, 0.42 + hash2(i, e.id) * 0.5), [1, 1, 1], 1.2); }
         s.lamp(e.px, e.py, 200, [0.4, 0.8, 1.3], 1);
-      } else for (let i = 0; i < 6; i++) { const a = i * 1.05 + e.id; const r = 40; s.ribbon(Array.from({ length: 7 }, (_, j) => { const u = j / 6; return [e.px + cos(a + u * 1.6) * r * (1 - u * 0.35), y + sin(u * PI * 0.8) * 44, e.py + sin(a + u * 1.6) * r * (1 - u * 0.35)]; }), (u) => 6 * (1 - u), [0.25, 0.9, 0.16], 0.9, R.beam); }
+      } else if (!e.hasBuff('sticky_stew')) for (let i = 0; i < 6; i++) { const a = i * 1.05 + e.id; const r = 40; s.ribbon(Array.from({ length: 7 }, (_, j) => { const u = j / 6; return [e.px + cos(a + u * 1.6) * r * (1 - u * 0.35), y + sin(u * PI * 0.8) * 44, e.py + sin(a + u * 1.6) * r * (1 - u * 0.35)]; }), (u) => 6 * (1 - u), [0.25, 0.9, 0.16], 0.9, R.beam); }
     } else if (e.has(F.SLOW) && often(6)) this.bit(e.px + rnd(-26, 26), y + rnd(4, 40), e.py + rnd(-26, 26), { kind: P.flake, c: [0.8, 1.2, 1.7], r: 3, vy: -14, life: 0.7 });
     if (e.has(F.STUN) && !e.has(F.AIR)) for (let i = 0; i < 4; i++) { const a = now * 4.6 + (i / 4) * TAU; s.dot(e.px + cos(a) * 26, y + top + 8 + sin(now * 7 + i) * 3, e.py + sin(a) * 26, 13, [2.4, 1.8, 0.5], 1, P.star, { turn: now * 3 }); }
     if (e.has(F.SILENCE)) s.mark(D.ring, e.px, e.py, 44, [0.9, 0.4, 1.7], 0.7, { x: 9, y: 2.5, add: 0.7 });
@@ -566,29 +553,12 @@ export class Magic extends Effects {
 }
 
 const TEAM = [linear('#ffc83d'), linear('#e2453a'), [0.5, 0.45, 0.4]];
-const BLADES = new Set(['twohand', 'katana', 'onehand', 'dual', 'fists']);
+const BLADES = new Set(['twohand', 'katana', 'onehand', 'dual', 'fists', 'brawl']);
 const BLOOD = { any: [0.34, 0.012, 0.012], golem: [0.3, 0.3, 0.32] };
 /** The knife in the left hand is the mirror image of the one in the right hand. */
 function mirrorTip(fig) {
   const r = fig.tipAt;
-  return fig.solver.point('weaponL', [-r[0], r[1], r[2]], [0, 0, 0]);
-}
-
-/** Jagged line between two points that changes all the time. */
-function jagged(a, b, seed, amp = 26, step = 38) {
-  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-  const n = max(3, Math.round(hypot(...d) / step));
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const k = i / n;
-    const w = i === 0 || i === n ? 0 : amp;
-    return [a[0] + d[0] * k + (hash2(i, seed, 1) - 0.5) * 2 * w, a[1] + d[1] * k + (hash2(i, seed, 2) - 0.5) * 2 * w, a[2] + d[2] * k + (hash2(i, seed, 3) - 0.5) * 2 * w];
-  });
-}
-function lightning(s, a, b, c, w, alpha, now) {
-  const t = Math.floor(now * 30);
-  s.ribbon(jagged(a, b, t), w * 3.4, c, alpha * 0.5);
-  s.ribbon(jagged(a, b, t), w, [3, 3, 3.4], alpha);
-  s.ribbon(jagged(a, b, t + 7, 40), w * 1.6, c, alpha * 0.6);
+  return fig.solver.point(fig.model.info.tipBone ? 'handL' : 'weaponL', [-r[0], r[1], r[2]], [0, 0, 0]);
 }
 
 // --- areas that stay for a while -------------------------------------------------------------------------------------------------
@@ -633,6 +603,7 @@ const ZONES = {
       e.bit(x + 90, e.ground(x, y) + rnd(120, 330), y - 60, { kind: P.flake, c: [0.95, 1.15, 1.35], a: 0.85, r: rnd(2, 5), vx: -230, vy: -330, vz: 150, life: 0.8, drag: 0, add: 0.3 });
     }
   },
+  ...ORIGINAL_ZONES3,
   tp(e, s, z, left, age, now, dt) {
     const c = z.team === 0 ? [1.9, 1.3, 0.35] : [1.9, 0.5, 0.22];
     const k = clamp(1 - left / 3);
@@ -648,6 +619,7 @@ const ZONES = {
 // --- one entry per effect of the server ----------------------------------------------------------------------------------------------
 
 const FX3 = {
+  ...ORIGINAL_FX3,
   taunt(e, x, z, p) {
     e.wave(x, z, p.r, [2.2, 0.5, 0.2], 0.55, 1, 0.12);
     e.wave(x, z, p.r * 0.7, [2.2, 0.8, 0.3], 0.4);
@@ -753,8 +725,8 @@ const FX3 = {
     const y = e.ground(x, z) + 90;
     for (let i = 0; i < 9; i++) {
       const [tx, tz] = [p.x + rnd(-260, 260), p.y + rnd(-260, 260)];
-      const d = rnd(0, 0.18);
-      e.show3(0.55 + d, (s, k) => {
+      const d = rnd(0, 0.1);
+      e.show3(0.24 + d, (s, k) => {
         const f = (q) => [x + (tx - x) * q, y + sin(q * PI) * 380 - q * 90, z + (tz - z) * q];
         const q = max(0, k * 1.3 - 0.3);
         s.ribbon([f(q), f(max(0, q - 0.06)), f(max(0, q - 0.12))], 9, [3, 1.5, 0.5], (u) => 1 - u);
@@ -989,3 +961,6 @@ const FX3 = {
     e.g.sound.play('bash', { px: x, py: z });
   },
 };
+
+/** For the tests: everything the 3D view can show. */
+export const PICTURES3 = { fx: Object.keys(FX3), shots: Object.keys(SHOT), zones: Object.keys(ZONES) };
