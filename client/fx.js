@@ -1,6 +1,6 @@
 // Projectiles, particles, spell effects and floating numbers. Everything here is cosmetic.
 import { F, K } from '/shared/constants.js';
-import { TAU, alpha, bolt, circle, drawIcon, ellipse, glow, poly, shade } from './draw.js';
+import { TAU, alpha, bolt, circle, drawIcon, ellipse, freeSpot, glow, poly, shade } from './draw.js';
 import { ORIGINAL_FX, ORIGINAL_MISSILES } from './originals2d.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -89,8 +89,13 @@ export class Effects {
       case 'c': {
         const u = this.unit(ev[1]);
         if (!u) break;
-        u.casting = { t: st.rt, dur: Math.max(120, ev[3]), ab: ev[2] };
+        u.casting = { t: st.rt, dur: Math.max(120, ev[3]), ab: ev[2], point: ev[3] };
         if (ev[2] === 'assassinate') this.crosshair(ev[4], ev[3] / 1000);
+        break;
+      }
+      case 'k': { // instant spells are not announced, they just go off
+        const u = this.unit(ev[1]);
+        if (u && !(u.casting?.ab === ev[2] && st.rt - u.casting.t < u.casting.point + 400)) u.casting = { t: st.rt, dur: 240, ab: ev[2], point: 0 };
         break;
       }
       case 'p': {
@@ -384,11 +389,19 @@ export class Effects {
     for (const a of this.anims) if (a.over) a.draw(c, a.age / a.dur, now);
     c.textAlign = 'center';
     c.lineJoin = 'round';
+    const boxes = [];
     for (const t of this.texts) {
       const k = t.age / t.life;
       const pop = t.pop ? 1 + Math.max(0, 0.16 - t.age) * 5 : 1;
       c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1;
       c.font = `700 ${(t.size * pop) / zoom}px "Barlow Condensed", sans-serif`;
+      if (!t.w) {
+        t.w = c.measureText(t.str).width / pop;
+        const [dx, dy] = freeSpot(boxes, t.x, t.y, t.w, t.size / zoom);
+        t.x += dx;
+        t.y += dy;
+      }
+      boxes.push([t.x, t.y, t.w, t.size / zoom]);
       c.lineWidth = 4 / zoom;
       c.strokeStyle = 'rgba(10,8,8,0.85)';
       c.strokeText(t.str, t.x, t.y);

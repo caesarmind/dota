@@ -68,7 +68,8 @@ void main() {
     a = smoothstep(0.0, 0.4, heat);
     fade = smoothstep(0.0, 0.3, vCol.a);
     c = mix(c * vec3(0.5, 0.2, 0.3), c, smoothstep(0.0, 0.5, heat));
-    c = mix(c, vec3(1.2, 0.95, 0.42) * max(c.r, max(c.g, c.b)), smoothstep(0.45, 1.1, heat) * 0.9);
+    float m = max(c.r, max(c.g, c.b));
+    c = mix(c, c.g > c.b ? vec3(1.2, 0.95, 0.42) * m : mix(vCol.rgb / max(vCol.r, max(vCol.g, vCol.b)), vec3(1.0), 0.65) * m * 1.15, smoothstep(0.45, 1.1, heat) * 0.9); // cold fire stays cold
   } else if (k == 8) { a = step(max(abs(vQ.x) * (1.0 + 0.4 * vQ.y), abs(vQ.y)), 0.72); c *= (uSky.rgb * 0.8 + uSunCol.rgb * 0.45) * (0.75 + 0.35 * vQ.y); }
   else {
     float t = atan(vQ.y, vQ.x);
@@ -195,7 +196,7 @@ void main() {
     float dash = vX.x > 0.0 ? smoothstep(0.3, 0.34, abs(fract(vQ.x * vSize.x / vX.x - uTime * 0.8) - 0.5)) : 0.0;
     a = smoothstep(1.0, 0.4, abs(vQ.y)) * (1.0 - dash);
   } else if (k == 10) { // splash
-    float n = vnoise(vec2(ang * 2.2 + vK.w * 40.0, vK.w * 9.0)) * 0.75 + vnoise(vQ * 9.0 + vK.w * 20.0) * 0.35;
+    float n = vnoise(vQ / max(r, 0.001) * 2.2 + vK.w * vec2(40.0, 9.0)) * 0.75 + vnoise(vQ * 9.0 + vK.w * 20.0) * 0.35; // on a circle, so that it closes
     a = smoothstep(0.02, 0.0, r - 0.25 - n * 0.55) * 0.8;
     c *= uSky.rgb + uSunCol.rgb * 0.35;
   } else if (k == 11) a = exp(-r * r * 4.0) - 0.018;

@@ -4,7 +4,7 @@ import { K } from '/shared/constants.js';
 import { HEROES } from '/shared/heroes.js';
 import { RUNES } from '/shared/buffs.js';
 import { TAU, alpha, circle, drawIcon, ellipse, fillStroke, glow, line, makeCanvas, poly, shade } from './draw.js';
-import { ORIGINAL_ARMS, ORIGINAL_WEAPONS, drawPot, originalBack, originalTop } from './originals2d.js';
+import { ORIGINAL_ARMS, ORIGINAL_WEAPONS, drawMine, originalBack, originalTop, originalWhole } from './originals2d.js';
 
 export const TEAM_COLOR = ['#f0c24a', '#e0503c', '#b0a890'];
 
@@ -139,8 +139,9 @@ export function humanoid(c, L, a) {
   c.lineCap = 'round';
   c.lineJoin = 'round';
 
+  if (originalWhole(c, S, L, a)) return;
   // feet
-  for (const m of [1, -1]) {
+  if (!L.mist && !L.moon) for (const m of [1, -1]) {
     ellipse(c, step * m * S, 0.36 * m * S, 0.36 * S, 0.21 * S);
     fillStroke(c, '#2a1f18');
   }
@@ -217,9 +218,9 @@ export function humanoid(c, L, a) {
     }
   } else if (ORIGINAL_ARMS[w]) ORIGINAL_ARMS[w](c, S, L, a, { hand, arm: (...o) => armAngle(a, ...o), up: castUp });
   else {
-    const twoHanded = w === 'greatsword' || w === 'totem' || w === 'axe' || w === 'katana' || w === 'hammer' || w === 'mallet';
+    const twoHanded = ['greatsword', 'longsword', 'totem', 'axe', 'katana', 'hammer', 'anchor'].includes(w);
     const ang = armAngle(a, 0.55, 1.55, -1.05) - castUp * 0.6;
-    const ranged = w === 'staff' || w === 'ladle' || w === 'rod';
+    const ranged = ['staff', 'scythe', 'bomb', 'bolt'].includes(w);
     c.save();
     c.translate((ranged ? 0.45 + (a.swing !== null ? (1 - a.swing) * 0.35 : 0) : 0.32) * S, 0.66 * S);
     c.rotate(ranged ? 0.12 - (a.windup ?? 0) * 0.5 - castUp * 0.4 : ang);
@@ -759,8 +760,8 @@ export function drawUnit(c, kind, type, team, level, a) {
     case K.NEUTRAL:
     case K.BOSS: MONSTERS[type]?.(c, a); break;
     case K.WARD:
-      if (type === 'pot') {
-        drawPot(c, a, level);
+      if (type === 'mine') {
+        drawMine(c, a, level);
         break;
       }
       circle(c, 0, 0, 15);

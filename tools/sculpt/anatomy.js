@@ -95,6 +95,22 @@ export function boots(m, { mat, sole = mat, cuff = mat, w = 6.5, len = 13, h = 0
 /** A curved plate that follows an egg shape: everything of the shell on the far side of the plane through p with normal n. */
 export const dome = (c, radii, rot, wall, p, n) => half(shell(ell(c, radii, rot), wall), p, n);
 
+/**
+ * The point where the way from `from` to `to` meets the clay made so far, `lift` above the surface.
+ * For anything that has to lie on a body: stars in a fur, seams, cracks.
+ */
+export function touch(m, from, to, lift = 0) {
+  const parts = m.pieces.flatMap((p) => p.parts);
+  const l = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+  let t = 0;
+  for (let i = 0; i < 90 && t < l; i++) {
+    const d = m.dist(parts, ...seg(from, to, t / l)) - lift;
+    if (d < 0.05) break;
+    t += Math.max(0.05, d * 0.8);
+  }
+  return seg(from, to, Math.min(1, t / l));
+}
+
 /** Rows of the same thing around a circle: fn(angle in radians, index). */
 export const around = (n, fn, from = 0, to = Math.PI * 2) => Array.from({ length: n }, (_, i) => fn(from + ((to - from) * i) / (to - from >= Math.PI * 1.99 ? n : n - 1), i));
 

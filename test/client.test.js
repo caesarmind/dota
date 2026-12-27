@@ -4,10 +4,14 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { register } from 'node:module';
 import { ABILITIES, HEROES, HERO_IDS } from '../shared/heroes.js';
+import { Figure, stepOf } from '../client/gl/figure.js';
+import { MAX_BONES, Pose, Skeleton, Solver } from '../client/gl/rig.js';
+import { GESTURE, STANCES } from '../client/gl/stances.js';
 import { EFFECTS, recipe } from '../client/sound/effects.js';
 import { LINES } from '../client/sound/lines.js';
 import { make } from '../client/sound/make.js';
 import { PIECES, PLACES } from '../client/sound/music.js';
+import { ORIGINAL_IMPACTS } from '../client/sound/originals.js';
 import { VOICES } from '../client/sound/voice.js';
 import { WORDS } from '../client/sound/words.js';
 
@@ -44,11 +48,112 @@ test('models.bin has every hero, creep, building and rune, and all indices are v
   }
 });
 
-test('heroes can hold still, walk, swing and fall: the bones their animations move exist', () => {
+/** Where all joints of a figure are after it has been busy with `s` for a moment. */
+function joints(fig, s) {
+  const at = { x: 0, y: 0, z: 0, yaw: 0, scale: 1 };
+  fig.update({ t: 1, walk: 0, move: 0, turn: 0, stun: 0, leap: 0, dead: 0, atk: null, blow: 0, cast: null, hurt: null, ...s }, at);
+  return [...fig.solver.t];
+}
+/** How far the joint that moves most has come. */
+const moved = (a, b) => {
+  let far = 0;
+  for (let i = 0; i < a.length; i += 3) far = Math.max(far, Math.hypot(a[i] - b[i], a[i + 1] - b[i + 1], a[i + 2] - b[i + 2]));
+  return far;
+};
+
+test('heroes have the bones that their animations move', () => {
+  const { models } = readModels();
+  const two = ['hips', 'spine', 'chest', 'neck', 'head', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR', 'legL', 'legR', 'weaponR'];
+  const snake = ['hips', 'spine', 'chest', 'neck', 'head', 'jaw', 'tail1', 'tail6'];
+  for (const id of HERO_IDS) {
+    const m = models.find((x) => x.id === id);
+    const names = m.bones.map((b) => b.n);
+    for (const bone of m.info.rig === 'serpent' ? snake : two) assert.ok(names.includes(bone), `${id} has no ${bone}`);
+    assert.ok(m.info.rig || STANCES[m.info.stance], `${id} stands like nobody else: ${m.info.stance}`);
+    assert.ok(m.bones.length <= MAX_BONES, `${id} has ${m.bones.length} bones`);
+  }
+});
+
+test('heroes visibly strike, cast, get hit, stagger and fall, and never fall apart', () => {
   const { models } = readModels();
   for (const id of HERO_IDS) {
-    const names = models.find((m) => m.id === id).bones.map((b) => b.n);
-    for (const bone of ['hips', 'chest', 'head', 'armL', 'armR', 'handL', 'handR']) assert.ok(names.includes(bone), `${id} has no ${bone}`);
+    const fig = new Figure(models.find((m) => m.id === id));
+    const rest = joints(fig, {});
+    const see = (what, s, least) => {
+      const now = joints(fig, s);
+      assert.ok(now.every(Number.isFinite), `${id}, ${what}: a joint is nowhere`);
+      const far = moved(rest, now);
+      assert.ok(far > least && far < 400, `${id}, ${what}: moves ${far.toFixed(1)}`);
+      return now;
+    };
+    see('walks', { move: 1, walk: 1.2 }, 8);
+    for (let n = 0; n < (fig.stance.blows?.length ?? 2); n++) {
+      const back = see(`blow ${n}, backswing`, { atk: ['wind', 0.6], blow: n }, 12);
+      const hit = see(`blow ${n}, lands`, { atk: ['swing', 0.02], blow: n }, 12);
+      assert.ok(moved(back, hit) > (fig.stance.snap ? 12 : 25), `${id}, blow ${n}: backswing and blow look alike (${moved(back, hit).toFixed(1)})`); // a gun only kicks
+      assert.ok(moved(joints(fig, { atk: ['wind', 1], blow: n }), joints(fig, { atk: ['swing', 0], blow: n })) < 6, `${id}, blow ${n}: jumps at the moment it lands`);
+    }
+    for (const a of HEROES[id].abilities) {
+      if (['passive', 'toggle', 'autocast'].includes(ABILITIES[a].target) || a === 'blade_storm') continue; // no gesture, an ordinary attack, a whirl
+      assert.ok(GESTURE[a], `${a} has no gesture of its own`);
+      const drawn = see(`${a}, before it goes off`, { cast: { id: a, k: 0.6, after: 0 } }, 6);
+      const gone = see(`${a}, goes off`, { cast: { id: a, k: 1, after: 0.05 } }, 6);
+      assert.ok(moved(drawn, gone) > 8, `${id}, ${a}: nothing happens when it goes off (${moved(drawn, gone).toFixed(1)})`);
+    }
+    see('is hit', { hurt: { age: 0.06, k: 1, x: 0, z: -1, side: 1 } }, 4);
+    see('is stunned', { stun: 1 }, 5);
+    see('is dead', { dead: 1 }, 25);
+  }
+});
+
+test('weapons stop at the ground, steps are as long as the legs, and a dying hero lets go of his weapon without a jump', () => {
+  const { models } = readModels();
+  const at = { x: 0, y: 0, z: 0, yaw: 0, scale: 1 };
+  for (const id of HERO_IDS) {
+    const model = models.find((m) => m.id === id);
+    const { info } = model;
+    const fig = new Figure(model);
+    const deep = (what, s) => {
+      fig.update({ t: 1.4, ...s }, at);
+      const tip = fig.tip([0, 0, 0]);
+      if (tip) assert.ok(tip[1] + (info.float ?? 0) > -16, `${id}, ${what}: the weapon is ${(-tip[1]).toFixed(0)} deep in the ground`);
+    };
+    for (let k = 0; k <= 1; k += 0.1) {
+      for (let blow = 0; blow < (fig.stance.blows?.length ?? 2); blow++) for (const phase of ['wind', 'swing']) deep(`blow ${blow}, ${phase} ${k.toFixed(1)}`, { atk: [phase, k], blow });
+      for (const a of HEROES[id].abilities) if (GESTURE[a]) deep(a, { cast: { id: a, k: 1, after: k * 0.5 } });
+    }
+    const walks = (info.rig ?? 'humanoid') === 'humanoid' && !info.ride && !info.ghost;
+    assert.ok(walks ? stepOf(model) > 8 && stepOf(model) < 45 : stepOf(model) === 0, `${id}: a step of ${stepOf(model).toFixed(1)}`);
+    if (!info.grip) continue;
+    // both hands on the weapon in the middle of a blow, then he falls
+    const hand = () => fig.joint('handL', [0, 0, 0]);
+    for (let i = 0; i < 20; i++) fig.update({ t: i / 60, atk: ['wind', Math.min(1, i / 16)], blow: 0 }, at, 1 / 60);
+    let last = hand();
+    for (let i = 1; i < 30; i++) {
+      fig.update({ t: (20 + i) / 60, dead: i / 90 }, at, 1 / 60);
+      const now = hand();
+      const far = Math.hypot(...now.map((v, k) => v - last[k]));
+      assert.ok(far < 30, `${id}: the left hand jumps by ${far.toFixed(0)} when he dies`);
+      last = now;
+    }
+  }
+});
+
+test('a weapon that is pushed into the ground lies down on it, whichever way it points', () => {
+  const sk = new Skeleton([{ n: 'root', u: -1, p: [0, 0, 0] }, { n: 'weaponR', u: 0, p: [0, 60, 0] }]);
+  const rel = [0, 0, 90];
+  for (const [x, y] of [[90, 0], [89.999, 0], [-90, 0], [90.001, 180], [60, 37], [120, 200], [45, 90]]) {
+    const [pose, solver, lay] = [new Pose(sk), new Solver(sk), {}];
+    for (let i = 0; i < 60; i++) {
+      pose.clear();
+      pose.add('weaponR', x, y, 0);
+      pose.above.push({ bone: 'weaponR', rel, floor: 2, lay, turn: 0.2 });
+      solver.solve(pose, { x: 0, y: 0, z: 0, yaw: i * 0.1, scale: 1 });
+    }
+    const tip = solver.point('weaponR', rel);
+    assert.ok(tip.every(Number.isFinite), `${x}, ${y}: the tip is nowhere`);
+    assert.ok(tip[1] > 1.5, `${x}, ${y}: the tip is at ${tip[1].toFixed(1)}`);
+    assert.ok(Math.abs(Math.hypot(tip[0], tip[1] - 60, tip[2]) - 90) < 0.5, `${x}, ${y}: the weapon has another length now`);
   }
 });
 
@@ -126,10 +231,14 @@ test('whatever the server shows or shoots has a picture in both views and a soun
   assert.deepEqual(missing(shots, PICTURES3.shots), [], 'missiles without a 3D picture');
   assert.deepEqual(missing(shots, PICTURES.shots), [], 'missiles without a flat picture');
   for (const id of own) assert.ok(EFFECTS[`shot:${id}`], `shot:${id}`);
+  for (const id of new Set(Object.values(ORIGINAL_IMPACTS))) assert.ok(EFFECTS[`wpn:${id}`], `wpn:${id}`);
+  for (const id of Object.keys(ORIGINAL_IMPACTS)) assert.ok(shots.includes(id), `nobody shoots ${id}`);
 
   const zones = all(server, /addZone\(\{\s*type: '(\w+)'/g);
   assert.ok(zones.length >= 6, 'the areas were found in the source');
   assert.deepEqual(missing(zones, PICTURES3.zones), [], 'areas without a 3D picture');
+  const flat = read('client/renderer.js', 'client/originals2d.js');
+  for (const id of zones) assert.match(flat, new RegExp(`case '${id}'|\\b${id}\\(c, z`), `area ${id} without a flat picture`);
 
   const played = all(folder('client/'), /\bplay\((?:e, )?'([\w:]+)'/g);
   assert.ok(played.length > 50, 'the sounds were found in the source');

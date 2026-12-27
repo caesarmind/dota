@@ -8,7 +8,7 @@ import { netWorth } from './sim/economy.js';
 export const SPECTATOR = 2;
 
 /** Buffs that only exist for the engine and should not show up as icons. */
-const HIDDEN_BUFFS = new Set(['totem', 'ward', 'pot']);
+const HIDDEN_BUFFS = new Set(['totem', 'ward', 'mine']);
 
 function packBuffs(u) {
   if (u.buffs.length === 0) return '';

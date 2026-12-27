@@ -105,6 +105,6 @@ export default function thalia() {
     m.geo({ mat: 'light', bone: 'weaponR' }, bead(at(0, 48, s * 9), 4.2, 12));
     m.geo({ mat: 'ray', bone: 'weaponR' }, ...[1, -1].map((q) => strand([at(q * 6.4, 48, s * 9.6), at(q * 14.4, 48, s * 9.6)], [1.2, 0.3], { sides: 4, n: 2 })));
   }
-  Object.assign(m.info, { stance: 'twohand', grip: at(0, -21), tip: at(0, 52), top: 150 });
+  Object.assign(m.info, { stance: 'warhammer', grip: at(0, -21), tip: at(0, 52), top: 150 });
   return m;
 }

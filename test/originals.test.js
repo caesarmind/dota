@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { F, K } from '../shared/constants.js';
 import { ABILITIES, HEROES, HERO_IDS } from '../shared/heroes.js';
+import { addBuff } from '../server/sim/buffs.js';
 import { dealDamage } from '../server/sim/combat.js';
+import { spawnBoss } from '../server/sim/creeps.js';
 import { arena, cast, events, giveOrder, hero, run } from './helpers.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} expected ~${b}, got ${a}`);
@@ -10,7 +12,7 @@ const magic = (t, v) => v * (1 - t.mr);
 /** The value of an ability at its highest level. */
 const top = (id, key) => [ABILITIES[id].v[key]].flat().at(-1);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const pots = (w) => w.units.filter((u) => u.type === 'pot' && !u.dead);
+const mines = (w) => w.units.filter((u) => u.type === 'mine' && !u.dead);
 
 test('22 heroes: four abilities each, one of them the ultimate, and an order in which bots can learn them', () => {
   assert.equal(HERO_IDS.length, 22);
@@ -67,29 +69,29 @@ test('Proximity Mines hide, wait for a foe, and Remote Mines set them off', () =
   const spot = { x: u.x + 200, y: u.y - 200 };
   cast(w, u, 0, spot);
   run(w, 0.5);
-  const [pot] = pots(w);
-  assert.ok(pot && !pot.has(F.INVIS), 'it can be seen while it is being buried');
+  const [mine] = mines(w);
+  assert.ok(mine && !mine.has(F.INVIS), 'it can be seen while it is being buried');
   run(w, 1.2);
-  assert.ok(pot.has(F.INVIS));
-  assert.ok(!w.vision.canSee(1, pot), 'the other side does not see it');
+  assert.ok(mine.has(F.INVIS));
+  assert.ok(!w.vision.canSee(1, mine), 'the other side does not see it');
   const hp = e.hp;
-  [e.x, e.y] = [pot.x + 60, pot.y - 60];
+  [e.x, e.y] = [mine.x + 60, mine.y - 60];
   run(w, 0.3);
-  assert.ok(!pot.has(F.INVIS) && !pot.dead, 'the fuse burns, everybody sees it');
+  assert.ok(!mine.has(F.INVIS) && !mine.dead, 'the fuse burns, everybody sees it');
   assert.ok(e.hp >= hp);
   run(w, 1);
-  assert.ok(pot.dead);
+  assert.ok(mine.dead);
   near(hp - e.hp, magic(e, top('buried_pot', 'damage')), 25, 'the blast');
 
   [e.x, e.y] = [u.x + 900, u.y - 900];
   u.mana = u.maxMana;
   cast(w, u, 0, spot);
   run(w, 1.6);
-  assert.equal(pots(w).length, 1);
+  assert.equal(mines(w).length, 1);
   u.mana = u.maxMana;
   cast(w, u, 3, spot);
   run(w, 2.9);
-  assert.equal(pots(w).length, 0, 'the big charge takes the mine with it');
+  assert.equal(mines(w).length, 0, 'the big charge takes the mine with it');
 });
 
 test('a hero destroys a mine with one hit, and there are never more than twelve', () => {
@@ -99,10 +101,10 @@ test('a hero destroys a mine with one hit, and there are never more than twelve'
   const ab = u.abilities[0];
   cast(w, u, 0, { x: u.x + 60, y: u.y - 60 });
   run(w, 0.4);
-  const [pot] = pots(w);
-  giveOrder(w, e, { type: 'attack', t: pot });
+  const [mine] = mines(w);
+  giveOrder(w, e, { type: 'attack', t: mine });
   run(w, 1.1);
-  assert.ok(pot.dead);
+  assert.ok(mine.dead);
   [e.x, e.y] = [u.x + 1500, u.y - 1500];
   for (let i = 0; i < 14; i++) {
     ab.charges = 3;
@@ -111,7 +113,7 @@ test('a hero destroys a mine with one hit, and there are never more than twelve'
     cast(w, u, 0, { x: u.x + Math.cos(i) * 260, y: u.y + Math.sin(i) * 260 });
     run(w, 0.3);
   }
-  assert.equal(pots(w).length, 12);
+  assert.equal(mines(w).length, 12);
 });
 
 test("Reaper's Scythe hurts for what is missing and feeds Necrophos for good", () => {
@@ -132,6 +134,73 @@ test("Reaper's Scythe hurts for what is missing and feeds Necrophos for good", (
   assert.ok(e.dead);
   assert.equal(ab.stacks, 1);
   near(u.hpRegen - regen, top('back_to_the_soil', 'regen'), 0.01, 'more regeneration');
+});
+
+test('Heartstopper Aura takes what its text says, from everybody in reach and nobody else', () => {
+  for (const level of [1, 2, 3, 4]) {
+    const w = arena(['mycel'], ['korgath', 'ignia']);
+    const [u, near1, far] = w.heroes;
+    u.abilities[2].level = level;
+    far.x = u.x + ABILITIES.slow_decay.radius + 100;
+    far.y = u.y;
+    for (const e of [near1, far]) {
+      e.base.hpRegen = 0;
+      e.recalc();
+      e.base.hpRegen = -e.hpRegen; // nothing grows back
+      e.recalc();
+      e.hp = e.maxHp;
+    }
+    const t = w.time;
+    run(w, 40);
+    const share = (near1.maxHp - near1.hp) / near1.maxHp / (w.time - t);
+    near(share * 100, ABILITIES.slow_decay.v.pct[level - 1] * (1 - near1.mr), 0.02, `level ${level}: percent of the health per second`);
+    assert.equal(far.hp, far.maxHp, 'out of reach');
+    assert.ok(near1.lastHit < t && near1.lastHeroHit < t, 'does not count as being hit');
+  }
+});
+
+test('Heartstopper Aura: signs for both sides, also against status resistance', () => {
+  const w = arena(['mycel'], ['korgath']);
+  const [u, e] = w.heroes;
+  addBuff(w, e, { id: 'tough', dur: 99, props: { statusRes: 70 } });
+  run(w, 1);
+  run(w, 3, () => assert.ok(e.buff('slow_decay') && u.buff('slow_decay:own'), 'the icons stay'));
+  e.x += 2000;
+  run(w, 1.2);
+  assert.ok(!e.buff('slow_decay'), 'gone after leaving');
+  u.abilities[2].level = 0;
+  run(w, 1.2);
+  assert.ok(!u.buff('slow_decay:own'), 'no aura, no ring');
+});
+
+test('Heartstopper Aura lets sleeping monsters lie', () => {
+  const w = arena(['mycel']);
+  const [u] = w.heroes;
+  spawnBoss(w);
+  const { boss } = w;
+  const stay = () => { [u.x, u.y] = [boss.x + 500, boss.y]; };
+  boss.base.hpRegen = 0;
+  boss.recalc();
+  run(w, 5, stay);
+  assert.equal(boss.hp, boss.maxHp);
+  assert.ok(!boss.awake);
+  boss.awake = true;
+  boss.target = u;
+  run(w, 1.2, () => { boss.awake = true; stay(); });
+  assert.ok(boss.hp < boss.maxHp, 'awake, he feels it');
+});
+
+test('Heartstopper Aura kills count for Necrophos and feed him', () => {
+  const w = arena(['mycel'], ['korgath']);
+  const [u, e] = w.heroes;
+  e.hp = 4;
+  u.hp = 300;
+  u.mana = 50;
+  const [hp, mana] = [u.hp, u.mana];
+  run(w, 0.7);
+  assert.ok(e.dead);
+  assert.equal(u.player.stats.kills, 1);
+  assert.ok(u.hp - hp >= top('slow_decay', 'hp') * 8 && u.mana - mana >= top('slow_decay', 'mp') * 8);
 });
 
 test('Ghost Shroud: no blow hurts, spells hurt more, and no attacks', () => {

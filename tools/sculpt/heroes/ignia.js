@@ -85,6 +85,6 @@ export default function ignia() {
     }
     m.geo({ mat: 'core', bone: `weapon${s}` }, bead(add(w, 0, 0, 5), 3, 8));
   }
-  Object.assign(m.info, { stance: 'magic', tip: add(m.j('weaponR'), 0, 0, 10), top: 148 });
+  Object.assign(m.info, { stance: 'fire', tip: add(m.j('weaponR'), 0, 0, 10), top: 148 });
   return m;
 }

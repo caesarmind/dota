@@ -30,7 +30,7 @@ const USE = {
 const materialOf = (e) => {
   if (e.isHero) return HERO[e.type]?.[2] ?? 'flesh';
   if (e.isBuilding || e.kind === K.BOSS || e.type === 'golem') return 'stone';
-  if (e.type === 'pot') return 'metal';
+  if (e.type === 'mine') return 'metal';
   if (e.kind === K.WARD || e.kind === K.SUMMON || e.type === 'siege') return 'wood';
   return e.kind === K.CREEP ? (e.team ? 'bone' : 'wood') : 'flesh';
 };
@@ -466,7 +466,7 @@ export class Sound {
   footsteps() {
     const h = this.g.state?.hero;
     if (!h || !h.moveBlend || h.moveBlend < 0.4) return;
-    const n = floor((h.walk ?? 0) / Math.PI);
+    const n = floor(((h.walk ?? 0) * (h.pace ?? 1)) / Math.PI);
     if (n === this.steps) return;
     this.steps = n;
     const tile = tileAt(h.px, h.py);

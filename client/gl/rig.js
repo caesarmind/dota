@@ -4,6 +4,7 @@
 // x = swing back (+) or forward (-), z = away from the body on the left side, y = turn around the own axis.
 export const MAX_BONES = 48;
 const DEG = Math.PI / 180;
+const LEGS = /^(leg|shin|foot)[LR]$/;
 
 /** R = Rx * Ry * Rz, row major, written to out[o..o+8]. */
 function angles(out, o, x, y, z) {
@@ -77,7 +78,9 @@ export class Pose {
     this.a = new Float32Array(skeleton.n * 3);
     this.o = new Float32Array(skeleton.n * 3);
     this.s = new Float32Array(skeleton.n).fill(1);
-    this.reach = []; // hands that must hold on to something, see Figure.grab
+    this.reach = []; // hands that must hold on to something, see Solver.hold
+    this.above = []; // points that must not go into the ground, see Solver.lift
+    this.legs = 1; // how much of a pose the legs follow
   }
 
   clear() {
@@ -85,6 +88,7 @@ export class Pose {
     this.o.fill(0);
     this.s.fill(1);
     this.reach.length = 0;
+    this.above.length = 0;
   }
 
   add(bone, x, y = 0, z = 0, k = 1) {
@@ -114,14 +118,15 @@ export class Pose {
     if (i !== undefined) this.s[i] *= s;
   }
 
-  /** Move towards a key pose { bone: [x, y, z], ... }; bones it does not name stay as they are. */
+  /** Move towards a key pose { bone: [x, y, z], ... }; bones it does not name stay as they are. k: how far, or a function of the bone. */
   toward(key, k) {
     if (k <= 0) return;
     for (const b in key) {
       const i = this.sk.index[b];
       if (i === undefined) continue;
       const v = key[b];
-      for (let q = 0; q < 3; q++) this.a[i * 3 + q] += ((v[q] ?? 0) - this.a[i * 3 + q]) * k;
+      const w = (typeof k === 'function' ? k(b) : k) * (this.legs < 1 && LEGS.test(b) ? this.legs : 1);
+      for (let q = 0; q < 3; q++) this.a[i * 3 + q] += ((v[q] ?? 0) - this.a[i * 3 + q]) * w;
     }
   }
 }
@@ -140,6 +145,7 @@ export class Solver {
   solve(pose, at) {
     const { sk } = this;
     for (let i = 0; i < sk.n; i++) this.bone(i, pose, at);
+    for (const l of pose.above) this.lift(pose, at, l);
     for (const r of pose.reach) this.hold(pose, at, r);
   }
 
@@ -214,6 +220,52 @@ export class Solver {
     for (let i = H + 1; i < sk.n; i++) if (this.below(i, H)) this.bone(i, pose, at);
   }
 
+  /**
+   * Nothing goes into the ground: turn a bone around its joint until the point `rel` on it is no lower than `floor`.
+   * lay: remembers how the bone was turned in the last picture. The correction changes by no more than `turn` radians
+   * on top of what the bone moves by itself, so that a slow weapon neither flips over nor slips away.
+   */
+  lift(pose, at, { bone, rel, floor, lay = null, turn = 0 }) {
+    const { sk, R, t } = this;
+    const i = sk.index[bone];
+    if (i === undefined) return;
+    const p = this.point(i, rel);
+    const low = p[1] < floor;
+    if (!low && !lay) return;
+    const d = [0, 1, 2].map((r) => p[r] - t[i * 3 + r]);
+    const L = Math.hypot(...d);
+    if (L < 1) return;
+    const a = unit(d);
+    const slope = Math.asin(Math.min(1, Math.max(-1, a[1])));
+    let tilt = low ? Math.asin(Math.min(0.95, Math.max(-1, (floor - t[i * 3 + 1]) / L))) - slope : 0; // until the point just touches the ground
+    const first = low ? 0.12 : 0; // what points straight down goes forward
+    let way = Math.atan2(a[0] + Math.sin(at.yaw) * first, a[2] + Math.cos(at.yaw) * first) - at.yaw;
+    if (lay) {
+      const most = turn + (lay.a ? Math.acos(Math.min(1, Math.max(-1, a[0] * lay.a[0] + a[1] * lay.a[1] + a[2] * lay.a[2]))) : Math.PI);
+      const was = lay.tilt ?? 0;
+      const left = lay.on ? wrap(way - lay.way) : 0;
+      if (Math.abs(tilt - was) > most) tilt = was + Math.sign(tilt - was) * most;
+      if (Math.abs(left) > most) way = lay.way + Math.sign(left) * most;
+      lay.on = low || tilt > 0.01 || Math.abs(left) > most;
+      Object.assign(lay, { a, tilt, way });
+      if (!lay.on) return;
+    }
+    const flat = Math.cos(slope + tilt);
+    const b = [Math.sin(way + at.yaw) * flat, Math.sin(slope + tilt), Math.cos(way + at.yaw) * flat];
+    // the shortest turn from a to b
+    const v = cross(a, b);
+    const c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const k = 1 / (1 + Math.max(-0.99, c));
+    const Q = [
+      c + v[0] * v[0] * k, v[0] * v[1] * k - v[2], v[0] * v[2] * k + v[1],
+      v[1] * v[0] * k + v[2], c + v[1] * v[1] * k, v[1] * v[2] * k - v[0],
+      v[2] * v[0] * k - v[1], v[2] * v[1] * k + v[0], c + v[2] * v[2] * k,
+    ];
+    mul3(T, 0, Q, 0, R, i * 9);
+    for (let r = 0; r < 9; r++) R[i * 9 + r] = T[r];
+    for (let j = i + 1; j < sk.n; j++) if (this.below(j, i)) this.bone(j, pose, at);
+  }
+
   below(i, root) {
     for (let u = this.sk.parent[i]; u >= 0; u = this.sk.parent[u]) if (u === root) return true;
     return false;
@@ -255,4 +307,5 @@ function unit(a) {
   const l = Math.hypot(a[0], a[1], a[2]) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 }
+const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

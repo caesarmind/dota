@@ -138,6 +138,17 @@ export function earcut(pts) {
   return out;
 }
 
+/** Outline of a crescent in the plane, for slab(): outer radius R, the bite r is moved by d. Opens upwards. */
+export function crescent(R, r, d, n = 26) {
+  const y = (R * R - r * r + d * d) / (2 * d); // where the two circles meet
+  const a = Math.acos(Math.max(-1, Math.min(1, y / R)));
+  const b = Math.acos(Math.max(-1, Math.min(1, (y - d) / r)));
+  const run = (from, to) => Array.from({ length: n }, (_, i) => from + ((to - from) * i) / (n - 1));
+  const out = run(a, Math.PI * 2 - a).map((q) => [Math.sin(q) * R, Math.cos(q) * R]);
+  const back = run(Math.PI * 2 - b, b).map((q) => [Math.sin(q) * r, d + Math.cos(q) * r]);
+  return [...out, ...back.slice(1, -1)].flat();
+}
+
 /** A flat piece of metal in the local xy plane, half thickness t. `edge` is how far the sharpened rim reaches in. */
 export function slab(pts, t, { edge = 0, lip = 0, crease = 25 } = {}) {
   const n = pts.length / 2;

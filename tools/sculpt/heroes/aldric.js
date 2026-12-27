@@ -98,6 +98,6 @@ export default function aldric() {
   m.geo({ mat: 'bright', bone: 'weaponR' }, place(slab([16, 10.4, 26, 9.6, 34, 12.6, 78, 12, 100, 9, 116, 0, 100, -9, 78, -12, 34, -12.6, 26, -9.6, 16, -10.4], 2.2, { edge: 4 }), { at: w, rot: [0, -90, 0] }));
   m.geo({ mat: 'deep', bone: 'weaponR' }, place(slab([18, 4.4, 40, 5.4, 84, 4, 92, 0, 84, -4, 40, -5.4, 18, -4.4], 2.7, { edge: 0.8 }), { at: w, rot: [0, -90, 0] }));
   m.geo({ mat: 'bolt', bone: 'weaponR' }, ...[28, 42, 56, 70].map((x, i) => place(slab(i % 2 ? [x, 0, x + 4, 2.4, x + 8, 0, x + 4, -2.4] : [x, 1.8, x + 8, 0.6, x + 8, -1.8, x, -0.6], 3.1), { at: w, rot: [0, -90, 0] })));
-  Object.assign(m.info, { stance: 'twohand', grip: at(0, -21), tip: at(0, 110), top: 162 });
+  Object.assign(m.info, { stance: 'greatsword', grip: at(0, -21), tip: at(0, 110), top: 162 });
   return m;
 }

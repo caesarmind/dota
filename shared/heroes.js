@@ -157,7 +157,7 @@ export const ABILITIES = {
   },
   eagle_eye: {
     name: 'Take Aim', icon: 'eagle-head', color: '#5d8fc9', target: 'passive',
-    v: { range: [90, 170, 250, 330] },
+    v: { range: [60, 115, 170, 225] },
     desc: 'Increases attack range by {range}.',
   },
   assassinate: {

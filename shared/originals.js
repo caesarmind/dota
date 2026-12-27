@@ -1,5 +1,5 @@
-// The ten heroes that came second. They are called and play like in Dota; their figures and voices were made up for this game,
-// and the ids in the code come from those.
+// The ten heroes that came second. They are called and play like in Dota; their figures and voices were made up for this game.
+// The ids in the code come from an earlier set of figures and mean nothing any more.
 // Same format as heroes.js; the behaviour is in server/sim/originals.js.
 
 export const ORIGINAL_ABILITIES = {
@@ -45,7 +45,7 @@ export const ORIGINAL_ABILITIES = {
   slow_decay: {
     name: 'Heartstopper Aura', icon: 'shattered-heart', color: '#8f6fb8', target: 'passive', dmg: 'magic', radius: 700,
     v: { pct: [0.5, 0.8, 1.1, 1.4], hp: [10, 15, 20, 25], mp: [5, 8, 11, 14] },
-    desc: 'Enemies nearby lose {pct}% of their maximum health per second. Each kill gives Necrophos {hp} health and {mp} mana, a hero eight times as much.',
+    desc: 'Enemies nearby take {pct}% of their maximum health as magic damage every second. Each kill gives Necrophos {hp} health and {mp} mana, a hero eight times as much.',
   },
   back_to_the_soil: {
     name: "Reaper's Scythe", icon: 'reaper-scythe', color: '#c05ad0', target: 'unit', on: 'enemy', ult: true, castPoint: 0.4, dmg: 'magic',
@@ -89,8 +89,8 @@ export const ORIGINAL_ABILITIES = {
   sky_needle: {
     name: 'Lightning Bolt', icon: 'focused-lightning', color: '#9fe0ff', target: 'unit', on: 'enemy', castPoint: 0.3, dmg: 'magic',
     cd: 6, mana: [115, 120, 125, 130], range: [700, 750, 800, 850],
-    v: { damage: [130, 205, 280, 355], stun: 0.35, sight: 5 },
-    desc: 'Calls down lightning on an enemy: {damage} damage, a short stun and a clear view of the place for {sight}s.',
+    v: { damage: [130, 205, 280, 355], stun: [0.5, 0.6, 0.7, 0.8], sight: 5 },
+    desc: 'Calls down lightning on an enemy: {damage} damage, a stun of {stun}s and a clear view of the place for {sight}s.',
   },
   static_straw: {
     name: 'Static Field', icon: 'lightning-dissipation', color: '#4aa0c8', target: 'passive', dmg: 'magic', radius: 1000,
@@ -257,23 +257,23 @@ const H = (o) => o;
 export const ORIGINAL_HEROES = {
   kettle: H({
     name: 'Techies', title: 'Squee, Spleen and Spoon', roles: ['Trapper', 'Nuker'], attr: 'int', melee: false, complexity: 3,
-    str: [20, 2.9], agi: [16, 1.8], int: [25, 3.0], dmg: [20, 24], armor: 2, regen: 1, ms: 305, range: 600, bat: 1.7, atkPoint: 0.45, proj: 'ember', projSpeed: 950,
+    str: [20, 2.9], agi: [16, 1.8], int: [25, 3.0], dmg: [20, 24], armor: 2, regen: 1, ms: 305, range: 600, bat: 1.7, atkPoint: 0.45, proj: 'bomb', projSpeed: 950,
     abilities: ['buried_pot', 'sticky_stew', 'boil_over', 'dinner_is_served'],
     skill: 'QWQWQRQWWEREEER',
     start: ['tango', 'clarity', 'mantle', 'branch', 'branch'],
     build: ['boots', 'null_talisman', 'arcane_boots', 'aether_lens', 'force_staff', 'sages_focus', 'archmage_scepter', 'hex_scythe', 'core_of_echoes'],
     blurb: 'Covers the map with hidden mines. One careless step is all it takes.',
-    look: { body: '#8c4a5a', trim: '#c77a3a', skin: '#d8a888', hair: '#d9d2c8', weapon: 'ladle', size: 0.88, hood: '#a83a4a', eyes: '#ffd27a' },
+    look: { body: '#3f6286', trim: '#ffc21f', skin: '#f0a0a0', hair: '#6b5a66', weapon: 'bomb', size: 0.9, helmet: '#ffb61e', barrel: '#96643a', eyes: '#4ac8c0' },
   }),
   mycel: H({
     name: 'Necrophos', title: "Rotund'jere", roles: ['Healer', 'Nuker'], attr: 'int', melee: false, complexity: 2,
-    str: [19, 2.5], agi: [12, 1.3], int: [23, 2.9], dmg: [24, 28], armor: 1, regen: 0.5, ms: 285, range: 500, bat: 1.7, atkPoint: 0.35, proj: 'spore', projSpeed: 1100,
+    str: [19, 2.5], agi: [12, 1.3], int: [23, 2.9], dmg: [24, 28], armor: 1, regen: 0.5, ms: 285, range: 500, bat: 1.7, atkPoint: 0.35, proj: 'plague', projSpeed: 1100,
     abilities: ['spore_ring', 'dormancy', 'slow_decay', 'back_to_the_soil'],
     skill: 'QEQEQRQEEWRWWWR',
     start: ['tango', 'clarity', 'mantle', 'branch', 'branch'],
     build: ['boots', 'null_talisman', 'arcane_boots', 'hood', 'guardian_helm', 'warding_pipe', 'frostguard', 'archmage_scepter', 'titan_heart'],
     blurb: 'Heals friends and hurts enemies with the same spell, then reaps whoever is wounded.',
-    look: { body: '#7a5a96', trim: '#d8cfa8', skin: '#c9b4a0', hair: '#7a5a96', weapon: 'staff', orb: '#7fe0c8', size: 1, cap: '#a06ab8', cape: '#4a8a84', eyes: '#a0fff0' },
+    look: { body: '#4b4060', trim: '#d6a548', skin: '#2c2539', hair: '#2c2539', weapon: 'scythe', size: 1, cape: '#2a2638', feathers: '#2a2638', beak: '#efe6cd', brim: '#302a3e', eyes: '#c48aff' },
   }),
   hulda: H({
     name: 'Ogre Magi', title: 'Aggron Stonebreak', roles: ['Support', 'Tank'], attr: 'str', melee: true, complexity: 1,
@@ -283,7 +283,7 @@ export const ORIGINAL_HEROES = {
     start: ['tango', 'clarity', 'gauntlets', 'branch', 'branch', 'ward'],
     build: ['boots', 'wand', 'arcane_boots', 'hood', 'aether_lens', 'force_staff', 'sages_focus', 'frostguard', 'titan_heart'],
     blurb: 'Stuns, burns and speeds up friends. With a little luck every spell goes off again and again.',
-    look: { body: '#6f7f3a', trim: '#d8a83a', skin: '#c98f6c', hair: '#b8541f', weapon: 'mallet', size: 1.24, belly: true, mane: 0.5 },
+    look: { body: '#7b3fa0', trim: '#eeb33e', skin: '#d08a4c', hair: '#3a2430', weapon: 'trunk', size: 1.24, belly: true, stars: '#ffd65a', cone: '#7b3fa0', eyes: '#fff2a0' },
   }),
   straw: H({
     name: 'Zeus', title: 'Lord of Heaven', roles: ['Nuker'], attr: 'int', melee: false, complexity: 1,
@@ -293,7 +293,7 @@ export const ORIGINAL_HEROES = {
     start: ['tango', 'clarity', 'mantle', 'branch', 'branch'],
     build: ['boots', 'null_talisman', 'arcane_boots', 'aether_lens', 'sages_focus', 'archmage_scepter', 'core_of_echoes', 'hex_scythe'],
     blurb: 'Lightning for one, lightning for many, and a last bolt for every enemy on the map.',
-    look: { body: '#3f7a78', trim: '#c9803a', skin: '#d8b45a', hair: '#d8b45a', weapon: 'rod', size: 1, brim: '#8a5a2a', eyes: '#8fe8ff' },
+    look: { body: '#eee9e0', trim: '#f2bd45', skin: '#eee9e0', hair: '#faf7ef', weapon: 'bolt', size: 1.04, cape: '#2d303b', beard: '#faf7ef', cloud: '#6a7492', wreath: '#f2bd45', eyes: '#8fe6ff' },
   }),
   tallow: H({
     name: 'Wraith King', title: 'Ostarion', roles: ['Carry', 'Tank'], attr: 'str', melee: true, complexity: 1,
@@ -303,7 +303,7 @@ export const ORIGINAL_HEROES = {
     start: ['tango', 'gauntlets', 'quelling', 'ring_prot'],
     build: ['boots', 'bracer', 'phase_boots', 'fury_axe', 'corruptor', 'spellbreaker', 'cuirass', 'executioner'],
     blurb: 'Stuns, strikes hard and gets up again after dying.',
-    look: { body: '#efe3c2', trim: '#b8322a', skin: '#efe3c2', hair: '#ffb040', weapon: 'snuffer', size: 1.12, flame: true, cape: '#8a241f', eyes: '#ffb040' },
+    look: { body: '#6e1c3e', trim: '#f3bd42', skin: '#0c0a18', hair: '#0c0a18', weapon: 'longsword', size: 1.12, cape: '#6e1c3e', mist: '#9fc4ff', ermine: '#f7f3ea', crown: '#f3bd42', eyes: '#c4ecff' },
   }),
   barnacle: H({
     name: 'Tidehunter', title: 'Leviathan', roles: ['Tank', 'Initiator'], attr: 'str', melee: true, complexity: 2,
@@ -313,7 +313,7 @@ export const ORIGINAL_HEROES = {
     start: ['tango', 'gauntlets', 'ring_prot', 'branch', 'branch'],
     build: ['boots', 'bracer', 'phase_boots', 'blink', 'hood', 'cuirass', 'warding_pipe', 'frostguard', 'titan_heart'],
     blurb: 'Hard to hurt and hard to hold. Ravage stops a whole team at once.',
-    look: { body: '#c8583c', trim: '#8f9a92', skin: '#d8694a', hair: '#7a8a80', weapon: 'claws', size: 1.22, shell: '#8f9a92', eyes: '#ffe08a' },
+    look: { body: '#5f7f9c', trim: '#33475f', skin: '#5f7f9c', hair: '#33475f', weapon: 'anchor', size: 1.22, hammer: '#5f7f9c', fin: '#33475f', eyes: '#ffd23c' },
   }),
   zilk: H({
     name: 'Riki', title: 'Rikimaru', roles: ['Ganker', 'Escape'], attr: 'agi', melee: true, complexity: 2,
@@ -323,17 +323,17 @@ export const ORIGINAL_HEROES = {
     start: ['tango', 'slippers', 'quelling', 'branch'],
     build: ['boots', 'wraith_band', 'power_treads', 'corruptor', 'swift_blade', 'skullcracker', 'windrider', 'executioner'],
     blurb: 'Invisible until he strikes, usually from behind. Casters are helpless in his smoke.',
-    look: { body: '#5fae4a', trim: '#e8893a', skin: '#6fc05a', hair: '#e8893a', weapon: 'sickles', size: 0.96, tail: true, eyes: '#ffd23a' },
+    look: { body: '#3b3358', trim: '#6a5f8c', skin: '#2fb7a6', hood: '#3b3358', weapon: 'daggers', size: 0.96, tail: '#4a6ad0', scarf: '#a08ae0', turrets: '#2fb7a6', eyes: '#ffc22e' },
   }),
   bryony: H({
     name: 'Viper', title: 'Netherdrake', roles: ['Carry', 'Duelist'], attr: 'agi', melee: false, complexity: 1,
-    str: [20, 2.4], agi: [22, 2.6], int: [17, 2.0], dmg: [22, 24], armor: 0, regen: 0.25, ms: 285, range: 550, bat: 1.7, atkPoint: 0.33, as: 110, proj: 'thorn', projSpeed: 1200,
+    str: [20, 2.4], agi: [22, 2.6], int: [17, 2.0], dmg: [22, 24], armor: 0, regen: 0.25, ms: 285, range: 550, bat: 1.7, atkPoint: 0.33, as: 110, proj: 'venom', projSpeed: 1200,
     abilities: ['poison_darts', 'nettle_patch', 'thornskin', 'deep_thorn'],
     skill: 'QEQWQRQEEERWWWR',
     start: ['tango', 'slippers', 'circlet', 'branch'],
     build: ['boots', 'wraith_band', 'power_treads', 'hood', 'swift_blade', 'eye_of_winter', 'windrider', 'executioner'],
     blurb: 'Poison in every attack and on the ground. Hitting back only makes it worse.',
-    look: { body: '#4f8a3a', trim: '#c83a8a', skin: '#a8c878', hair: '#3f7a2f', weapon: 'blowpipe', size: 0.98, mane: 1, thorns: '#e0389a', eyes: '#ff8ad0' },
+    look: { body: '#f2c21f', trim: '#b4431c', hair: '#fff0a0', coil: true, size: 1, eyes: '#c8ff3a' },
   }),
   grimbrok: H({
     name: 'Ursa', title: 'Ulfsaar', roles: ['Carry', 'Duelist'], attr: 'agi', melee: true, complexity: 1,
@@ -343,16 +343,16 @@ export const ORIGINAL_HEROES = {
     start: ['tango', 'slippers', 'quelling', 'ring_prot'],
     build: ['boots', 'wraith_band', 'phase_boots', 'blink', 'skullcracker', 'corruptor', 'spellbreaker', 'vampire_blade'],
     blurb: 'Every blow on the same target hurts more than the last. Few survive the sixth.',
-    look: { body: '#4a4f58', trim: '#8a5a34', skin: '#3a3f48', hair: '#eee9df', weapon: 'fists', size: 1.1, stripes: '#eee9df', mane: 0.6, eyes: '#ffb03a' },
+    look: { body: '#262a3c', trim: '#6e4526', skin: '#343950', hair: '#262a3c', muzzle: '#cdd8f4', weapon: 'paws', size: 1.14, stellar: '#fff1b4', eyes: '#ffe48a' },
   }),
   hopscotch: H({
     name: 'Luna', title: 'the Moon Rider', roles: ['Carry', 'Nuker'], attr: 'agi', melee: false, complexity: 1,
-    str: [21, 2.2], agi: [24, 3.3], int: [18, 1.9], dmg: [21, 27], armor: 0, regen: 0.25, ms: 325, range: 330, bat: 1.7, atkPoint: 0.35, proj: 'hoop', projSpeed: 1000,
+    str: [21, 2.2], agi: [24, 3.3], int: [18, 1.9], dmg: [21, 27], armor: 0, regen: 0.25, ms: 325, range: 330, bat: 1.7, atkPoint: 0.35, proj: 'glaive', projSpeed: 1000,
     abilities: ['lucent_beam', 'bouncing_rings', 'lunar_blessing', 'curtain_call'],
     skill: 'QWQWQRQEWEREEWR',
     start: ['tango', 'slippers', 'circlet', 'branch'],
     build: ['boots', 'wraith_band', 'power_treads', 'storm_edge', 'swift_blade', 'executioner', 'windrider', 'eye_of_winter'],
     blurb: 'Glaives bounce through whole waves, moonlight does the rest.',
-    look: { body: '#c83a4a', trim: '#f0c04a', skin: '#c9a884', hair: '#e8d8c0', weapon: 'rings', size: 0.97, ears: true, eyes: '#5a3a2a' },
+    look: { body: '#4a2a86', trim: '#cbb8ff', skin: '#d9b49a', hair: '#dfe4f6', weapon: 'crescents', size: 0.98, mane: 1.1, moon: '#e0cd98', tiara: '#f4e6b4', eyes: '#6a4ad0' },
   }),
 };

@@ -208,7 +208,8 @@ export class Renderer {
     e.shownHp = e.shownHp > e.hp ? Math.max(e.hp, e.shownHp - Math.max(e.maxHp * 0.5, (e.shownHp - e.hp) * 3) * dt) : e.hp;
   }
 
-  pose(e, rt) {
+  /** What a unit is doing. back: how long it takes at most to recover from a blow, in milliseconds. */
+  pose(e, rt, back = 380) {
     const a = { walk: null, windup: null, swing: null, cast: null, t: this.now + (e.id % 17) };
     const moving = e.moveBlend > 0.35;
     if (moving) a.walk = e.walk;
@@ -219,7 +220,7 @@ export class Renderer {
         if (moving && t > 90) e.atk = null; // the attack was cancelled
         else a.windup = t / point;
       } else {
-        const k = (t - point) / clamp(interval - point, 110, 380);
+        const k = (t - point) / clamp(interval - point, 110, back);
         if (k < 1) a.swing = k;
         else e.atk = null;
       }
