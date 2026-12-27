@@ -137,12 +137,15 @@ the Dire).
 While the server runs, <http://localhost:8080/client/viewer.html> shows every model from all sides, with its movements. [docs/3d-options.md](docs/3d-options.md) explains why the 3D
 view was built this way.
 
-## Credits
+## Licence and credits
+
+The code, models, sounds and music are under the [MIT licence](LICENSE). It does not cover the following, which belong to others:
 
 - Heroes, abilities, items, teams and creatures are named and shaped after those of Dota, which began as a free map for Warcraft III. They belong to their
-  owners (Dota is a trademark of Valve), so keep this game for yourself and your friends, and rename them before you publish or sell it
-- All models, sounds and music are made by the code in this folder. Nothing is copied from Dota or Warcraft III
+  owners (Dota is a trademark of Valve), and the MIT licence gives you no rights to them
 - Icons by Lorc, Delapouite and contributors from [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - Fonts [Cinzel](https://github.com/NDISCOVER/Cinzel) and [Barlow Condensed](https://github.com/jpt/barlow), [SIL Open Font License 1.1](https://openfontlicense.org), licence texts in `client/fonts/`
 
-An independent hobby project, not affiliated with Valve.
+All models, sounds and music are made by the code in this folder. No files are copied from Dota or Warcraft III.
+
+A free, independent hobby project, not affiliated with or endorsed by Valve.
