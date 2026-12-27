@@ -1,11 +1,10 @@
-// Everything one hears. No files are loaded: workers make all sounds from recipes (see sound/), this file decides
+// Everything one hears. The recordings come from the banks in sound/ (made by tools/build-sounds.js); this file decides
 // what to play when something happens, mixes it, and follows the match with music and surroundings.
 import { K } from '/shared/constants.js';
 import { ABILITIES } from '/shared/heroes.js';
 import { T, riverDist, tileAt } from '/shared/map.js';
-import { EFFECTS, recipe } from './sound/effects.js';
+import { OVERLAP, bank, forget } from './sound/bank.js';
 import { LINES } from './sound/lines.js';
-import { ORIGINAL_BLOWS, ORIGINAL_IMPACTS } from './sound/originals.js';
 
 const { min, max, hypot, random, floor } = Math;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v));
@@ -17,12 +16,13 @@ const NEAR = 550; // up to this distance from the middle of the picture everythi
 const HERO = {
   korgath: ['heavy', 'axe', 'flesh'], morg: ['heavy', 'axe', 'flesh'], aldric: ['heavy', 'blade', 'metal'], terrok: ['heavy', 'blunt', 'flesh'], ryuken: ['blade', 'blade', 'flesh'], vesper: ['blade', 'dagger', 'flesh'],
   boltz: [0, 0, 'flesh'], sylara: [0, 0, 'flesh'], elsyn: [0, 0, 'flesh'], ignia: [0, 0, 'flesh'], maleth: [0, 0, 'flesh'], thalia: ['heavy', 'blunt', 'metal'],
-  ...ORIGINAL_BLOWS,
+  kettle: [0, 0, 'flesh'], mycel: [0, 0, 'flesh'], hulda: ['heavy', 'blunt', 'flesh'], straw: [0, 0, 'stone'], tallow: ['heavy', 'blade', 'metal'],
+  barnacle: ['heavy', 'blunt', 'flesh'], zilk: ['blade', 'dagger', 'flesh'], bryony: [0, 0, 'flesh'], grimbrok: ['claw', 'claw', 'flesh'], hopscotch: [0, 0, 'flesh'],
 };
 /** What a missile sounds like when it arrives. */
-const IMPACT = {
+export const IMPACT = {
   bullet: 'bullet', snipe: 'bullet', arrow: 'arrow', frostarrow: 'frost', frost: 'frost', fire: 'fire', shadow: 'shadow', creepbolt: 'spark', boulder: 'boulder', tower: 'tower', fountain: 'frost', dagger: 'dagger', feather: 'claw', hammer: 'storm',
-  ...ORIGINAL_IMPACTS,
+  bomb: 'bomb', plague: 'plague', spark: 'spark', venom: 'venom', toxin: 'venom', glaive: 'glaive',
 };
 const USE = {
   salve: 'potion', clarity: 'potion', tango: 'tango', ward: 'ward', phase_boots: 'boots', arcane_boots: 'potion', warding_pipe: 'horn', guardian_helm: 'horn', magic_stick: 'potion', wand: 'potion',
@@ -35,80 +35,17 @@ const materialOf = (e) => {
   return e.kind === K.CREEP ? (e.team ? 'bone' : 'wood') : 'flesh';
 };
 
-/** Hands work to two or three workers; what is needed first is made first. */
-class Maker {
-  constructor() {
-    this.queue = [];
-    this.open = new Map();
-    this.n = 0;
-    this.crew = Array.from({ length: (navigator.hardwareConcurrency ?? 4) >= 8 ? 3 : 2 }, () => this.hire());
-  }
-
-  hire() {
-    const m = { busy: false, w: null };
-    try {
-      m.w = new Worker(new URL('./sound/worker.js', import.meta.url), { type: 'module' });
-      m.w.onmessage = ({ data }) => this.done(m, data);
-      m.w.onerror = () => { // this browser has no such workers: do it here, between two frames, but without music
-        m.w = null;
-        m.busy = false;
-        if (m.job) this.queue.unshift(m.job);
-        this.next();
-      };
-    } catch {
-      m.w = null;
-    }
-    return m;
-  }
-
-  ask(kind, name, arg, urgent) {
-    return new Promise((resolve) => {
-      this.queue[urgent ? 'unshift' : 'push']({ kind, name, arg, resolve });
-      this.next();
-    });
-  }
-
-  next() {
-    for (const m of this.crew) {
-      if (m.busy || !this.queue.length) continue;
-      const job = this.queue.shift();
-      const id = ++this.n;
-      m.busy = true;
-      m.job = job;
-      this.open.set(id, job);
-      if (m.w) m.w.postMessage({ id, kind: job.kind, name: job.name, arg: job.arg });
-      else setTimeout(async () => {
-        const { make } = await import('./sound/make.js');
-        this.done(m, { id, ...(/music|place/.test(job.kind) ? null : make(job.kind, job.name, job.arg)) });
-      }, 30);
-    }
-  }
-
-  done(m, { id, rate, parts }) {
-    m.busy = false;
-    m.job = null;
-    const job = this.open.get(id);
-    this.open.delete(id);
-    job?.resolve(parts ? Object.fromEntries(Object.entries(parts).map(([k, ch]) => {
-      const b = new AudioBuffer({ length: ch[0].length, numberOfChannels: ch.length, sampleRate: rate });
-      ch.forEach((d, i) => b.copyToChannel(d, i));
-      return [k, b];
-    })) : null);
-    this.next();
-  }
-}
-
 export class Sound {
   /** @param {object} g the game: settings, renderer, state, fx */
   constructor(g) {
     this.g = g;
     this.ctx = null;
-    this.maker = null;
-    this.clips = new Map(); // 'name:variant' -> AudioBuffer, or null while it is being made
+    this.sounds = null; // name -> { n: variants, wet, reach, gap }, see tools/sound/effects.js
+    this.clips = new Map(); // 'name.variant' -> recording, once it is decoded
     this.last = new Map(); // name -> when it was played, how often lately
     this.live = [];
     this.heat = 0; // how hard heroes fight around you
-    this.said = { any: -99, order: -99 };
+    this.said = { any: -99, order: -99, news: -99 };
     this.steps = 0;
     this.tick = 0;
     this.prepare();
@@ -124,7 +61,7 @@ export class Sound {
     }
     if (this.g.settings.volume <= 0) return;
     try {
-      this.ctx = new AudioContext({ latencyHint: 'interactive' });
+      this.ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: 48000 }); // what the banks are decoded to
     } catch {
       return;
     }
@@ -142,7 +79,7 @@ export class Sound {
     this.hall.connect(gain(this.bus.fx, 0.55));
     this.newsHall = gain(this.hall, 0.6);
     this.applyVolume();
-    this.maker.ask('echo', '', 0, true).then((b) => { if (b) this.hall.buffer = b.all; });
+    this.effects.then((b) => b?.clip('hall')).then((r) => { if (r) this.hall.buffer = r.buffer; });
     this.places = new Places(this);
   }
 
@@ -162,8 +99,8 @@ export class Sound {
     set(this.bus.music, 0.6 * (music / 0.6) ** 1.5);
   }
 
-  /** Still making the sounds that every match needs. */
-  get busy() { return (this.maker?.queue.length ?? 0) > 8; }
+  /** Still decoding the sounds that every match needs. */
+  get busy() { return !!this.effects && !this.ready; }
 
   get on() { return this.ctx?.state === 'running' && this.g.settings.volume > 0; }
 
@@ -178,24 +115,29 @@ export class Sound {
 
   // --- getting sounds ready ----------------------------------------------------------------------------------------
 
-  /** Start with the first sight of the page, long before the first click allows sound. Whoever plays without sound is spared the work. */
+  /** Start with the first sight of the page, long before the first click allows sound. Whoever plays without sound is spared the download. */
   prepare() {
-    if (this.maker || !globalThis.AudioBuffer || this.g.settings.volume <= 0) return;
-    this.maker = new Maker();
-    globalThis.speechSynthesis?.getVoices(); // browsers look for their voices when asked for the first time
+    if (this.effects || !globalThis.OfflineAudioContext || this.g.settings.volume <= 0) return;
+    this.effects = bank('effects');
     this.music = new Music(this);
     this.music.load('theme');
-    for (const [name, r] of Object.entries(EFFECTS)) for (let i = 0; i < min(2, r.n ?? 1); i++) this.clip(name, i);
-    for (const [name, r] of Object.entries(EFFECTS)) for (let i = 2; i < (r.n ?? 1); i++) this.clip(name, i);
+    this.effects.then(async (b) => {
+      this.sounds = b?.list.sounds ?? {};
+      const all = Object.entries(this.sounds).flatMap(([name, s]) => Array.from({ length: s.n ?? 1 }, (_, i) => [i, `${name}.${i}`]));
+      all.sort((x, y) => x[0] - y[0]); // one variant of everything first
+      await Promise.all([0, 1, 2, 3].map(async () => { while (all.length) await this.clip(all.shift()[1]); }));
+      this.ready = true;
+      bank('voices/announcer'); // has to be there when the battle begins
+    });
   }
 
-  clip(name, i, urgent) {
-    const key = `${name}:${i}`;
+  /** A recording from the effects, if it is ready. Otherwise a promise. */
+  clip(key) {
     const have = this.clips.get(key);
-    if (have !== undefined) return have;
-    this.clips.set(key, null);
-    this.maker.ask('fx', name, i, urgent).then((b) => { this.clips.set(key, b?.all ?? null); });
-    return null;
+    if (have) return have;
+    const p = this.effects.then((b) => b?.clip(key)).then((r) => { this.clips.set(key, r); return r; });
+    this.clips.set(key, p);
+    return p;
   }
 
   // --- playing ---------------------------------------------------------------------------------------------------------
@@ -212,16 +154,16 @@ export class Sound {
   }
 
   /**
-   * @param {string} name see sound/effects.js
+   * @param {string} name see tools/sound/effects.js
    * @param ent anything with px/py; without it the sound belongs to the interface
    * @param {{ gain?: number, delay?: number, rate?: number, bus?: string }} o
    */
   play(name, ent, { gain = 1, delay = 0, rate = 1, bus = ent ? 'fx' : 'ui' } = {}) {
-    if (!this.on) return;
+    if (!this.on || !this.sounds) return;
     const kind = name.slice(0, name.indexOf(':'));
-    const id = EFFECTS[name] ? name : kind === 'cast' ? 'cast' : kind === 'item' ? 'item' : kind === 'shot' ? 'shot:frost' : recipe(name) ? name : null;
-    if (!id) return;
-    const r = recipe(id);
+    const id = this.sounds[name] ? name : kind === 'cast' ? 'cast' : kind === 'item' ? 'item' : kind === 'shot' ? 'shot:frost' : null;
+    const r = this.sounds[id];
+    if (!r) return;
     const now = performance.now();
     const h = this.last.get(id) ?? { t: -999, n: 0, i: floor(random() * 9) };
     if (now + delay * 1000 - h.t < (r.gap ?? GAP)) return;
@@ -231,22 +173,23 @@ export class Sound {
     h.t = now + delay * 1000;
     h.i = (h.i + 1 + floor(random() * max(1, (r.n ?? 1) - 1))) % (r.n ?? 1);
     this.last.set(id, h);
-    const vol = at[0] * gain * 0.82 ** (h.n - 1);
-    const go = (buffer) => this.start(buffer, { vol, pan: at[1], far: at[2], wet: r.wet ?? 0.12, bus, delay, rate: rate * (0.95 + random() * 0.1) });
-    const b = this.clip(id, h.i, true);
-    if (b) go(b);
-    else setTimeout(() => { const late = this.clips.get(`${id}:${h.i}`); if (late) go(late); }, 90); // made just now
+    const vol = at[0] * gain * 0.82 ** (h.n - 1) * (0.88 + random() * 0.24); // nothing in nature sounds twice the same
+    const go = (rec) => { if (rec && performance.now() - now < 150) this.start(rec, { vol, pan: at[1], far: at[2], wet: r.wet ?? 0.12, bus, delay, rate: rate * (0.95 + random() * 0.1) }); };
+    const rec = this.clip(`${id}.${h.i}`);
+    if (rec instanceof Promise) rec.then(go);
+    else go(rec);
   }
 
-  /** Send a buffer through the desk. */
-  start(buffer, { vol = 1, pan = 0, far = 0, wet = 0.12, bus = 'fx', delay = 0, rate = 1 }) {
+  /** Send a recording through the desk. */
+  start({ buffer, skip, seconds }, { vol = 1, pan = 0, far = 0, wet = 0.12, bus = 'fx', delay = 0, rate = 1 }) {
     const c = this.ctx;
     const t = c.currentTime + 0.004 + delay;
     this.live = this.live.filter((q) => q.end > t);
     if (this.live.length >= CROWD) {
       const weak = this.live.reduce((a, b) => (b.vol < a.vol ? b : a));
       if (weak.vol >= vol) return null;
-      weak.src.stop();
+      weak.out.gain.setTargetAtTime(0, c.currentTime, 0.012); // cut off at once, it would click
+      weak.src.stop(c.currentTime + 0.08);
       this.live.splice(this.live.indexOf(weak), 1);
     }
     const src = new AudioBufferSourceNode(c, { buffer, playbackRate: rate });
@@ -265,8 +208,8 @@ export class Sound {
       send.gain.value = wet * (0.7 + min(1, far / 1600));
       out.connect(send).connect(bus === 'fx' ? this.hall : this.newsHall);
     }
-    src.start(t);
-    const q = { src, out, vol, end: t + buffer.duration / rate };
+    src.start(t, skip, seconds);
+    const q = { src, out, vol, end: t + seconds / rate };
     this.live.push(q);
     return q;
   }
@@ -390,14 +333,14 @@ export class Sound {
     const at = this.where(mine ? null : u, 1.1);
     if (!at) return;
     const cry = what[0] === '<';
-    const list = cry ? [what] : LINES[u.type]?.[what];
-    if (!list) return;
-    const text = list[(this.said[u.type + what] = ((this.said[u.type + what] ?? floor(random() * 9)) + 1) % list.length)];
+    const list = LINES[u.type]?.[what];
+    if (!cry && !list) return;
+    const text = cry ? what : list[(this.said[u.type + what] = ((this.said[u.type + what] ?? floor(random() * 9)) + 1) % list.length)];
     this.said.any = now;
-    this.voice(u.type, text).then((b) => {
-      if (!b || performance.now() / 1000 - now > 0.6) return;
-      this.start(b, { vol: at[0] * gain * (mine ? 1 : 0.8), pan: at[1], far: at[2], wet: 0.1, bus: 'voice' });
-      if (!cry) this.g.fx?.speech(u.id, text, max(1.7, b.duration + 0.9));
+    this.voice(u.type, text).then((rec) => {
+      if (!rec || performance.now() / 1000 - now > 0.6) return;
+      this.start(rec, { vol: at[0] * gain * (mine ? 1 : 0.8), pan: at[1], far: at[2], wet: 0.1, bus: 'voice' });
+      if (!cry) this.g.fx?.speech(u.id, text, max(1.7, rec.seconds + 0.9));
     });
   }
 
@@ -409,13 +352,16 @@ export class Sound {
     const text = list[floor(random() * list.length)];
     this.hello?.src.stop();
     this.greeting = text;
-    this.voice(hero, text).then((b) => { if (b && this.greeting === text) this.hello = this.start(b, { vol: 0.9, wet: 0.2, bus: 'voice', delay: 0.12 }); });
+    this.voice(hero, text).then((rec) => { if (rec && this.greeting === text) this.hello = this.start(rec, { vol: 0.9, wet: 0.2, bus: 'voice', delay: 0.12 }); });
   }
 
-  voice(hero, text) {
-    const key = `line:${hero}:${text}`;
-    if (this.clips.has(key)) return Promise.resolve(this.clips.get(key));
-    return this.maker.ask('line', hero, text, true).then((b) => { this.clips.set(key, b?.all ?? null); return b?.all; });
+  /** A line or a cry of a hero, or of the announcer. Of cries there are several: '<huh>.0', '<huh>.1' ... */
+  voice(who, text) {
+    return bank(`voices/${who}`).then((b) => {
+      if (!b || text[0] !== '<') return b?.clip(text) ?? null;
+      const n = b.list.cries?.[text] ?? 0;
+      return n ? b.clip(`${text}.${floor(random() * n)}`) : null;
+    });
   }
 
   /** You send your hero somewhere. Now and then it has something to say about that. */
@@ -428,25 +374,19 @@ export class Sound {
     this.talk(h, kind === 'attack' ? 'attack' : 'order', { chance: 0.75 });
   }
 
-  /** The announcer: a voice of the operating system on top of drums. Voices from the internet are not used. */
+  /** The announcer, on top of drums. One piece of news after the other; what would come too late is left out. */
   say(text, { drums = true, wait = 380 } = {}) {
     if (!this.on || !this.g.settings.announcer) return;
     if (drums) this.play('announce', null, { bus: 'news' });
-    this.duck(0.35, 2.4);
-    const all = globalThis.speechSynthesis?.getVoices().filter((v) => v.localService && /^en/i.test(v.lang)) ?? [];
-    const best = all.find((v) => /\b(guy|davis|david|mark|ryan|daniel|george|james|male)\b/i.test(v.name) && !/female/i.test(v.name)) ?? all[0];
-    if (!best) return;
-    try {
-      const u = new SpeechSynthesisUtterance(text);
-      u.voice = best;
-      u.lang = best.lang;
-      u.pitch = 0.3;
-      u.rate = 0.88;
-      u.volume = min(1, this.g.settings.volume * 1.3 * (this.g.settings.voices / 0.7));
-      setTimeout(() => speechSynthesis.speak(u), wait);
-    } catch {
-      // the picture says it as well
-    }
+    const now = performance.now() / 1000;
+    this.voice('announcer', text.toLowerCase()).then((rec) => {
+      const at = max(now + wait / 1000, this.said.news);
+      const delay = max(0, at - performance.now() / 1000);
+      if (!rec || at - now > 5 || performance.now() / 1000 - at > 1.5) return;
+      this.said.news = max(at, performance.now() / 1000) + rec.seconds + 0.15;
+      this.duck(0.35, delay + rec.seconds);
+      this.start(rec, { vol: 1.15, wet: 0.25, bus: 'voice', delay });
+    });
   }
 
   // --- every frame ----------------------------------------------------------------------------------------------------------------
@@ -477,6 +417,15 @@ export class Sound {
   finish(won) { this.music?.finale(won ? 'victory' : 'defeat'); }
 }
 
+/** A recording that goes round and round, silent at first. */
+function round(ctx, { buffer, skip, loop }, to) {
+  const src = new AudioBufferSourceNode(ctx, { buffer, loop: true, loopStart: skip + OVERLAP, loopEnd: skip + OVERLAP + loop });
+  const g = ctx.createGain();
+  g.gain.value = 0;
+  src.connect(g).connect(to);
+  return { src, g };
+}
+
 // --- music ------------------------------------------------------------------------------------------------------------------------------
 
 /** Fades layers of music in and out. All layers of a piece start together and stay in step. */
@@ -495,7 +444,9 @@ class Music {
     let p = this.pieces.get(name);
     if (!p) {
       this.pieces.set(name, (p = { parts: null, on: null }));
-      this.s.maker.ask('music', name, 0, true).then((parts) => { p.parts = parts; });
+      bank(`music/${name}`).then(async (b) => {
+        if (b) p.parts = Object.fromEntries(await Promise.all(Object.keys(b.list.clips).map(async (k) => [k, { ...await b.clip(k), loop: b.list.loop }])));
+      });
     }
     return p;
   }
@@ -517,12 +468,9 @@ class Music {
     }
     if (!p.on) {
       p.on = {};
-      for (const [k, buffer] of Object.entries(p.parts)) {
-        const src = new AudioBufferSourceNode(c, { buffer, loop: true });
-        const g = c.createGain();
-        g.gain.value = 0;
-        src.connect(g).connect(this.s.bus.music);
-        src.start(t + 0.06);
+      for (const [k, part] of Object.entries(p.parts)) {
+        const { src, g } = round(c, part, this.s.bus.music);
+        src.start(t + 0.06, src.loopStart);
         p.on[k] = { src, g, want: 0 };
       }
     }
@@ -538,6 +486,7 @@ class Music {
     for (const n of names) {
       if (this.pieces.get(n)?.on) this.set(n, null, 1.5);
       this.pieces.delete(n);
+      forget(`music/${n}`);
     }
   }
 
@@ -548,9 +497,10 @@ class Music {
     const go = () => {
       if (this.end !== name) return;
       if (!p.parts) { setTimeout(go, 60); return; }
-      const src = new AudioBufferSourceNode(this.s.ctx, { buffer: p.parts.all });
+      const { buffer, skip } = p.parts.all;
+      const src = new AudioBufferSourceNode(this.s.ctx, { buffer });
       src.connect(this.s.bus.music);
-      src.start();
+      src.start(0, skip);
     };
     go();
   }
@@ -600,23 +550,17 @@ class Music {
 
 // --- surroundings ---------------------------------------------------------------------------------------------------------------------------
 
-/** What the land under the camera sounds like: wind, river, crickets, the drone of Dusk, and single calls. */
+/** What the land under the camera sounds like: birds and wind, the river, crickets, the unease of the Dire, and single calls. */
 class Places {
   constructor(s) {
     this.s = s;
     this.loops = new Map();
     this.next = 2;
-    for (const n of ['forest', 'river', 'night', 'dusk']) {
-      s.maker.ask('place', n, 0).then((b) => {
-        if (!b) return;
-        const src = new AudioBufferSourceNode(s.ctx, { buffer: b.all, loop: true });
-        const g = s.ctx.createGain();
-        g.gain.value = 0;
-        src.connect(g).connect(s.bus.place);
-        src.start();
-        this.loops.set(n, g);
-      });
-    }
+    bank('places').then((b) => Object.keys(b?.list.clips ?? {}).forEach(async (n) => {
+      const { src, g } = round(s.ctx, { ...await b.clip(n), loop: b.list.loops[n] }, s.bus.place);
+      src.start(0, src.loopStart);
+      this.loops.set(n, g);
+    }));
   }
 
   update(dt, scene) {

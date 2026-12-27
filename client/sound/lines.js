@@ -1,10 +1,8 @@
-// What the heroes say. The letters are read aloud by voice.js in a language of their own, and shown in a speech bubble.
+// What the heroes say. It is shown in a speech bubble while the recording from voices/<hero>.bin plays: after a change here,
+// record the new line with tools/sound/voices.py and run node tools/build-sounds.js voices/<hero>. How they speak is in tools/sound/cast.js.
 // start: the match begins, order: sent somewhere, attack: sent to fight, kill, ult: biggest ability, death, respawn
 
-import { ORIGINAL_LINES } from './originals.js';
-
 export const LINES = {
-  ...ORIGINAL_LINES,
   korgath: {
     start: ['Who dies first?', 'Axe is hungry!'], order: ['I walk where I want.', 'Hrm. Fine.', 'Lead me to a fight.', 'Move, or be moved.'], attack: ['Come here!', 'Stand still!', 'Mine!'],
     kill: ['Weak!', 'Next!', 'Axe wins. Again.', 'Ha! Was that all?'], ult: ['Heads up!', 'One clean cut!'], death: ['Not... enough... blood...', 'A good fight.'], respawn: ['Again! Again!', 'Now I am angry.'],
@@ -52,5 +50,45 @@ export const LINES = {
   thalia: {
     start: ['Stand with me!', 'The light is with us.'], order: ['As the light commands.', 'Light the way.', 'I will be there.', 'Have faith.'], attack: ['Be gone, shadow!', 'Dawn breaks!', 'See the light!'],
     kill: ['Forgive me.', 'Light wins.', 'Go in peace.', 'The day is ours.'], ult: ['Wings of the morning!', 'Stand up, all of you!'], death: ['The light... fades...', 'Keep... shining...'], respawn: ['A new day!', 'The light always returns.'],
+  },
+  kettle: {
+    start: ['Mind your step!', 'Who wants fireworks?'], order: ['Digging, digging.', 'Left? Right? Down!', 'Do not shake me.', 'I smell powder.'], attack: ['Catch!', 'Hot, hot, hot!', 'Here, hold this!'],
+    kill: ['You stepped in it.', 'Boom! Again!', 'That was a short fuse.', 'Anybody left?'], ult: ['Cover your ears!', 'Tick, tock, tick!'], death: ['Wrong... string...', 'Oh. That one... was mine...'], respawn: ['I have more powder!', 'Up from below!'],
+  },
+  mycel: {
+    start: ['The doctor is in.', 'Who feels unwell?'], order: ['Softly now.', 'I drift.', 'Show me where it hurts.', 'Do not touch.'], attack: ['Breathe in.', 'Be still.', 'This will sting.'],
+    kill: ['There is no cure.', 'Rest now.', 'Next patient, please.', 'It was too late for you.'], ult: ['Your time is up!', 'The harvest begins!'], death: ['Who will... heal me...', 'A small... fever...'], respawn: ['Cured.', 'Death is an old friend.'],
+  },
+  hulda: {
+    start: ['I feel lucky today!', 'Who wants to bet?'], order: ['Big steps!', 'Off we go!', 'Why not?', 'Heads or tails? Heads!'], attack: ['Catch!', 'Magic! Or club!', 'Boom, boom, boom!'],
+    kill: ['Did I do that?', 'Lucky me!', 'Twice, just to be sure!', 'You lose, friend.'], ult: ['And again!', 'Double or nothing!'], death: ['My luck... ran out...', 'One more... roll...'], respawn: ['Best of three?', 'The book says I live!'],
+  },
+  straw: {
+    start: ['A storm is coming.', 'Look up, little ones.'], order: ['The sky moves with me.', 'I walk. Stone walks.', 'Make way for thunder.', 'So be it.'], attack: ['Thunder!', 'Feel that tingle?', 'Stand still!'],
+    kill: ['Lights out!', 'Burnt toast.', 'The sky answers.', 'A little spark was enough.'], ult: ['The whole sky is mine!', 'Look up!'], death: ['A crack... in the stone...', 'The sky... fades...'], respawn: ['Good as new. Better!', 'Lightning does strike twice!'],
+  },
+  tallow: {
+    start: ['Your king is here. Kneel.', 'Nobody wears this crown.'], order: ['I shall go ahead.', 'A king is in no hurry.', 'My robe knows the way.', 'So be it.'], attack: ['Face your king!', 'Kneel!', 'Cold, is it not?'],
+    kill: ['One less.', 'You may go.', 'Good night, sir.', 'Ashes and smoke.'], ult: ['I am not done!', 'Not even death keeps me!'], death: ['Empty... again...', 'Hold... my crown...'], respawn: ['The king is back.', 'Where is my crown?'],
+  },
+  barnacle: {
+    start: ['I smell blood in the water.', 'The tide sent me.'], order: ['Aye, aye.', 'With the tide.', 'Slow and salty.', 'Out of my sea!'], attack: ['Anchor down!', 'Get off my beach!', 'Taste the sea!'],
+    kill: ['Fish food.', 'Washed away.', 'That is one for the gulls.', 'Back to the deep.'], ult: ['The sea wants a word!', 'Down you go!'], death: ['The tide... goes out...', 'Throw me... back in...'], respawn: ['Back with the tide.', 'Sharks never sleep!'],
+  },
+  zilk: {
+    start: ['You did not see me.', 'I was here all along.'], order: ['Already there.', 'Which wall?', 'Quick and quiet.', 'Nobody looks up.'], attack: ['Behind you, friend.', 'Do not turn.', 'Close your eyes.'],
+    kill: ['You never saw me.', 'Thank you, thank you.', 'Two blades, one back.', 'Poor you. Lucky me.'], ult: ['Now you see me, now you do not.', 'Blend in!'], death: ['I went... pale...', 'You... saw me...'], respawn: ['A new colour!', 'Fresh skin, old habits.'],
+  },
+  bryony: {
+    start: ['Yellow says stay away.', 'Who wants a kiss?'], order: ['I slide.', 'Through the grass.', 'No legs, no hurry.', 'Yes, yes.'], attack: ['This will sting!', 'One drop is enough.', 'Hold still, snack.'],
+    kill: ['Look, do not touch.', 'So slow. So sweet.', 'You should see your face.', 'Sleep now.'], ult: ['To the bone!', 'All my poison!'], death: ['My last... skin...', 'So... cold...'], respawn: ['New skin, same teeth.', 'Did you miss me?'],
+  },
+  grimbrok: {
+    start: ['Who wakes the bear?', 'The stars are angry.'], order: ['What now?', 'Out of my way!', 'I am not shouting!', 'Moving, moving.'], attack: ['Left! Right!', 'Say that again!', 'Come to the bear!'],
+    kill: ['Stay down!', 'Was that your face?', 'I feel better.', 'Who else?'], ult: ['Now I am really angry!', 'I feel nothing!'], death: ['I just need... a nap...', 'The stars... go out...'], respawn: ['A good winter sleep.', 'Round two!'],
+  },
+  hopscotch: {
+    start: ['The moon is up.', 'Ride with me.'], order: ['Follow the light.', 'Up and over!', 'The moon knows the way.', 'Swift as night.'], attack: ['Catch the moon!', 'They always come back.', 'Watch closely!'],
+    kill: ['Good night.', 'Cut by moonlight.', 'The night is mine.', 'Sweet dreams.'], ult: ['Now it is night!', 'Goodnight, sun!'], death: ['The moon... goes down...', 'So... dark...'], respawn: ['The moon will rise again.', 'A new moon!'],
   },
 };

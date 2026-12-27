@@ -1,0 +1,185 @@
+// Who speaks, and how. tools/sound/voices.py reads this (as JSON, see tools/build-sounds.js --cast) and lets a speech model play the parts;
+// what the heroes say is in client/sound/lines.js.
+//   who: the person behind the voice, as one would describe it to an actor
+//   how: directions for single occasions; the others are in HOW, or in DEEP
+//   deep: a voice that must stay low, see DEEP. calm: exclamation marks are read as full stops, which also keeps a voice down
+//   pitch: how high the voice should be (Hz); of several takes the one that comes close is chosen. Otherwise the middle of all takes
+//   room: where the voice is heard, and how much of the place, see tools/sound/speech.js
+
+/** What an occasion asks for, unless the hero has a mind of its own. */
+export const HOW = {
+  start: 'The battle is about to begin: full of anticipation, speaking to the others around.',
+  order: 'A short, casual answer to an order while already walking, at a relaxed speaking volume.',
+  attack: 'Says it to an enemy in the middle of a fight, forceful and quick.',
+  kill: 'Has just defeated an enemy: satisfied and mocking.',
+  ult: 'Unleashes the strongest power: intense, proud and powerful, from the chest.',
+  death: 'Dying: weak, out of breath, the words fall apart into a last sigh.',
+  respawn: 'Is back from the dead: fresh, energetic and defiant.',
+};
+/**
+ * The same for voices that must stay low. The model takes every shout, and every exclamation mark, as a reason to go up,
+ * and a giant who squeaks is no giant: so these are described by their sound, always restrained, and read calmer than they are written.
+ */
+const DEEP = {
+  start: 'Speaks slowly, with dark anticipation, restrained.',
+  order: 'A short, low, casual answer.',
+  attack: 'Quick and threatening, with a dark growl in the throat, restrained.',
+  kill: 'Slow, satisfied and mocking, restrained.',
+  ult: 'Powerful and menacing, from deep in the chest, slow and restrained, with a dark growl in the throat.',
+  death: 'Dying: weak and breathless, the words fall apart into a last sigh.',
+  respawn: 'Strong, calm and defiant, restrained.',
+};
+
+export const CAST = {
+  korgath: {
+    who: 'Very deep male bass voice, extremely low pitch, rough and gravelly. A brutal, grim barbarian, about forty.',
+    pitch: 100, deep: true,
+  },
+  morg: {
+    who: 'Extremely low-pitched male bass voice, wet, gurgling and throaty, slow and greedy, with a hungry chuckle. A fat butcher demon.',
+    pitch: 95, deep: true,
+    how: { attack: 'Slow, low and hungry, licking his lips.', ult: 'Rumbles with hungry delight before a feast, deep, slow and restrained.' },
+  },
+  aldric: {
+    who: 'Low, resonant male baritone voice, low pitch, British accent, firm, noble and commanding. A knight in his forties.',
+    pitch: 125, deep: true,
+    how: { attack: 'A short, firm command.' },
+  },
+  terrok: {
+    who: 'Extremely deep male bass voice, as low as possible, slow, heavy and rumbling, rough like stone. An ancient minotaur giant, calm.',
+    pitch: 80, deep: true, room: ['cave', 0.1],
+  },
+  ryuken: {
+    who: 'A masked wandering swordsman, male, about thirty-five. Low, calm, controlled voice, clear and unhurried, quiet confidence, every word deliberate.',
+    room: ['near', 0.06],
+    how: { attack: 'Sharp and focused, one short breath before the cut.', kill: 'Quiet, without pride, putting the sword away.', ult: 'Low, fierce and focused, a storm held back.' },
+  },
+  boltz: {
+    who: 'Gruff, raspy voice of a stout old man, about sixty, rather low pitch, Scottish accent, hearty, quick, cheeky and cheerful. A hunter with a big beard.',
+    pitch: 190, calm: true,
+    how: { attack: 'Grumbles it at an enemy, quick and cheeky.', ult: 'Holds his breath and aims: gruff, tense glee, low.' },
+  },
+  vesper: {
+    who: 'A deadly assassin, female, about thirty. Low, breathy, silky half-whisper, close to the ear, cold and seductive, never loud.',
+    room: ['near', 0.05],
+    how: { attack: 'Whispers it coldly into the ear of the victim.', ult: 'An intense, dangerous whisper that turns into a hiss.', start: 'Whispers to herself, cold and certain.' },
+  },
+  sylara: {
+    who: 'A lonely elven archer, female, about twenty-five. Clear, cool, restrained alto voice, quiet and proud, a little sad.',
+    how: { attack: 'Sharp and focused while letting go of the bowstring.', ult: 'Lets out all the anger she otherwise hides, clear and strong.' },
+  },
+  elsyn: {
+    who: 'Warm, bright voice of a young woman, about twenty, medium pitch, playful, friendly and witty, smiles while speaking. An ice sorceress.',
+    pitch: 290,
+    how: { attack: 'Teases an enemy with it, light and quick.', ult: 'Calls up a snowstorm: proud, clear and strong, medium pitch.' },
+  },
+  ignia: {
+    who: 'Husky alto voice of a woman, about twenty-five, rather low pitch, fiery, sassy and impatient, a laugh in the throat. A fire sorceress.',
+    pitch: 230,
+    how: { attack: 'Snaps it at an enemy, hot and impatient, from the chest.', ult: 'Lets the fire loose: fierce and triumphant, husky, from the chest.' },
+  },
+  maleth: {
+    who: 'A cursed old demon sorcerer, male. Hoarse, raspy, croaking voice, sinister and sly, drawn-out words, an evil chuckle.',
+    how: { attack: 'Hisses a curse with evil pleasure.', order: 'Mutters it hoarsely to himself.' },
+  },
+  thalia: {
+    who: 'Warm, deep male bass-baritone voice, low pitch, solemn and resonant, like an old preacher in a cathedral. A holy paladin, about sixty.',
+    pitch: 115, deep: true, room: ['church', 0.12],
+    how: { attack: 'A stern, firm warning.', ult: 'Calls down the light: solemn and powerful, slow and resonant.' },
+  },
+  kettle: {
+    who: 'A tiny cartoon mole who loves explosives, male. High, squeaky, nasal, manic voice, talks very fast, giggles, far too cheerful.',
+    how: { attack: 'Squeals with joy in the middle of a fight, quick.', ult: 'The biggest bang of all: giggling, breathless excitement.', death: 'Squeaks weakly, sad and surprised, out of breath.' },
+  },
+  mycel: {
+    who: 'A sinister plague doctor behind a mask, male, old. Thin, breathy, slow, polite voice, cold and clinical, almost gentle.',
+    how: { attack: 'Softly, like a doctor with a needle.', ult: 'Raises his voice in cold triumph.' },
+  },
+  hulda: {
+    who: 'Very deep male bass voice, low pitch, booming, slow, goofy and good-natured. A big jolly ogre who is not very clever.',
+    pitch: 100, deep: true,
+    how: { kill: 'A deep, slow belly laugh in the voice.', attack: 'Clumsy, good-natured enthusiasm, deep and slow.', ult: 'Deep, slow delight from a huge belly.' },
+  },
+  straw: {
+    who: 'Very deep, majestic voice of an old man, low pitch, resonant and theatrical, arrogant and grand, rolls his words. An ancient god of thunder.',
+    pitch: 120, deep: true, room: ['arena', 0.12],
+  },
+  tallow: {
+    who: 'Very deep, hollow male voice, low pitch, cold, regal and slow, British accent, full of contempt. A dead king.',
+    pitch: 100, deep: true, room: ['cave', 0.14],
+  },
+  barnacle: {
+    who: 'Very deep male bass voice, extremely low pitch, hoarse, salty and growling, West Country pirate accent, slow and grim. An old pirate.',
+    pitch: 95, deep: true,
+  },
+  zilk: {
+    who: 'A sly young thief, male, about twenty-five. Light, quick, smooth tenor voice, smug half-whisper, always amused.',
+    how: { attack: 'Whispers it smugly from behind.', ult: 'A gleeful, triumphant whisper.' },
+  },
+  bryony: {
+    who: 'A venomous snake woman, female. Husky, sensual, raspy voice, slow and hissing, stretches every s, sweet and dangerous.',
+    how: { attack: 'Hisses it at a victim, cruel and quick.' },
+  },
+  grimbrok: {
+    who: 'Very deep male bass voice, extremely low pitch, snarling and growling like a bear, hoarse, grumpy and angry, speaks through clenched teeth.',
+    pitch: 105, deep: true,
+  },
+  hopscotch: {
+    who: 'Clear, mature, elegant voice of a woman, about thirty-five, rather low pitch, confident, calm authority. A moon priestess and rider.',
+    pitch: 200,
+    how: { attack: 'A cool, clear command, quick and firm.', ult: 'Calls the moon down: solemn, clear and powerful, rather low.' },
+  },
+  announcer: {
+    who: 'Extremely deep male bass voice, very low pitch, resonant and powerful like in a film trailer, slow and dramatic, close to the microphone, full of gravity.',
+    pitch: 92, deep: true, room: ['arena', 0.2],
+  },
+};
+
+const LANES = ['top', 'mid', 'bot'];
+/** Everything the announcer may be asked for by client/hud.js, in small letters. */
+export const NEWS = {
+  excited: ['first blood', 'double kill', 'triple kill', 'ultra kill', 'rampage', 'mega kill streak', 'unstoppable', 'wicked sick', 'monstrous', 'godlike'],
+  alarm: [...LANES, 'base'].map((l) => `your ${l} tower is under attack`).concat(LANES.map((l) => `your ${l} barracks is under attack`), 'your ancient is under attack'),
+  bad: [...LANES, 'base'].map((l) => `your ${l} tower has fallen`).concat(LANES.flatMap((l) => ['melee', 'ranged'].map((t) => `your ${l} ${t} barracks has fallen`))),
+  good: [...LANES, 'base'].map((l) => `enemy ${l} tower has fallen`).concat(LANES.flatMap((l) => ['melee', 'ranged'].map((t) => `enemy ${l} ${t} barracks has fallen`))),
+  solemn: ['the battle begins', 'roshan has fallen', 'the walls are crumbling'],
+  end: ['radiant victory', 'dire victory'],
+};
+const NEWS_HOW = {
+  excited: 'Slow and dark, with enormous weight on every word, restrained.',
+  alarm: 'A serious, urgent warning, firm and restrained.',
+  bad: 'Grave and slow, bad news.',
+  good: 'Proud and satisfied, restrained.',
+  solemn: 'Solemn and threatening, very slow.',
+  end: 'The end of a war: slow, dark and triumphant, restrained.',
+};
+
+/** Cries of pain and of death, several of each. */
+const CRIES = {
+  '<huh>': { say: ['Ugh!', 'Agh!', 'Oof!'], how: 'Is hit by a hard blow: a very short, sudden grunt of pain, no words.' },
+  '<groan>': { say: ['Aaaargh...', 'Uuuhhh...', 'Aaaahhh!'], how: 'Dies in battle: a long, painful death cry that fades away, no words.' },
+};
+const DEEP_CRIES = {
+  '<huh>': { say: ['Ugh.', 'Argh.', 'Hrgh.'], how: 'Is hit by a hard blow: a very short, low grunt of pain from deep in the chest, no words.' },
+  '<groan>': { say: ['Aaaargh...', 'Uuuhhh...', 'Hrrraaagh...'], how: 'Dies in battle: a long, low, painful groan from deep in the chest that fades away, no words.' },
+};
+/** Where the letters would mislead the reader. */
+const SAY = {
+  'Hrm. Fine.': 'Hmm... Fine.', 'Hmm. Uphill.': 'Hmmm... Uphill.', 'Burp.': 'Buuurp!', 'Shh.': 'Shhhh...', 'Ha! Was that all?': 'Ha! Was that all?!',
+  'your ancient is under attack': 'Your Ancient is under attack.',
+};
+
+/** Every line that is needed: { who, id: name of the file, key: name in the bank, text, say: what is read out, how: directions for the actor, pitch: wanted height in Hz, cry } */
+export function script(lines) {
+  const out = [];
+  for (const [who, c] of Object.entries(CAST)) {
+    const add = (id, key, text, say, how, cry = false) => out.push({ who, id, key, text, say: SAY[text] ?? say, how: `${c.who} ${how}`, pitch: c.pitch, cry });
+    if (who === 'announcer') {
+      for (const [mood, list] of Object.entries(NEWS)) list.forEach((t, i) => add(`${mood}${i}`, t, t, `${t[0].toUpperCase()}${t.slice(1)}.`, NEWS_HOW[mood]));
+      continue;
+    }
+    for (const [what, list] of Object.entries(lines[who])) list.forEach((t, i) => add(`${what}${i}`, t, t, c.deep || c.calm ? t.replace(/!/g, '.') : t, c.how?.[what] ?? (c.deep ? DEEP : HOW)[what]));
+    for (const [cry, { say, how }] of Object.entries(c.deep ? DEEP_CRIES : CRIES)) say.forEach((t, i) => add(`${cry.slice(1, -1)}${i}`, `${cry}.${i}`, cry, t, how, true));
+  }
+  return out;
+}

@@ -1,82 +1,12 @@
-// The music of LANcients, written for this game and played by instruments made of arithmetic.
+// The music of LANcients, written for this game and played by recorded instruments.
 // A piece is a list of layers of the same length, so that the game can fade them in and out while they run in step.
-import { BELL, Clip, R, TAU, crackle, line, loop, mix, noise, osc, pluck, ring, rnd, room, setup, thump, tones } from './dsp.js';
+import { Clip, R, loop, rnd, room, setup, space } from './dsp.js';
+import {
+  anvil, bass, bell, chime, choir, clap, cymbal, flute, frame, harp, horn, hz, lute, shaker, spiccato, strings, swell, taiko, tom,
+} from './instruments.js';
+import { channels } from './library.js';
 
-const { sin, cos, exp, PI, floor, max, min, tanh } = Math;
-
-/** Notes by name: 'd4', 'bb3', 'f#5' */
-const STEPS = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
-export const hz = (n) => {
-  const [, l, s, o] = /^([a-g])([#b]?)(\d)$/.exec(n);
-  return 440 * 2 ** ((STEPS[l] + (s === '#' ? 1 : s === 'b' ? -1 : 0) + (Number(o) + 1) * 12 - 69) / 12);
-};
-
-// --- instruments: (frequency, seconds, strength 0..1) => Clip ---------------------------------------------------------
-
-/** Several bowed instruments together. a: seconds until they are there */
-function strings(f, d, v = 0.7, { a = 0.28, bright = 1, r = 0.45, n = 4 } = {}) {
-  const total = d + r;
-  const parts = Array.from({ length: n }, () => {
-    const det = 1 + rnd(-0.0055, 0.0055);
-    const [vib, ph] = [rnd(4.6, 5.8), rnd(TAU)];
-    return osc('saw', (t) => f * det * (1 + 0.0034 * sin(t * vib * TAU + ph) * min(1, t * 2.5)), total).at(rnd(0.02));
-  });
-  return mix(parts).lp((t) => (700 + 1900 * v * bright) * (0.7 + 0.3 * min(1, t / a)) + f, 0.6).hp(f * 0.7, 0.6)
-    .gain(line([0, 0], [a, 1], [max(a + 0.01, d), 0.86], [total, 0])).gain((0.2 * v) / Math.sqrt(n / 4));
-}
-
-/** Short strokes, for anything that drives forward. */
-function spiccato(f, d, v = 0.7) {
-  const t = min(0.32, d * 1.4 + 0.06);
-  return mix([0.996, 1.004, 2.003].map((k) => osc('saw', f * k, t).gain(k > 2 ? 0.45 : 1)), noise(0.02).bp(2600, 1).perc(0.001, 0.02).gain(0.7)).lp([1800 + 4200 * v, 800], 0.8).hp(160, 0.6).perc(0.007, t).gain(0.52 * v);
-}
-
-/** Horns and trombones; loud ones are brighter. */
-function horn(f, d, v = 0.7, { a = 0.07, r = 0.22, bright = 1 } = {}) {
-  const total = d + r;
-  const open = 420 + 2300 * v * v * bright;
-  const parts = [0.995, 1, 1.0045].map((k, i) => {
-    const ph = rnd(TAU);
-    return osc('saw', (t) => f * k * (1 - 0.022 * exp(-t / 0.045)) * (1 + 0.0028 * sin(t * 31 + ph) * min(1, max(0, t - 0.3) * 2)), total).at(i * 0.006);
-  });
-  return mix(parts).lp((t) => f + open * (t < a ? t / a : 0.62 + 0.38 * exp(-(t - a) * 2.6)), 0.85).gain(line([0, 0], [a, 1], [a + 0.18, 0.82], [max(a + 0.19, d), 0.76], [total, 0])).gain(0.27 * v);
-}
-
-/** People who sing "ah" or "oh" without words. */
-function choir(f, d, v = 0.7, { vowel = 'a', a = 0.4, r = 0.7, n = 4 } = {}) {
-  const total = d + r;
-  const F = { a: [[720, 1], [1120, 0.55], [2600, 0.2], [3300, 0.12]], o: [[480, 1], [820, 0.5], [2500, 0.1], [3200, 0.05]], u: [[330, 1], [720, 0.32], [2300, 0.05]] }[vowel];
-  const src = mix(Array.from({ length: n }, () => {
-    const det = 1 + rnd(-0.007, 0.007);
-    const [vib, ph] = [rnd(4.4, 5.9), rnd(TAU)];
-    return osc('saw', (t) => f * det * (1 + 0.0062 * sin(t * vib * TAU + ph) * min(1, t * 1.4)), total).at(rnd(0.05));
-  }), noise(total).gain(0.07)).lp(2600 + f, 0.6);
-  const k = f > 330 ? 1.13 : 1; // women have shorter throats
-  return mix(F.map(([q, g]) => src.copy().bp(q * k, 5.5).gain(g)), src.copy().lp(f * 1.6, 0.7).gain(0.22)).gain(line([0, 0], [a, 1], [max(a + 0.01, d), 0.9], [total, 0])).gain((0.5 * v) / Math.sqrt(n / 4));
-}
-
-const harp = (f, d, v = 0.7) => pluck(f, min(2.6, d + 1.4), { bright: 0.55 + 0.3 * v, hold: 0.9965, soft: 0.5 }).lp(2600 + 4200 * v).gain(0.42 * v);
-const lute = (f, d, v = 0.7) => pluck(f, min(1.7, d + 0.8), { bright: 0.75, hold: 0.9935, soft: 0.15 }).peakEq(420, 2, 0.7).gain(0.36 * v);
-const bell = (f, d, v = 0.7) => ring(tones(BELL, f, 2.4, { bright: 0.62 }), 2.5).gain(0.15 * v);
-/** A small wooden flute with audible breath. */
-function flute(f, d, v = 0.7, { a = 0.06, r = 0.16 } = {}) {
-  const total = d + r;
-  const ph = rnd(TAU);
-  const pitch = (t) => f * (1 - 0.03 * exp(-t / 0.035)) * (1 + 0.0065 * sin(t * 5.1 * TAU + ph) * min(1, max(0, t - 0.25) * 1.6));
-  return mix(osc('sine', pitch, total, { phase: 0 }), osc('sine', (t) => pitch(t) * 2, total, { phase: 0 }).gain(0.2), osc('sine', (t) => pitch(t) * 3, total, { phase: 0 }).gain(0.07),
-    noise(total).bp(f * 2, 2.2).gain(0.13), noise(0.05).bp(f * 3, 1).perc(0.004, 0.05).gain(0.35)).gain(line([0, 0], [a, 1], [max(a + 0.01, d), 0.82], [total, 0])).gain(0.3 * v);
-}
-const bass = (f, d, v = 0.7) => mix(osc('saw', f, d + 0.25).lp([900, 320], 0.8), osc('sine', f, d + 0.25).gain(0.35)).gain(line([0, 0], [0.03, 1], [max(0.04, d), 0.7], [d + 0.25, 0])).gain(0.3 * v);
-
-/** A big drum. t: seconds it booms; fast rhythms need a short one */
-const taiko = (v = 0.8, f = 58, t = 0.8) => mix(thump(f * 2.4, f, t, { click: 0, drop: 0.04 }).gain(0.6), ring([[f * 1.59, 0.5, t * 0.4], [f * 2.14, 0.4, t * 0.34], [f * 2.65, 0.34, t * 0.26], [f * 3.5, 0.26, t * 0.2], [f * 5.1, 0.16, t * 0.13]], t * 0.6), noise(0.08, 1).bp(420 + 700 * v, 0.6).perc(0.001, 0.08).gain(2.6 * v), noise(0.012).hp(1800).perc(0.0005, 0.012).gain(0.5 * v)).gain(0.5 * v);
-const tom = (v = 0.7, f = 110) => mix(thump(f * 1.7, f, 0.42, { click: 0, drop: 0.035 }), noise(0.05, 1).lp(1500).perc(0.001, 0.05).gain(1.2 * v)).gain(0.5 * v);
-const frame = (v = 0.6) => mix(thump(170, 92, 0.3, { click: 0, drop: 0.02 }), noise(0.12).bp(900, 0.7).perc(0.001, 0.12).gain(0.35)).gain(0.42 * v);
-const rim = (v = 0.6) => mix(ring([[840, 1, 0.05], [1710, 0.6, 0.035]], 0.07).gain(0.4), noise(0.03).hp(2600).perc(0.0006, 0.03).gain(0.4)).gain(0.5 * v);
-const shaker = (v = 0.5) => noise(0.075).hp(5200, 0.7).perc(0.022, 0.06).gain(0.2 * v);
-const cymbal = (d = 2, v = 0.7) => mix(noise(d).hp(4200, 0.7).perc(0.004, d).gain(0.34), ring([[3180, 0.5, d * 0.7], [4370, 0.5, d * 0.6], [5230, 0.4, d * 0.5], [6810, 0.4, d * 0.4]], d).gain(0.08)).gain(v);
-const swell = (d = 1.5, v = 0.6) => noise(d).hp([6500, 3200], 0.7).gain((t) => (t / d) ** 2.6).fade(0, 0.03).gain(0.32 * v);
-const anvil = (v = 0.6) => ring([[1180, 1, 0.5], [1690, 0.8, 0.4], [2540, 0.6, 0.3], [3810, 0.5, 0.2], [5270, 0.3, 0.14]], 0.6).gain(0.2 * v);
+const { sin, cos, PI, floor, max, min, tanh, abs, log2, round } = Math;
 
 // --- the sheet ------------------------------------------------------------------------------------------------------------
 
@@ -137,12 +67,13 @@ export class Stage {
   }
 
   /** Into the hall, and closed to a loop if wanted. */
-  done({ time = 2.4, wet = 0.34, dark = 0.36, target = 0.1, loops = true, wide = 1.15, low = 0.3, high = 0.02 } = {}) {
-    let ch = room(this.L, { right: this.Q, time, wet, dark, wide, tail: 0.5 });
-    ch = loops ? loop(ch, this.dur) : ch.map((c) => c.fade(0.002, 0.6));
+  done({ time = 2.2, wet = 0.3, bright = 0.45, target = 0.1, loops = true, low = 0.3, high = 0.02 } = {}) {
+    const hall = space({ time, bright, first: 18, spread: 0.07, soft: 0.03, seed: 7 });
+    let ch = room(this.L, this.Q, hall, { wet });
+    ch = loops ? loop(ch, this.dur) : ch.map((c) => c.cut(0, this.dur + 2.5).fade(0.002, 1.5));
     for (const c of ch) balance(c.hp(34), low, high);
     const k = target / max(1e-6, average(ch));
-    for (const c of ch) for (let i = 0; i < c.d.length; i++) { const v = c.d[i] * k; c.d[i] = v > 0.75 || v < -0.75 ? Math.sign(v) * (0.75 + 0.24 * tanh((Math.abs(v) - 0.75) / 0.24)) : v; }
+    for (const c of ch) for (let i = 0; i < c.d.length; i++) { const v = c.d[i] * k; c.d[i] = v > 0.75 || v < -0.75 ? Math.sign(v) * (0.75 + 0.24 * tanh((abs(v) - 0.75) / 0.24)) : v; }
     return ch;
   }
 }
@@ -189,7 +120,7 @@ const pad = (s, names, { inst = strings, v = 0.5, beats = 4, opt, low = true, fr
   });
 };
 
-const KIT = { t: (v) => taiko(v), k: (v) => taiko(v, 48), T: (v) => taiko(v, 66, 0.36), b: (v) => taiko(v, 52, 0.5), m: (v) => tom(v), h: (v) => tom(v, 156), f: (v) => frame(v), r: (v) => rim(v), s: (v) => shaker(v), a: (v) => anvil(v) };
+const KIT = { t: (v) => taiko(v), k: (v) => taiko(v, 48), T: (v) => taiko(v, 66, 0.36), b: (v) => taiko(v, 52, 0.5), m: (v) => tom(v), h: (v) => tom(v, 156), f: (v) => frame(v), r: (v) => clap(v), s: (v) => shaker(v), a: (v) => anvil(v) };
 
 const THEME_A = 'd4:1.5 e4:.5 f4:1 a4:1 | bb4:2 a4:1 g4:1 | a4:1.5 f4:.5 c5:2 | g4:3 e4:1';
 const THEME_B = 'd4:1.5 e4:.5 f4:1 a4:1 | d5:2 c5:1 bb4:1 | d5:1 c5:.5 bb4:.5 a4:1 g4:1 | a4:4';
@@ -197,7 +128,7 @@ const THEME_C = 'f4:1.5 g4:.5 a4:1 bb4:1 | c5:2 e5:2 | f5:1.5 e5:.5 d5:1 c5:1 | 
 
 export const PIECES = {
   /** Behind the lobby: the main theme, first far away, then with everybody. */
-  theme: { bpm: 84, rate: 24000, beats: 64, target: 0.095, layers: { all: (s) => {
+  theme: { bpm: 84, beats: 64, target: 0.095, layers: { all: (s) => {
     const A = ['dm', 'bb', 'f', 'c', 'dm', 'bb', 'gm', 'a'];
     const B = ['bb', 'c', 'dm', 'f', 'gm', 'dm', 'eb', 'a'];
     pad(s, A, { v: 0.36, opt: { a: 0.5 } });
@@ -216,7 +147,7 @@ export const PIECES = {
   } } },
 
   /** While nothing happens: thin and calm, so that one hears the forest. */
-  day: { bpm: 76, beats: 64, rate: 24000, target: 0.075, layers: {
+  day: { bpm: 76, beats: 64, target: 0.075, layers: {
     base: (s) => {
       const H = ['fmaj', 'g', 'am', 'fmaj', 'cadd', 'g', 'fmaj', 'fmaj', 'dm9', 'am', 'bbmaj', 'cadd', 'dm9', 'g', 'fmaj', 'cadd'];
       pad(s, H, { v: 0.2, opt: { a: 0.9, r: 0.9, bright: 0.9 } });
@@ -229,12 +160,12 @@ export const PIECES = {
     },
   } },
 
-  night: { bpm: 66, beats: 48, rate: 24000, target: 0.07, layers: {
+  night: { bpm: 66, beats: 48, target: 0.07, hall: { time: 3.2, wet: 0.42 }, layers: {
     base: (s) => {
       const H = ['dm9', 'bbmaj', 'gm', 'am', 'dm9', 'bbmaj', 'eb', 'asus', 'dm9', 'gm', 'bbmaj', 'am'];
       pad(s, H, { v: 0.4, opt: { a: 1.1, r: 1.1, bright: 0.45 }, top: 4 });
       pad(s, H, { inst: choir, v: 0.2, low: false, opt: { vowel: 'u', a: 1.2, r: 1.2 }, top: 4 });
-      H.forEach((n, i) => { if (i % 2 === 0) s.play(bell, arp([...C[n][1], 'e5', 'f5'], [4, 6, 3], 1.5), { from: i * 4 + 1, v: 0.9, pan: -0.4, up: 2 }); });
+      H.forEach((n, i) => { if (i % 2 === 0) s.play(chime, arp([...C[n][1], 'e5', 'f5'], [4, 6, 3], 1.5), { from: i * 4 + 1, v: 0.9, pan: -0.4, up: 2 }); });
     },
     tune: (s) => {
       s.play(flute, '-:6 a4:1 bb4:1 | a4:2 f4:1 e4:1 | d4:4 | -:6 e4:1 f4:1 | g4:2 f4:1 eb4:1 | d4:3 e4:1 | a3:4 -:12', { v: 0.5, pan: 0.25, up: 1 });
@@ -243,7 +174,7 @@ export const PIECES = {
   } },
 
   /** When it gets serious: drums and strings first, brass and voices when several heroes fight. */
-  battle: { bpm: 138, beats: 64, target: 0.11, layers: {
+  battle: { bpm: 138, beats: 64, target: 0.11, hall: { time: 1.6, wet: 0.24, low: 0.26, high: 0.035 }, layers: {
     drive: (s) => {
       const H = ['dm', 'dm', 'bb', 'c', 'dm', 'dm', 'gm', 'a', 'dm', 'f', 'bb', 'c', 'gm', 'bb', 'eb', 'a'];
       H.forEach((n, i) => {
@@ -276,7 +207,7 @@ export const PIECES = {
     s.play(strings, '-:2 d5+f#5+a5:2 | c5+e5+g5:4 | d5+f#5+a5:4 | a4+c#5+e5:2 | d5+f#5+a5+d6:6', { v: 0.7, pan: -0.3, opt: { a: 0.12, bright: 1.3 } });
     s.play(bass, '-:2 d2:2 | bb1:2 c2:2 | d2:4 | a1:2 | d2:6', { v: 0.9 });
     s.play(choir, '-:2 d4+f#4+a4:2 | bb3+d4+f4:2 c4+e4+g4:2 | d4+f#4+a4:4 | a3+c#4+e4:2 | d4+f#4+a4+d5:7', { v: 0.75, opt: { vowel: 'a', a: 0.14 } });
-    s.play(bell, '-:12 d5:.5 f#5:.5 a5:.5 d6:.5 f#6:2', { v: 0.8, pan: -0.4 });
+    s.play(chime, '-:12 d5:.5 f#5:.5 a5:.5 d6:.5 f#6:2', { v: 0.8, pan: -0.4 });
     s.drums(KIT, ['T d.d.ddDDD.......'], { bars: 1, v: 0.9 });
     [2, 4, 6, 8, 12, 14].forEach((b) => s.put(taiko(1), b).put(cymbal(2.6, b === 14 || b === 2 ? 0.9 : 0.45), b));
     [12, 12.5, 13, 13.25, 13.5, 13.75].forEach((b, i) => s.put(taiko(0.5 + i * 0.08, 64), b));
@@ -294,72 +225,72 @@ export const PIECES = {
 
 // --- surroundings ------------------------------------------------------------------------------------------------------------
 
-/** Loops of two channels. The two sides are made separately, so that they surround the listener. */
-const both = (dur, make) => {
-  const over = 1.2;
-  return [0, 1].map(() => {
-    const c = make(dur + over);
-    const n = floor(dur * R);
-    const o = new Float32Array(n);
-    const f = c.d.length - n;
-    for (let i = 0; i < n; i++) o[i] = i < f ? c.d[i] * Math.sqrt(i / f) + c.d[n + i] * Math.sqrt(1 - i / f) : c.d[i];
+/** A stretch of a long recording that can go round and round: its end fades into what came before its beginning. */
+function circle(name, from, dur, { over = 2, lo = 0, hi = 0 } = {}) {
+  const n = round(dur * R);
+  const x = floor(over * R);
+  const at = floor(from * R);
+  const all = channels(name);
+  return [all[0], all[1] ?? all[0]].map(({ d }) => {
+    const c = new Clip(d.slice(at - x, at + n)); // filters need a run-up
+    if (lo) c.hp(lo, 0.6).hp(lo, 0.6);
+    if (hi) c.lp(hi, 0.6);
+    const o = c.d.slice(x);
+    for (let i = 0; i < x; i++) {
+      const w = i / x;
+      o[n - x + i] = o[n - x + i] * cos(w * PI * 0.5) + c.d[i] * sin(w * PI * 0.5);
+    }
     return new Clip(o);
   });
-};
+}
+
+/** Lay stretches over each other: [[left, right], strength]. Short ones are repeated. */
+function blend(dur, ...layers) {
+  const out = [Clip.empty(dur), Clip.empty(dur)];
+  for (const [pair, g] of layers) {
+    const k = (0.1 * g) / max(1e-6, average(pair));
+    out.forEach(({ d }, c) => { const s = pair[c].d; for (let i = 0; i < d.length; i++) d[i] += s[i % s.length] * k; });
+  }
+  return out;
+}
+
+const FIELD = 'field/australwaves_cc0_ambience_pack_';
+/** What the four kinds of land sound like: recordings from real forests and rivers. target: loudness */
 export const PLACES = {
-  /** Leaves in the wind. */
-  forest: { target: 0.05, make: () => both(13, (d) => {
-    const [a, b] = [rnd(TAU), rnd(TAU)];
-    const gust = (t) => 0.55 + 0.3 * sin(t * 0.48 * 2 + a) + 0.15 * sin(t * 1.93 + b);
-    return mix(noise(d, 1).bp((t) => 520 + 380 * gust(t), 0.5).gain(gust), noise(d).bp((t) => 3600 + 1500 * gust(t), 0.6).gain((t) => 0.1 * gust(t) ** 2));
-  }) },
-  river: { target: 0.06, make: () => both(9, (d) => {
-    const drops = Clip.empty(d);
-    const c = mix(noise(d, 1).bp(620, 0.5).gain(0.9), noise(d).bp(2400, 0.7).gain((t) => 0.12 + 0.05 * sin(t * 3.1)), noise(d, 2).lp(220).gain(0.8));
-    for (let t = 0; t < d - 0.1; t += rnd(0.012, 0.07)) { // bubbles
-      const f = rnd(420, 1900);
-      const q = osc('sine', [f, f * rnd(1.15, 1.7)], rnd(0.02, 0.055)).perc(0.006, 0.05).gain(rnd(0.05, 0.4));
-      const s = floor(t * R);
-      for (let i = 0; i < q.d.length && s + i < drops.d.length; i++) drops.d[s + i] += q.d[i];
-    }
-    return mix(c, drops);
-  }) },
-  /** Crickets. */
-  night: { target: 0.035, make: () => both(11, (d) => {
-    const c = noise(d, 1).bp(420, 0.5).gain(0.25);
-    const all = [c];
-    for (let k = 0; k < 5; k++) {
-      const f = rnd(3900, 5200);
-      const [gap, rate, loud, ph] = [rnd(0.5, 1.5), rnd(26, 40), rnd(0.08, 0.3), rnd(1)];
-      all.push(osc('sine', f, d).gain((t) => { const x = (t + ph) % gap; const y = (x * rate) % 1; return x < gap * 0.45 && y < 0.5 ? loud * sin(y * TAU) ** 2 : 0; }));
-    }
-    return mix(all);
-  }) },
-  /** The land of Dusk: a deep breath that never ends, and glowing cracks. */
-  dusk: { target: 0.05, make: () => both(14, (d) => {
-    const [a, b] = [rnd(TAU), rnd(TAU)];
-    return mix(noise(d, 2).lp(190).gain(0.45), noise(d, 1).bp((t) => 340 + 170 * sin(t * 0.9 + b), 2.4).gain((t) => 0.45 + 0.35 * sin(t * 0.62 + a)), [82.4, 123.5, 164.8, 196].map((f, i) => osc('saw', (t) => f * (1 + 0.004 * sin(t * 0.7 + i + a)), d).lp(420, 1.2).gain((t) => (0.12 + 0.1 * sin(t * (0.45 + i * 0.13) + b + i * 2)) / (i + 1))), crackle(d, 3, 700, 3200).gain(0.5));
-  }) },
+  /** Morning: birds all around, a little wind in the trees. */
+  forest: { dur: 36, target: 0.05, make: (d) => blend(d, [circle('park-ambiences/park_ambience_birds', 150, d, { lo: 700 }), 1], [circle(`${FIELD}08_autumn_forest_morasko`, 62, d, { lo: 140, hi: 5000 }), 0.55]) },
+  river: { dur: 30, target: 0.06, make: (d) => blend(d, [circle(`${FIELD}02_river_high_flow`, 120, d, { lo: 90 }), 1], [circle('park-ambiences/park_ambience_river', 60, d, { lo: 600 }), 0.6]) },
+  /** Crickets by the water; the wind has gone to sleep. */
+  night: { dur: 34, target: 0.035, make: (d) => {
+    const crickets = circle(`${FIELD}09_night_river_crickets_frogs`, 62, d, { lo: 150 });
+    for (const c of crickets) c.tone(4600, 0.8, -0.6);
+    return blend(d, [crickets, 1], [circle(`${FIELD}03_coastal_rain_forest_night`, 190, d, { lo: 90, hi: 1800 }), 0.5]);
+  } },
+  /** The burnt land of the Dire: a hollow wind, and something far away that hums. */
+  dusk: { dur: 34, target: 0.05, make: (d) => blend(d, [circle('wind1/wind1', 12, d, { lo: 110 }), 1], [circle('4-atmospheric-ghostly-loops/atmosmoody__atmoseerie01.mp3', 2.1, d / 2, { lo: 80 }), 0.6], [circle('4-atmospheric-ghostly-loops/atmosmoody__atmoseerie03.mp3', 2.1, d / 2, { lo: 90, hi: 2400 }), 0.45]) },
 };
 
-/** One piece: { layer: [left, right], ... } */
+/** One piece: { layer: [left, right], ... } and how long one round takes */
 export function perform(name) {
   const p = PIECES[name];
-  const rate = p.rate ?? 32000;
-  const out = {};
+  const parts = {};
   Object.entries(p.layers).forEach(([k, write], i) => {
-    setup(name.length * 971 + i * 31 + name.charCodeAt(0), rate);
+    setup(name.length * 971 + i * 31 + name.charCodeAt(0));
     const s = new Stage(p.beats, p.bpm);
     write(s);
-    out[k] = s.done({ target: p.target * (k === 'tune' ? 0.8 : k === 'power' ? 1.05 : 1), loops: !p.once, ...(name === 'battle' ? { time: 1.7, wet: 0.26, low: 0.24, high: 0.04 } : name === 'night' ? { time: 3.4, wet: 0.45 } : {}) });
+    parts[k] = s.done({ target: p.target * (k === 'tune' ? 0.8 : k === 'power' ? 1.05 : 1), loops: !p.once, ...p.hall });
+    if (p.once) { // it is over when the last echo is
+      const end = Math.max(...parts[k].map(({ d }) => d.findLastIndex((v) => Math.abs(v) > 0.002))) / R;
+      parts[k].forEach((c) => c.cut(0, end).fade(0, 0.6));
+    }
   });
-  return { rate, parts: out };
+  return { parts, loop: p.once ? 0 : (p.beats * 60) / p.bpm };
 }
 
 export function place(name) {
-  const rate = 32000;
-  setup(name.length * 577 + name.charCodeAt(1), rate);
-  const ch = PLACES[name].make();
-  const k = PLACES[name].target / max(1e-6, average(ch));
-  return { rate, parts: { all: ch.map((c) => c.gain(k)) } };
+  setup(name.length * 577 + name.charCodeAt(1));
+  const { make, dur, target } = PLACES[name];
+  const ch = make(dur);
+  const k = target / max(1e-6, average(ch));
+  return { parts: { [name]: ch.map((c) => c.gain(k)) }, loop: dur };
 }

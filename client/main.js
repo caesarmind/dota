@@ -58,7 +58,7 @@ class Game {
   /** Prepare the picture, then everything that depends on it. */
   async start() {
     const fill = $('#loading .bar i');
-    this.sound = new Sound(this); // makes its sounds while the map is being built
+    this.sound = new Sound(this); // loads its sounds while the map is being built
     await this.chooseView((k) => { fill.style.width = `${Math.round(k * 100)}%`; });
     await document.fonts.ready;
     this.net = new Net(() => this.settings.name, this.handlers());
@@ -211,6 +211,7 @@ class Game {
       if (m.you >= 0) {
         this.hud.announce(`Fight for the ${TEAM_NAMES[m.team]}`, `You are ${HEROES[m.players[m.you].hero].name}`, 'big');
         this.sound.play('horn', null, { bus: 'news' });
+        this.sound.say('The battle begins', { drums: false, wait: 2300 });
         const { state } = this;
         setTimeout(() => { if (this.state === state) this.sound.talk(state.hero, 'start'); }, 4600);
       }
