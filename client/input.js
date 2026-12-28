@@ -1,5 +1,5 @@
 // Mouse and keyboard: turns clicks and key presses into orders, and drives the camera. Which key does what: keys.js
-import { F, K } from '/shared/constants.js';
+import { COMMANDS, F, K } from '/shared/constants.js';
 import { ABILITIES, abilityMaxLevel, requiredHeroLevel } from '/shared/heroes.js';
 import { ITEMS } from '/shared/items.js';
 import { FOUNTAINS } from '/shared/map.js';
@@ -34,7 +34,7 @@ export class Input {
     this.inside = false; // the mouse is over the battlefield, not over a panel
     this.keys = new Set(); // codes of the keys and buttons that are held down
     this.hover = null;
-    this.targeting = null; // null | { attack: true } | { slot, info }
+    this.targeting = null; // null | { attack: true } | { command: true } | { slot, info }
     this.preview = null; // ability hovered in the HUD
     this.rightHeld = 0;
     this.drag = null;
@@ -284,14 +284,21 @@ export class Input {
     if (e.button === 2) this.rightHeld = 0;
   }
 
+  /** Tell the bots of the team what to do, about what is closest to the hero. To choose something else, point at it: Alt + click. */
+  command(kind) {
+    this.targeting = null;
+    this.g.net.order('cmd', { c: kind });
+  }
+
   /** Left click on the battlefield or minimap. */
   leftClick(x, y, e, unit) {
     const { g } = this;
-    if (e.altKey) {
-      if (this.playing) g.net.order('ping', { x, y });
+    const t = this.targeting;
+    if (e.altKey || t?.command) {
+      this.targeting = null;
+      if (this.playing) g.net.order('ping', { x: Math.round(x), y: Math.round(y), id: unit?.id });
       return;
     }
-    const t = this.targeting;
     if (!t) {
       g.hud.inspect(unit && unit.kind !== K.RUNE ? unit : null);
       return;
@@ -378,6 +385,10 @@ export class Input {
   down(code, e) {
     const { g } = this;
     const { hud, net } = g;
+    if (this.targeting?.command && /^(Digit|Numpad)[1-6]$/.test(code)) {
+      this.command(COMMANDS[code.at(-1) - 1]);
+      return true;
+    }
     const action = keysOf(g.settings).action[code];
     if (!action || !g.state || g.controls.isOpen) return false;
     // what a spectator can do as well, and what goes on while the key is held
@@ -418,6 +429,7 @@ export class Input {
         case 'shop': hud.shop.toggle(); break;
         case 'courier': net.order('courier', {}); break;
         case 'glyph': net.order('glyph', {}); break;
+        case 'command': this.targeting = this.targeting?.command ? null : { command: true }; break;
         default:
       }
     }
@@ -527,7 +539,7 @@ export class Input {
 
     // cursor
     let cur = 'normal';
-    if (this.targeting) cur = this.targeting.attack || this.targeting.info.on === 'enemy' ? 'aim' : 'target';
+    if (this.targeting) cur = this.targeting.attack || this.targeting.info?.on === 'enemy' ? 'aim' : 'target';
     else if (this.hover && state.you >= 0 && this.hover.team !== state.team && this.hover.kind !== K.RUNE && !this.hover.has(F.INVULN)) cur = 'attack';
     if (cur !== this.cursor) {
       this.cursor = cur;

@@ -1,18 +1,24 @@
-// The parts of the client that run without a browser: 3D models, sounds, voices and music.
+// The parts of the client that run without a browser: 3D models, sounds, voices, music, the look of items and the minimap.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { register } from 'node:module';
-import { TEAM_NAMES } from '../shared/constants.js';
+import { RUNES } from '../shared/buffs.js';
+import { F, K, TEAM_NAMES, TILES } from '../shared/constants.js';
 import { ABILITIES, HEROES, HERO_IDS } from '../shared/heroes.js';
+import { ITEMS, ITEM_CATEGORIES, upgradesFrom } from '../shared/items.js';
 import { Figure, stepOf } from '../client/gl/figure.js';
 import { MAX_BONES, Pose, Skeleton, Solver } from '../client/gl/rig.js';
 import { GESTURE, STANCES } from '../client/gl/stances.js';
 import { OVERLAP, unpack } from '../client/sound/bank.js';
 import { LINES } from '../client/sound/lines.js';
+import { SHAPES } from '../tools/sculpt/items.js';
 import { script } from '../tools/sound/cast.js';
 import { CALLS, EFFECTS } from '../tools/sound/effects.js';
 import { PIECES, PLACES } from '../tools/sound/music.js';
+
+// browsers ask the server for /shared/...
+register(`data:text/javascript,export const resolve = (s, c, next) => next(s.startsWith('/shared/') ? '${new URL('../', import.meta.url)}' + s.slice(1) : s, c);`);
 
 const HEADER = 8;
 
@@ -183,6 +189,19 @@ test('the drake breathes with one head after the other, and what is cold comes f
   }
 });
 
+test('a hero who was turned into a toad is drawn without the lights of his own body', async () => {
+  const { Magic } = await import('../client/magic.js');
+  const { models } = readModels();
+  const sparks = new Proxy({}, { get: () => () => {} });
+  for (const id of HERO_IDS) for (const hexed of [false, true]) {
+    const fig = new Figure(models.find((m) => m.id === (hexed ? 'toad' : id)));
+    fig.update({ t: 1, walk: 0, move: 0 }, { x: 0, y: 0, z: 0, yaw: 0, scale: 1 });
+    const hero = { id: 1, type: id, kind: K.HERO, isHero: true, px: 0, py: 0, angle: 0, buffList: [], has: (f) => hexed && f === F.HEX, hasBuff: () => false };
+    const magic = new Magic({ state: { rt: 1000 } }, { dt: 1, sparks, land: { at: () => 0 } });
+    assert.doesNotThrow(() => magic.around(magic.view, hero, fig, 1), `${id}${hexed ? ' as a toad' : ''}`);
+  }
+});
+
 test('a weapon that is pushed into the ground lies down on it, whichever way it points', () => {
   const sk = new Skeleton([{ n: 'root', u: -1, p: [0, 0, 0] }, { n: 'weaponR', u: 0, p: [0, 60, 0] }]);
   const rel = [0, 0, 90];
@@ -260,8 +279,6 @@ test('music and surroundings: all layers of a piece are as long as one round, wi
 
 test('whatever the server shows or shoots has a picture in both views and a sound', async () => {
   const root = new URL('../', import.meta.url);
-  // browsers ask the server for /shared/...
-  register(`data:text/javascript,export const resolve = (s, c, next) => next(s.startsWith('/shared/') ? '${root}' + s.slice(1) : s, c);`);
   const { PICTURES } = await import('../client/fx.js');
   const { PICTURES3 } = await import('../client/magic.js');
   const { IMPACT } = await import('../client/audio.js');
@@ -300,4 +317,77 @@ test('whatever the server shows or shoots has a picture in both views and a soun
   const played = all(folder('client/'), /\bplay\((?:e, )?'([\w:]+)'/g);
   assert.ok(played.length > 50, 'the sounds were found in the source');
   assert.deepEqual(missing(played, Object.keys(EFFECTS)), [], 'sounds that nobody made');
+});
+
+test('items: every one has its picture, every category a colour, and what is made of others can be told from the rest', async () => {
+  const { itemBox, itemTile } = await import('../client/itempic.js');
+  const css = readFileSync(new URL('../client/style.css', import.meta.url), 'utf8');
+  const rims = [...css.matchAll(/^\.ware\.(\w+) \{ --mid: #\w{6}; --rim: (#\w{6})/gm)];
+  assert.deepEqual(rims.map((m) => m[1]).sort(), ITEM_CATEGORIES.map(([id]) => id).sort());
+  assert.equal(new Set(rims.map((m) => m[2])).size, ITEM_CATEGORIES.length);
+  assert.match(css, /^\.ware\.made::before \{/m);
+
+  const folder = new URL('../client/items/', import.meta.url);
+  const unused = new Set(readdirSync(folder));
+  const check = (it, look) => {
+    const file = itemTile(it, '', look).match(/src="\/client\/items\/(\w+\.png)"/)?.[1];
+    assert.ok(file && existsSync(new URL(file, folder)), `${it.name} ${look ?? ''} has no picture`);
+    assert.deepEqual([16, 20].map((at) => readFileSync(new URL(file, folder)).readUInt32BE(at)), [128, 128], file);
+    unused.delete(file);
+  };
+  for (const it of Object.values(ITEMS)) {
+    assert.equal(itemBox(it), `ware ${it.cat}${it.from ? ' made' : ''}`);
+    check(it);
+  }
+  for (const look of ['str', 'agi', 'int']) check(ITEMS.power_treads, look);
+  for (const look of ['0', '1', '2', '3', ...Object.keys(RUNES)]) check(ITEMS.bottle, look);
+  assert.deepEqual([...unused], ['tp.png'], 'pictures that nothing shows');
+  assert.deepEqual(Object.keys(SHAPES).filter((id) => !ITEMS[id]), [], 'shapes of items that do not exist');
+});
+
+test('upgrades are offered as soon as all their parts are there, and not before', () => {
+  const offered = (...owned) => upgradesFrom(owned).map((q) => [q.id, q.cost]);
+  assert.deepEqual(offered('ogre_axe'), []);
+  assert.deepEqual(offered('ogre_axe', 'belt'), [['ogre_blade', 600]]);
+  assert.deepEqual(offered('ogre_blade', 'swift_blade'), [['sange_yasha', 0]]);
+  assert.deepEqual(offered('ogre_axe', 'belt', 'swift_blade'), [['ogre_blade', 600], ['sange_yasha', 600]], 'also when a step in between is missing');
+  assert.deepEqual(offered('ultimate_orb', 'point_booster'), [], 'one of the two orbs is missing');
+  for (const it of Object.values(ITEMS)) if (it.from) assert.ok(offered(...it.from).some(([id, cost]) => id === it.id && cost === it.recipe), it.name);
+});
+
+test('the minimap shows creeps as circles, green or red, moves them with the battle and never draws them over heroes or towers', async () => {
+  const log = [];
+  /** A canvas that only writes down what is drawn. */
+  const canvas = (out = []) => {
+    const c = new Proxy({}, { get: (o, k) => o[k] ?? ((...a) => { out.push([k, a, o.fillStyle]); return { data: [], addColorStop() {} }; }), set: (o, k, v) => { o[k] = v; return true; } });
+    return { width: 480, height: 480, style: {}, getContext: () => c, addEventListener() {}, toDataURL: () => '' };
+  };
+  Object.assign(globalThis, { addEventListener() {}, Image: class { complete = true; }, Path2D: class {}, document: { createElement: () => canvas() } });
+  const { CREEP_COLOR, Minimap } = await import('../client/minimap.js');
+  const unit = (kind, team, px, py, o = {}) => ({ kind, team, px, py, type: 'melee', isHero: kind === K.HERO, has: () => false, pid: -1, ...o });
+  // everybody stands at the same place
+  const mine = unit(K.CREEP, 0, 5000, 5000);
+  const list = [unit(K.HERO, 0, 5000, 5000, { type: 'ryuken', pid: 0 }), unit(K.TOWER, 1, 5000, 5000), mine, unit(K.CREEP, 1, 5000, 5000), unit(K.HERO, 1, 5000, 5000, { type: 'elsyn', pid: 5 })];
+  const g = {
+    markers: [], input: {}, renderer: { terrain: {}, view: { x0: 0, x1: 1, y0: 0, y1: 1 } },
+    state: { you: 0, ents: new Map(list.map((e, i) => [i, e])), fogVersion: 0, fogTarget: new Uint8Array(TILES * TILES), relation: (e) => (e.pid === 0 ? 'self' : e.team === 0 ? 'ally' : 'enemy') },
+  };
+  const map = new Minimap(g, canvas(log));
+  const at = () => {
+    log.length = 0;
+    map.draw(1);
+    const dots = log.map(([k, a, fill], i) => ({ i, k, x: a[0], y: a[1], r: a[2], fill: log[i + 1]?.[2] ?? fill })).filter((d) => d.k === 'arc');
+    return { creep: (side) => dots.find((d) => d.fill === CREEP_COLOR[side]), first: (k, from = 0) => log.findIndex((q, i) => i >= from && q[0] === k) };
+  };
+  const before = at();
+  const [ally, enemy] = [before.creep('ally'), before.creep('enemy')];
+  assert.ok(ally && enemy && ally.fill !== enemy.fill);
+  assert.ok(ally.r >= 3 && ally.r <= 6, 'small, but not too small to see');
+  const g1 = parseInt(CREEP_COLOR.ally.slice(3, 5), 16);
+  assert.ok(g1 > parseInt(CREEP_COLOR.ally.slice(1, 3), 16) * 1.5 && g1 > parseInt(CREEP_COLOR.ally.slice(5, 7), 16) * 1.5, 'green');
+  const last = Math.max(ally.i, enemy.i);
+  assert.ok(before.first('fillRect') > last, 'towers come later');
+  assert.ok(before.first('clip') > last, 'and so do the faces of heroes');
+  mine.px = 6000;
+  assert.ok(at().creep('ally').x > ally.x + 40, 'the next picture shows where it is now');
 });

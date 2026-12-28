@@ -5,6 +5,9 @@ import { TAU, alpha, makeCanvas } from './draw.js';
 import { REL_COLOR } from './renderer.js';
 import { heroPortrait } from './sprites.js';
 
+/** Lane creeps: your own are green circles. The server only sends enemy creeps that your team can see. */
+export const CREEP_COLOR = { ally: '#5cf06a', enemy: '#ff5040' };
+
 export class Minimap {
   constructor(g, canvas) {
     this.g = g;
@@ -75,16 +78,21 @@ export class Minimap {
     }
     c.drawImage(this.fog, 0, 0, S, S);
 
+    // creeps lie at the bottom, so they never cover a tower or the face of a hero
     const heroes = [];
+    const rest = [];
     for (const e of state.ents.values()) {
+      if (e.isHero) heroes.push(e);
+      else if (e.kind === K.CREEP) this.dot(e.px * k, e.py * k, 4, CREEP_COLOR[state.relation(e)]);
+      else rest.push(e);
+    }
+    for (const e of rest) {
       const x = e.px * k;
       const y = e.py * k;
       const col = REL_COLOR[state.relation(e)];
-      if (e.isHero) heroes.push(e);
-      else if (e.kind === K.TOWER) this.box(x, y, 9, col, e.has(F.INVULN));
+      if (e.kind === K.TOWER) this.box(x, y, 9, col, e.has(F.INVULN));
       else if (e.kind === K.BARRACKS) this.box(x, y, 7, col, e.has(F.INVULN));
       else if (e.kind === K.ANCIENT) this.box(x, y, 16, col, false, true);
-      else if (e.kind === K.CREEP) this.dot(x, y, 2.3, col);
       else if (e.kind === K.NEUTRAL) this.dot(x, y, 2, '#c9a35a');
       else if (e.kind === K.BOSS) this.dot(x, y, 6, '#d08cff');
       else if (e.kind === K.RUNE) this.dot(x, y, 5, RUNES[e.type].color);

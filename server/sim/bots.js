@@ -1,8 +1,13 @@
 // Computer players.
 //
 // TeamMind looks at the whole map a few times per second and picks a common goal (farm the lanes,
-// group up and push, defend, kill the boss). Every BotBrain then decides what its own hero does:
-// go home, run away, fight, or work towards the team goal - and issues normal player orders.
+// group up and push, kill the boss), sends some of the team to defend what is under attack, and
+// listens to the players of the team (commands.js).
+// Every BotBrain then decides what its own hero does: go home, run away, fight, or work towards
+// its task - and issues normal player orders.
+//
+// Both stick to what they decided: it takes less to go on with something than to begin it, and enemies
+// who vanished in the fog a moment ago still count. Otherwise bots would change their mind all the time.
 import { F, K, LANES, LONG_AGO, UPHILL_MISS } from '../../shared/constants.js';
 import { HEROES } from '../../shared/heroes.js';
 import { ITEMS, missingFor } from '../../shared/items.js';
@@ -10,6 +15,7 @@ import { BOSS_PITS, FOUNTAINS, LANE_GEO } from '../../shared/map.js';
 import { clamp, segDist } from '../../shared/util.js';
 import { CAST_ORDER, ITEM_AI, SKILL_AI, firstInLine, trapSpot } from './botskills.js';
 import { armorMul, canAttack, uphill } from './combat.js';
+import { inForce, review } from './commands.js';
 import { buy, buyback, buybackCost, levelAbility, nearShop, sell } from './economy.js';
 import { canCastNow, giveOrder, validTarget } from './orders.js';
 
@@ -58,6 +64,12 @@ function power(w, u) {
 
 /** How much stronger an enemy is because of where the two stand: above 1 if we shoot up at it, below 1 if it shoots up at us. */
 const highGround = (u, e) => (uphill(u, e) ? 1.15 : uphill(e, u) ? 0.87 : 1);
+
+/** A tower fights along with its team: about as strong as a hero of level 5, but it cannot be hurt by who fights the heroes next to it. */
+function towerPower(b) {
+  const busy = b.target && !b.target.isHero ? 0.5 : 1; // with creeps
+  return Math.sqrt(1000 * (b.avgDamage / b.atkInterval)) * (b.states & F.GLYPH ? 2.5 : busy);
+}
 
 // --- shared helpers (also used for players who enable auto-buy / auto-skill) ---------------------------
 
@@ -125,10 +137,12 @@ export class TeamMind {
     this.brains = [];
     this.lanes = { top: {}, mid: {}, bot: {} };
     this.task = { type: 'lane', until: LANING_TIME };
-    this.ping = null; // { x, y, until } set by human team mates
+    this.alarm = null; // { type: 'defend', b, x, y, until }: a building of ours under attack
+    this.guards = new Set(); // who defends it, while the others go on with the task
+    this.command = null; // what a player told the bots, see commands.js
     this.next = LONG_AGO;
     this.assignAt = -999;
-    this.seen = new Map();
+    this.seen = new Map(); // enemy heroes and illusions, where and when they were seen last
   }
 
   /** Lane coordinate as seen from our own base. */
@@ -140,10 +154,29 @@ export class TeamMind {
     if (w.time < this.next) return;
     this.next = w.time + 0.4;
     for (const lane of LANES) this.scanLane(lane);
-    for (const e of w.heroes) if (e.team !== this.team && !e.dead && w.vision.canSee(this.team, e)) this.seen.set(e, { x: e.x, y: e.y, t: w.time });
+    for (const e of w.units) if (e.heroic && e.team !== this.team && !e.dead && w.vision.canSee(this.team, e)) this.seen.set(e, { x: e.x, y: e.y, t: w.time });
+    for (const e of this.seen.keys()) if (e.illusion && e.dead) this.seen.delete(e);
     if (w.time < LANING_TIME && w.time > this.assignAt + 8) this.assignLanes();
+    this.watchBuildings();
     this.chooseTask();
+    review(this);
     this.useGlyph();
+  }
+
+  /** The command of a player that is in force, and how many follow it, for the client. */
+  orders() {
+    const c = this.command;
+    return c ? [c.kind, this.brains.filter((b) => b.task === c && !b.h.dead && !b.recovering).length] : 0;
+  }
+
+  /** What this bot is there for at the moment: { type, lane?, ... } */
+  taskFor(b) { return inForce(this) ?? (this.guards.has(b) ? this.alarm : this.task); }
+
+  /** Enemy heroes within `r` of a place, as far as this team knows: they were seen there during the last seconds. */
+  foesAt(x, y, r, seconds = 5) {
+    const out = [];
+    for (const [e, s] of this.seen) if (!e.dead && !e.illusion && this.w.time - s.t < seconds && Math.hypot(s.x - x, s.y - y) < r) out.push(e);
+    return out;
   }
 
   scanLane(lane) {
@@ -226,29 +259,39 @@ export class TeamMind {
     }
   }
 
-  strength(team) {
-    return this.w.heroes.reduce((s, h) => s + (h.team === team && !h.dead ? power(this.w, h) : 0), 0);
+  power(heroes) { return heroes.reduce((s, h) => s + power(this.w, h), 0); }
+
+  /** Send as many as it takes to a building that is under attack. The others go on with what they do. */
+  watchBuildings() {
+    const { w, team, guards } = this;
+    let worst = null;
+    for (const b of w.buildings) {
+      if (b.team !== team || b.dead || b.kind === K.FOUNTAIN || w.time - b.lastHit > 4) continue;
+      const near = this.foesAt(b.x, b.y, 1300, 3).length;
+      const weight = b.kind === K.ANCIENT ? 5 : b.kind === K.BARRACKS ? 3 : b.tier;
+      if (near >= (weight >= 3 ? 1 : 2) && (weight >= 2 || w.time > 300) && (!worst || weight > worst.weight)) worst = { b, weight, near };
+    }
+    const { alarm } = this;
+    if (worst && (!alarm || worst.b === alarm.b || worst.weight > alarm.weight || alarm.b.dead)) {
+      this.alarm = { type: 'defend', ...worst, x: worst.b.x, y: worst.b.y, until: w.time + 7 };
+    } else if (alarm && (alarm.b.dead || w.time > alarm.until)) this.alarm = null;
+    if (!this.alarm) {
+      guards.clear();
+      return;
+    }
+    const { near, weight, x, y } = this.alarm;
+    const there = w.heroes.filter((h) => h.team === team && !h.dead && !h.player.brain && Math.hypot(h.x - x, h.y - y) < 1500).length;
+    const need = weight >= 4 ? 5 : near + (weight >= 3 ? 2 : 1) - there;
+    // whoever is on the way already stays with it
+    const way = (b) => Math.hypot(b.h.x - x, b.h.y - y) - (guards.has(b) ? 2500 : 0) - (b.h.tp.ready(w, b.h) ? 1500 : 0);
+    const able = this.brains.filter((b) => !b.h.dead && !b.recovering).sort((p, q) => way(p) - way(q));
+    this.guards = new Set(able.slice(0, Math.max(0, need)));
   }
 
   chooseTask() {
     const { w, team } = this;
-    if (this.ping && w.time > this.ping.until) this.ping = null;
     const alive = w.heroes.filter((h) => h.team === team && !h.dead);
     const foes = w.heroes.filter((h) => h.team !== team && !h.dead);
-
-    // someone is knocking on our inner buildings
-    let threat = null;
-    for (const b of w.buildings) {
-      if (b.team !== team || b.dead || b.kind === K.FOUNTAIN || w.time - b.lastHit > 4) continue;
-      const near = foes.filter((e) => D(e, b) < 1300 && w.vision.canSee(team, e)).length;
-      const weight = b.kind === K.ANCIENT ? 5 : b.kind === K.BARRACKS ? 3 : b.tier;
-      if (near >= (weight >= 3 ? 1 : 2) && (!threat || weight > threat.weight)) threat = { b, weight, near };
-    }
-    if (threat && (threat.weight >= 2 || w.time > 300)) {
-      const lane = LANES.includes(threat.b.lane) ? threat.b.lane : LANES.reduce((m, l) => (this.lanes[l].enemy < this.lanes[m].enemy ? l : m));
-      this.task = { type: 'defend', lane, b: threat.b, until: w.time + 6 };
-      return;
-    }
     const towersDown = w.buildings.filter((b) => b.dead && b.kind === K.TOWER).length;
     if (w.time < LANING_TIME && towersDown < 4 && this.task.type === 'lane') return;
     if (w.time < this.task.until && !(this.task.type === 'boss' && !w.boss)) {
@@ -256,8 +299,8 @@ export class TeamMind {
       if (this.task.type === 'push' && alive.length <= foes.length - 2) this.task = { type: 'lane', until: w.time + 15 };
       return;
     }
-    const mine = this.strength(team);
-    const theirs = this.strength(1 - team) + 1;
+    const mine = this.power(alive);
+    const theirs = this.power(foes) + 1;
     const healthy = alive.filter((h) => h.hp > h.maxHp * 0.6).length;
     const was = this.task.type;
     if (was !== 'boss' && w.boss && w.time > 660 && healthy >= 4 && mine > theirs * 1.25 && w.rng() < 0.35) {
@@ -285,13 +328,19 @@ export class TeamMind {
     return best;
   }
 
+  /**
+   * While buildings are fortified, towers shoot at everybody in their reach, and losing a tower makes it possible again at once:
+   * against a group it pays early. Players decide themselves, bots of their team only step in when a building is about to fall.
+   */
   useGlyph() {
     const { w, team } = this;
     if (w.time < w.glyphAt[team]) return;
+    const player = w.heroes.some((h) => h.team === team && !h.player.brain);
     for (const b of w.buildings) {
-      if (b.team !== team || b.dead || b.kind === K.FOUNTAIN || b.hp > b.maxHp * 0.3 || w.time - b.lastHit > 1) continue;
-      if (b.kind === K.TOWER && b.tier < 2) continue;
-      if (w.heroes.filter((h) => h.team !== team && !h.dead && D(h, b) < 1000).length >= 2) {
+      if (b.team !== team || b.dead || b.kind === K.FOUNTAIN || w.time - b.lastHit > 1) continue;
+      const near = w.heroes.filter((h) => h.team !== team && !h.dead && D(h, b) < 1000);
+      const crowd = b.kind === K.TOWER && near.filter((h) => D(h, b) < TOWER_REACH).length >= 3;
+      if (near.length >= 2 && b.hp < b.maxHp * (player ? 0.12 : crowd ? 0.55 : 0.3)) {
         w.glyph(team);
         return;
       }
@@ -311,7 +360,13 @@ export class BotBrain {
     this.mind.brains.push(this);
     this.lane = null;
     this.target = null;
-    this.mode = 'idle';
+    this.mode = 'idle'; // what the hero does right now, see botskills.js
+    this.stance = 'idle'; // what it decided to do, since when, and what it was before
+    this.since = LONG_AGO;
+    this.before = 'idle';
+    this.shyUntil = LONG_AGO; // stays away from enemy towers
+    this.refuge = null; // where it retreats to
+    this.task = this.mind.task;
     this.recovering = false;
     this.next = w.time + w.rng() * 0.5;
     this.nextShop = LONG_AGO;
@@ -319,7 +374,9 @@ export class BotBrain {
     this.side = (player.id % 5) - 2;
     this.pushing = false;
     this.sieging = false;
+    this.waiting = false; // for the others, before it goes on
     this.foes = [];
+    this.hidden = []; // enemies who must be near, but cannot be seen
     this.mates = [];
     this.hpPct = 1;
     this.manaPct = 1;
@@ -349,6 +406,7 @@ export class BotBrain {
     if (h.dead) {
       this.target = null;
       this.recovering = false;
+      this.stance = 'idle';
       this.considerBuyback();
       return;
     }
@@ -360,8 +418,15 @@ export class BotBrain {
       return;
     }
     if (this.dodge()) return;
+    this.task = this.mind.taskFor(this);
     this.mode = this.decide();
-    this.pushing = this.mode === 'push' || (this.mind.task.type !== 'lane' && this.mode !== 'fight') || h.level >= 8;
+    if (this.mode !== this.stance) {
+      this.before = this.stance;
+      this.stance = this.mode;
+      this.since = w.time;
+    }
+    if (this.mode === 'backoff') this.shyUntil = w.time + 4; // let the creeps go first
+    this.pushing = (this.task.type !== 'lane' && this.mode !== 'fight') || h.level >= 8;
     this.sieging = false;
     if (this.useItems()) return;
     switch (this.mode) {
@@ -380,9 +445,14 @@ export class BotBrain {
     this.hpPct = h.hp / h.maxHp;
     this.manaPct = h.maxMana ? h.mana / h.maxMana : 1;
     this.foes = w.units.filter((e) => e.heroic && this.visibleFoe(e) && D(e, h) < 1500).sort((a, b) => D(a, h) - D(b, h));
+    this.hidden = this.mind.foesAt(h.x, h.y, 1100, 3).filter((e) => !this.visibleFoe(e));
     this.mates = w.heroes.filter((m) => m !== h && m.team === h.team && !m.dead && D(m, h) < 1250);
+    // a player close by: his fights are ours
+    const lead = this.mates.find((m) => !m.player.brain);
+    this.helping = lead ? lead.order?.t ?? lead.autoTarget : null;
     this.chaser = this.foes.find((e) => D(e, h) < 1000 && !e.stunned) ?? null;
     this.towerOnMe = w.buildings.some((b) => !b.dead && b.target === h && b.team !== h.team);
+    this.nearFort = this.fortified(h.x, h.y, 40);
   }
 
   visibleFoe(e) { return !e.dead && e.team !== this.h.team && this.w.vision.canSee(this.h.team, e); }
@@ -405,6 +475,11 @@ export class BotBrain {
   underTower(x, y, margin = 30) {
     return this.w.buildings.some((b) => !b.dead && b.team !== this.h.team && (b.kind === K.TOWER || b.kind === K.FOUNTAIN)
       && Math.hypot(b.x - x, b.y - y) < (b.kind === K.TOWER ? TOWER_REACH : 1300) + margin);
+  }
+
+  /** Is this in the reach of a tower that shoots at everybody? */
+  fortified(x, y, margin = 0) {
+    return this.w.buildings.some((b) => b.states & F.GLYPH && b.kind === K.TOWER && !b.dead && b.team !== this.h.team && Math.hypot(b.x - x, b.y - y) < TOWER_REACH + margin);
   }
 
   lineBlocked(x0, y0, x1, y1, half, ignore) { return firstInLine(this.w, this.h, x0, y0, x1, y1, half, ignore) !== null; }
@@ -504,32 +579,50 @@ export class BotBrain {
   // --- decisions ---------------------------------------------------------------------------------------------
 
   decide() {
-    const { w, h, foes, mates, diff } = this;
+    const { w, h, foes, mates, diff, stance } = this;
     const tanky = h.maxHp > 1500 || h.attr.primary === 'str';
     const farFromBase = D(h, FOUNTAINS[h.team]) > 2500;
     if (this.recovering && ((this.hpPct > 0.9 && this.manaPct > 0.7) || (farFromBase && this.hpPct > 0.75 && this.manaPct > 0.35))) this.recovering = false;
 
-    const close = foes.filter((e) => D(e, h) < 1000);
+    const running = stance === 'retreat';
+    const close = foes.filter((e) => D(e, h) < (running ? 1300 : 1000));
     const mine = power(w, h) + mates.reduce((s, m) => s + (D(m, h) < 950 && m.hp > m.maxHp * 0.25 ? power(w, m) * 0.9 : 0), 0);
-    const theirs = close.reduce((s, e) => s + power(w, e) * (e.stunned || e.has(F.HEX) ? 0.6 : 1) * highGround(h, e), 0);
-    this.ratio = theirs > 0 ? mine / theirs : 9;
+    const theirs = close.reduce((s, e) => s + power(w, e) * (e.stunned || e.has(F.HEX) ? 0.6 : 1) * highGround(h, e), 0) + this.hidden.reduce((s, e) => s + power(w, e) * 0.7, 0);
+    const tower = (ours) => {
+      const b = w.buildings.find((q) => q.kind === K.TOWER && !q.dead && (q.team === h.team) === ours && D(q, h) < TOWER_REACH + 80);
+      return b ? towerPower(b) : 0;
+    };
+    this.ratio = theirs > 0 ? (mine + tower(true)) / (theirs + tower(false)) : 9;
 
     const t = this.pickTarget();
-    this.target = t;
     const finish = t && this.canFinish(t);
     const low = tanky ? 0.32 : 0.4;
     if (!this.recovering && !finish) {
       if (this.hpPct < low) this.recovering = true;
       else if (!close.length && this.calm(5) && farFromBase && this.manaPct < 0.12 && this.hpPct < 0.6) this.recovering = true;
     }
+    const last = this.target;
+    this.target = t;
     if (this.recovering && !finish) return 'recover';
-    if (this.towerOnMe && !(t && this.mayDive(t)) && !(this.mind.task.type !== 'lane' && this.hpPct > 0.55 && mates.length >= 2)) return 'backoff';
-    if (close.length && this.ratio < 0.78 / diff.courage && !finish && !this.nearHome()) return 'retreat';
+    if (this.task.type === 'retreat' && !finish && this.distTo(this.shelter(true)) > 500) return close.length ? 'retreat' : 'objective';
+    const together = this.task.type !== 'lane' && this.hpPct > 0.55 && mates.length >= 2;
+    if ((this.towerOnMe || (stance === 'backoff' && this.underTower(h.x, h.y, 60))) && !(t && this.mayDive(t)) && !together) return 'backoff';
+    if (this.nearFort && !finish) return 'backoff';
+    if (!finish && !this.nearHome()) {
+      if (close.length && this.ratio < (running ? 1.1 : 0.78) / diff.courage) return 'retreat';
+      if (running && w.time - this.since < 1.5) return 'retreat';
+    }
+    const laning = this.task.type === 'lane' && w.time < LANING_TIME;
+    const wanted = t && (t === this.helping || t === this.task.t); // by a player
+    const fresh = w.time - this.since < 2;
+    const engage = ((laning && !wanted ? 1.5 : 1.15) / diff.courage) * (stance === 'fight' ? (fresh ? 0.6 : 0.72) : wanted ? 0.8 : 1);
     if (t) {
-      const laning = this.mind.task.type === 'lane' && w.time < LANING_TIME;
-      const engage = (laning ? 1.5 : 1.15) / diff.courage;
       const provoked = w.time - h.lastHeroHit < 1.5 && this.ratio > 0.85;
-      if (finish || this.ratio > engage || provoked || this.nearHome()) return 'fight';
+      const again = fresh && stance !== 'fight' && this.before === 'fight'; // it was given up only a moment ago
+      if (finish || provoked || this.nearHome() || (this.ratio > engage && !again)) return 'fight';
+    } else if (stance === 'fight' && last && this.hidden.includes(last) && this.ratio > engage && w.time - this.mind.seen.get(last).t < 1.5) {
+      this.target = last; // gone behind a tree: follow him for a moment
+      return 'fight';
     }
     return 'objective';
   }
@@ -538,15 +631,18 @@ export class BotBrain {
   nearHome() { return D(this.h, FOUNTAINS[this.h.team]) < 1900; }
 
   pickTarget() {
-    const { h } = this;
+    const { h, task } = this;
     let best = null;
     let bestScore = -Infinity;
     for (const e of this.foes) {
       const d = D(e, h);
-      if (d > 1150 || e.invuln || e.has(F.AIR)) continue;
+      const current = e === this.target && this.stance === 'fight';
+      if (d > (current ? 1350 : 1150) || e.invuln || e.has(F.AIR)) continue;
       if (this.underTower(e.x, e.y) && !this.mayDive(e)) continue;
+      // a player wants us somewhere else: only who attacks us or is there matters
+      if (task.p && this.calm(2) && e !== task.t && Math.hypot(e.x - task.x, e.y - task.y) > 1500) continue;
       const ehp = e.hp / armorMul(e.armor) + (e.physImmune ? 3000 : 0);
-      const score = 900 / (ehp + 250) + (1 - d / 1200) * 0.9 + (e === this.target ? 0.2 : 0) + (e.stunned || e.has(F.ROOT | F.HEX) ? 0.25 : 0);
+      const score = 900 / (ehp + 250) + (1 - d / 1200) * 0.9 + (current ? 0.35 : 0) + (e === task.t ? 1 : e === this.helping ? 0.4 : 0) + (e.stunned || e.has(F.ROOT | F.HEX) ? 0.25 : 0);
       if (score > bestScore) {
         bestScore = score;
         best = e;
@@ -577,9 +673,10 @@ export class BotBrain {
   }
 
   mayDive(t) {
-    if (this.distTo(t) > 800 || D(t, FOUNTAINS[1 - this.h.team]) < 1500) return false;
-    if (this.mates.length >= 2 && this.hpPct > 0.55 && this.ratio > 1.3) return true;
-    return this.hpPct > 0.5 && t.hp < this.burstOn(t, 1.6) * 0.8 && this.h.level >= 4;
+    const k = t === this.target && this.stance === 'fight' && this.underTower(this.h.x, this.h.y) ? 0.8 : 1; // in the middle of it already
+    if (this.distTo(t) > 800 / k || D(t, FOUNTAINS[1 - this.h.team]) < 1500 || this.fortified(t.x, t.y)) return false;
+    if (this.mates.length >= 2 && this.hpPct > 0.55 * k && this.ratio > 1.3 * k) return true;
+    return this.hpPct > 0.5 * k && t.hp < (this.burstOn(t, 1.6) * 0.8) / k && this.h.level >= 4;
   }
 
   considerBuyback() {
@@ -710,22 +807,30 @@ export class BotBrain {
     this.go(f.x + (h.team === 0 ? 150 : -150), f.y + (h.team === 0 ? -150 : 150));
   }
 
-  retreat() {
-    if (this.useSkills()) return;
+  /** The closest friendly tower on the way home, otherwise the fountain. Who is to `stay` there is not sent on to the next one. */
+  shelter(stay = false) {
+    if (stay && this.refuge && !this.refuge.dead && this.distTo(this.refuge) < 700) return this.refuge;
     const f = FOUNTAINS[this.h.team];
-    // run to the closest friendly tower that is on the way home
-    let goal = f;
-    let best = Infinity;
     const home = D(this.h, f);
+    let best = f;
+    let bd = Infinity;
     for (const b of this.w.buildings) {
       if (b.dead || b.team !== this.h.team || b.kind !== K.TOWER || D(b, f) > home - 250) continue;
       const d = this.distTo(b);
-      if (d < best) {
-        best = d;
-        goal = b;
+      if (d < bd) {
+        bd = d;
+        best = b;
       }
     }
-    if (goal === f || best > 260) {
+    this.refuge = best;
+    return best;
+  }
+
+  retreat() {
+    if (this.useSkills()) return;
+    const f = FOUNTAINS[this.h.team];
+    const goal = this.shelter();
+    if (goal === f || this.distTo(goal) > 260) {
       const a = Math.atan2(f.y - goal.y, f.x - goal.x);
       this.go(goal.x + Math.cos(a) * 160, goal.y + Math.sin(a) * 160);
     } else this.go(f.x, f.y);
@@ -733,7 +838,7 @@ export class BotBrain {
 
   backoff() {
     const { w, h } = this;
-    const b = w.buildings.find((q) => !q.dead && q.target === h) ?? null;
+    const b = w.buildings.find((q) => !q.dead && q.target === h) ?? w.buildings.find((q) => !q.dead && q.team !== h.team && q.kind === K.TOWER && D(q, h) < TOWER_REACH + 100);
     if (!b) return;
     const f = FOUNTAINS[h.team];
     const away = Math.atan2(h.y - b.y, h.x - b.x);
@@ -748,6 +853,11 @@ export class BotBrain {
     const { w, h } = this;
     const t = this.target;
     if (!t) return;
+    if (!this.visibleFoe(t)) {
+      const last = this.mind.seen.get(t);
+      this.go(last.x, last.y);
+      return;
+    }
     if (this.useSkills()) return;
     const d = this.distTo(t) - t.radius - h.radius;
     const wait = h.nextAttack - w.time;
@@ -777,13 +887,14 @@ export class BotBrain {
   // --- objectives --------------------------------------------------------------------------------------------------
 
   objective() {
-    const { w, mind } = this;
-    if (mind.ping && !mind.ping.done?.has(this) && this.distTo(mind.ping) < 7000) {
-      if (this.distTo(mind.ping) < 350) (mind.ping.done ??= new Set()).add(this);
-      else {
-        this.travel(mind.ping.x, mind.ping.y);
-        return;
-      }
+    const { w, task } = this;
+    switch (task.type) {
+      case 'retreat': this.wait(this.shelter(true)); return;
+      case 'hunt': this.hunt(task); return;
+      case 'follow': if (this.assist()) return; // falls through
+      case 'gather': this.wait(task); return;
+      case 'defend': this.guard(task); return;
+      default:
     }
     if (this.grabRune()) return;
     const trap = trapSpot(this);
@@ -791,13 +902,43 @@ export class BotBrain {
       this.cast(trap.ab, { x: trap.x, y: trap.y });
       return;
     }
-    const { task } = mind;
+    if (this.helping?.isBuilding && this.assist()) return;
     if (task.type === 'boss' && w.boss) {
       this.goBoss();
       return;
     }
     if (task.type === 'lane' && w.time > LANING_TIME * 0.6 && this.farmJungle()) return;
-    this.playLane(task.lane ?? this.farmLane());
+    this.playLane(task.lane ?? this.farmLane(), task.b);
+  }
+
+  /** Go to a place or a player and stay there. */
+  wait({ x, y }) {
+    const { w, h } = this;
+    // everybody at another side
+    const a = Math.atan2(FOUNTAINS[h.team].y - y, FOUNTAINS[h.team].x - x) + this.side * 0.7;
+    if (Math.hypot(x - h.x, y - h.y) > 380) this.travel(x + Math.cos(a) * 230, y + Math.sin(a) * 230);
+    else if (!this.lastHit() && !this.harass() && h.order?.type === 'attack') giveOrder(w, h, { type: 'stop' });
+  }
+
+  /** Attack what the player next to us attacks: a building, a monster or Roshan. Creeps are his, see lastHit(). */
+  assist() {
+    const { w, h, helping: t } = this;
+    if (!t || t.heroic || t.kind === K.CREEP || !canAttack(w, h, t) || this.distTo(t) > 1300 || this.hpPct < 0.45) return false;
+    if (t.kind === K.TOWER && (t.target === h || t.states & F.GLYPH)) return false;
+    this.mode = 'push';
+    this.sieging = t.isBuilding;
+    if (!this.useSkills()) this.hit(t);
+    return true;
+  }
+
+  /** Go after the enemy hero that a player pointed at, but not alone to the tower he stands at. */
+  hunt({ x, y }) {
+    const { h } = this;
+    if (!this.underTower(x, y) || (this.mates.length > 1 && this.hpPct > 0.6)) this.travel(x, y);
+    else {
+      const a = Math.atan2(h.y - y, h.x - x);
+      this.go(x + Math.cos(a) * 1000, y + Math.sin(a) * 1000);
+    }
   }
 
   /** During farming phases, spread over the lanes. */
@@ -811,7 +952,7 @@ export class BotBrain {
         const i = mind.lanes[lane];
         const taken = mind.brains.filter((b) => b !== this && !b.h.dead && b.lane === lane).length;
         const [x, y] = mind.at(lane, Math.max(0, i.enemy - 200));
-        const score = -taken * 1.6 - this.distTo({ x, y }) / 4000 + (i.enemy < i.ownQ + 600 ? 1.2 : 0) + w.rng() * 0.5;
+        const score = -taken * 1.6 - this.distTo({ x, y }) / 4000 + (i.enemy < i.ownQ + 600 ? 1.2 : 0) + (lane === this.lane ? 0.5 : 0) + w.rng() * 0.5;
         if (score > bestScore) {
           bestScore = score;
           this.lane = lane;
@@ -849,13 +990,13 @@ export class BotBrain {
     this.go(x, y);
   }
 
-  playLane(lane) {
+  /** Go with our creeps, or up to a certain building. */
+  playLane(lane, goal) {
     const { w, h, mind } = this;
     const info = mind.lanes[lane];
     const geo = LANE_GEO[lane];
     const pr = geo.project(h.x, h.y);
     const myQ = mind.q(lane, pr.s);
-    const defend = mind.task.type === 'defend';
     const contact = info.ally >= 0 && info.enemy - info.ally < 750;
     const gap = h.melee ? 150 : Math.min(h.range * 0.8, 520);
 
@@ -866,12 +1007,13 @@ export class BotBrain {
     else stand = info.ownQ - 160;
 
     // buildings
-    const foe = info.next;
-    if (foe && !defend) {
+    const foe = goal && !goal.dead ? goal : info.next;
+    const foeQ = foe === info.next ? info.nextQ : foe?.s === undefined ? geo.length + 400 : mind.q(lane, foe.s);
+    if (foe) {
       const cover = w.units.filter((c) => c.kind === K.CREEP && !c.dead && c.team === h.team && D(c, foe) < TOWER_REACH).length;
       const dB = this.distTo(foe) - foe.radius - h.radius;
-      const safe = this.ratio > 1.15 || !this.foes.length;
-      const strong = cover >= 2 || (cover >= 1 && foe.hp < foe.maxHp * 0.25) || (this.mates.length >= 3 && cover >= 1);
+      const safe = this.ratio > 0.9 || !this.foes.length;
+      const strong = !(foe.states & F.GLYPH) && w.time > this.shyUntil && (cover >= 2 || (cover >= 1 && foe.hp < foe.maxHp * 0.25) || (this.mates.length >= 3 && cover >= 1));
       if (strong && safe && this.hpPct > 0.4 && dB < 1100 && canAttack(w, h, foe) && foe.target !== h) {
         const creepClose = this.creepsNear(h.x, h.y, h.range + 150).length;
         if (creepClose < 3 || foe.hp < foe.maxHp * 0.3 || this.mates.length >= 2) {
@@ -881,10 +1023,12 @@ export class BotBrain {
           return;
         }
       }
-      if (foe.kind === K.TOWER && !(strong && safe)) stand = Math.min(stand, info.nextQ - TOWER_REACH - 190);
-      else if (foe.kind !== K.TOWER && cover === 0) stand = Math.min(stand, info.nextQ - 700);
+      const edge = foe.kind === K.TOWER ? foeQ - TOWER_REACH - 190 : foeQ - 700;
+      // attacking as a group: hold the ground that was won until the next creeps come, instead of going back to meet them
+      if (this.task.type === 'push' && !contact && this.mates.length && this.hpPct > 0.5) stand = Math.max(stand, Math.min(myQ, edge));
+      if (foe.kind === K.TOWER ? !(strong && safe) : cover === 0) stand = Math.min(stand, edge);
     }
-    stand = clamp(stand, 0, geo.length);
+    stand = clamp(this.careful(lane, stand, info), 0, geo.length);
     const [cx, cy] = mind.at(lane, stand);
     const [ax, ay] = mind.at(lane, Math.min(geo.length, stand + 60));
     const a = Math.atan2(ay - cy, ax - cx);
@@ -899,7 +1043,7 @@ export class BotBrain {
     }
     if (this.lastHit()) return;
     if (this.harass()) return;
-    if (this.pushing || defend || info.enemies > info.allies + 1) {
+    if (this.pushing || info.enemies > info.allies + 1) {
       const c = this.creepsNear(h.x, h.y, h.range + 260).sort((p, q) => p.hp - q.hp)[0];
       if (c && !this.underTowerAlone(c)) {
         this.mode = 'push';
@@ -911,17 +1055,51 @@ export class BotBrain {
     if (d > 90) this.go(x, y);
     else if (h.order?.type === 'move') giveOrder(w, h, { type: 'stop' });
     // step out of a tower's range even when the stand point is reached
-    if (myQ > info.nextQ - TOWER_REACH - 120 && foe?.kind === K.TOWER && stand < myQ - 100) this.go(x, y);
+    if (myQ > foeQ - TOWER_REACH - 120 && foe?.kind === K.TOWER && stand < myQ - 100) this.go(x, y);
   }
 
+  /** Too many enemies at the front: wait further back until enough of us are there. */
+  careful(lane, stand, info) {
+    const { w, h, mind } = this;
+    const [x, y] = mind.at(lane, clamp(stand, 0, LANE_GEO[lane].length));
+    const theirs = mind.power(mind.foesAt(x, y, 1500, 6));
+    const ours = power(w, h) + mind.power(this.mates.filter((m) => m.hp > m.maxHp * 0.35));
+    this.waiting = theirs > ours * this.diff.courage * (this.waiting ? 0.95 : 1.25);
+    return this.waiting ? Math.min(stand, Math.max(info.ownQ - 150, stand - 900)) : stand;
+  }
+
+  /** Stay at a place and kill what comes close. */
+  guard({ x, y }) {
+    const { h } = this;
+    const d = Math.hypot(x - h.x, y - h.y);
+    if (d > 1500) {
+      this.travel(x, y);
+      return;
+    }
+    if (this.lastHit() || this.harass()) return;
+    const c = this.creepsNear(x, y, 1000).sort((p, q) => this.distTo(p) - this.distTo(q))[0];
+    if (c && !this.underTowerAlone(c)) {
+      this.mode = 'push';
+      if (!this.useSkills()) this.hit(c);
+      return;
+    }
+    // on the side of our base, spread out a little
+    const f = FOUNTAINS[h.team];
+    const a = Math.atan2(f.y - y, f.x - x) + this.side * 0.5;
+    if (d > 330) this.go(x + Math.cos(a) * 220, y + Math.sin(a) * 220);
+  }
+
+  /** Would the tower shoot at us if we went for this creep? */
   underTowerAlone(c) {
-    return this.underTower(c.x, c.y, -60) && !this.w.units.some((u) => u.kind === K.CREEP && !u.dead && u.team === this.h.team && D(u, c) < 500);
+    if (!this.underTower(c.x, c.y, -60)) return false;
+    if (this.fortified(c.x, c.y)) return this.distTo(c) > this.h.range + this.h.radius + c.radius; // from outside it is all right
+    return !this.w.units.some((u) => u.kind === K.CREEP && !u.dead && u.team === this.h.team && D(u, c) < 500);
   }
 
-  /** Kill creeps that happen to be right next to the road. */
+  /** Kill creeps that happen to be right next to the road. Monsters of the jungle give up when they are ignored. */
   travelCreeps() {
-    const c = this.creepsNear(this.h.x, this.h.y, this.h.range + 150)[0];
-    if (!c || this.foes.length || this.underTowerAlone(c)) return false;
+    const c = this.creepsNear(this.h.x, this.h.y, this.h.range + 150).find((q) => q.kind === K.CREEP);
+    if (!c || this.task.p || this.foes.length || this.underTowerAlone(c)) return false;
     this.hit(c);
     return true;
   }
@@ -939,7 +1117,7 @@ export class BotBrain {
       if (c.kind !== K.CREEP || c.dead) continue;
       const own = c.team === h.team;
       const d = this.distTo(c) - c.radius;
-      if (d > reach + 330 || (own && c.hp > c.maxHp * 0.5) || !canAttack(w, h, c)) continue;
+      if (d > reach + 330 || (own && c.hp > c.maxHp * 0.5) || c === this.helping || !canAttack(w, h, c)) continue; // what a player next to us attacks is his
       const eta = h.atkPoint + 0.08 + Math.max(0, h.nextAttack - w.time) + Math.max(0, d - reach) / Math.max(150, h.ms) + (h.melee ? 0 : Math.min(d, reach) / h.base.projSpeed);
       const left = c.hp - this.incoming(c) * eta * diff.lastHit;
       const dmg = (h.dmgMin + h.bonusDmg + h.creepDmg) * armorMul(c.armor) * (c.type === 'siege' ? 0.6 : 1) * (diff.lastHit < 1 ? 0.8 + w.rng() * 0.6 * (1.4 - diff.lastHit) : 0.98);

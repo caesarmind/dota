@@ -189,7 +189,8 @@ sequenceDiagram
 | `swap` | `a`, `b` | Swap two slots |
 | `courier`, `glyph`, `buyback` | | Send the courier, fortify the buildings, return at once for gold |
 | `opt` | `o`, `v` | Switch help on or off: `attack`, `buy`, `skill`, `courier` |
-| `ping` | `x`, `y` | Show the team a place. Its bots come and help |
+| `cmd` | `c` | Tell the bots of the own team what to do: `tower`, `hero`, `defend`, `retreat`, `gather` or `follow`. `free` takes it back |
+| `ping` | `x`, `y`, `id` | Point at a place, a building or a hero. For the bots this is one of the commands above, see [Bots](#commands-of-players) |
 | `demo` | `a` | Only in a demo: `level`, `max`, `gold`, `near`, or switch `free` (no cooldowns) or `creeps` |
 
 **From the server**
@@ -218,7 +219,7 @@ A step (`s`) holds only what has changed since the last one for this team:
 | `r` | Ids that died or went out of sight |
 | `e` | Events: things that happen and need a picture or a sound |
 | `v` | The visible tiles, one bit each, as Base64. At most five times per second |
-| `g` | Scoreboard, day or night. At most three times per second |
+| `g` | Scoreboard, day or night, the command that the bots follow. At most three times per second |
 | `m`, `p` | Only for this player: gold, cooldowns, items and stats, and private events |
 
 A shortened example: unit 41 has walked to `y` = 3348 (mask 2), unit 55 has 411 health left (mask 8), because hero 44 dealt 80 magic damage to it.
@@ -237,8 +238,8 @@ Half of these messages are shorter than about 400 characters. Over a whole match
 | `lv` `iu` `rune` | New level, item used, rune picked up |
 | `fx` | A spell effect by name, with its own details |
 | `kill` `ann` `bk` `boss` `bb` `glyph` `siege` `over` | News for everybody: kills, streaks, buildings, Roshan, buybacks, fortification, crumbling buildings, the end |
-| `ping` `msg` | Only for the own team |
-| `g` `buy` `sell` `dl` `err` | Only for one player: gold, bought, sold, delivered, not possible |
+| `cmd` `say` `msg` | Only for the own team: a player tells the bots what to do or points at something, what bots answer, other news |
+| `g` `buy` `sell` `dl` `err` | Only for one player: gold, bought or combined, sold, delivered, not possible |
 
 ## One step of the match
 
@@ -282,7 +283,7 @@ in with `giveOrder()`, then `step()`, then read `world.units` and `world.events`
 flowchart TB
   outside["session.js,<br/>the tests or<br/>simulate.js"] -->|"step, giveOrder"| world
   world["world.js<br/>step, all units"]
-  bots["bots.js,<br/>botskills.js<br/>the bots"]
+  bots["bots.js,<br/>botskills.js,<br/>commands.js<br/>the bots"]
   creeps["creeps.js<br/>lanes, towers,<br/>camps"]
   other["economy.js,<br/>vision.js<br/>gold, shop, fog"]
   orders["orders.js<br/>walk, attack,<br/>cast"]
@@ -399,6 +400,43 @@ to use each ability and item is in `botskills.js`. What stays on until it is swi
 
 A bot takes over when a player drops out, and hands the hero back when the player returns.
 
+**Sticking to it.** A bot decides anew several times per second, and close decisions would flip back and forth. So whatever it is doing now has an
+advantage: it is harder to start a fight than to go on with it, whoever runs keeps running until it is safe, and what was given up a moment ago is not
+taken up again at once. The same holds for the team. When a building is attacked, only as many as needed go and defend it (`guards`), the others go on
+with what they were doing. `test/bots.test.js` counts how often bots change their minds.
+
+**Weighing a fight.** `power()` puts health, damage and level of a hero into one number. A bot compares both sides around it. Enemies that have just
+disappeared still count, and so does a tower. Before it goes to the front of a lane, it looks how many enemies are there and waits further back for its
+team if they are too many (`careful()`).
+
+### Commands of players
+
+Players command the bots of their team with the buttons above the minimap, or by pointing at something: an enemy building or hero means attack, an own
+building means defend, any other place means come here. Everything about it is in `server/sim/commands.js`:
+
+```mermaid
+flowchart TB
+  button["Button or key<br/>cmd"] --> command
+  point["Alt + click<br/>ping"] --> meaning["meaning()<br/>what is there, as far<br/>as the player sees it?"]
+  meaning --> command["command()<br/>which building,<br/>which hero?"]
+  command --> review{"review(), every 0.4 s<br/>can it be done?"}
+  review -->|"go"| bots["All bots of the team<br/>that are not badly hurt"]
+  review -->|"few, base"| own["Their own plans,<br/>until it can be done"]
+  review -->|"say"| chat["Answer in<br/>the team chat"]
+```
+
+A command is a task like those of the `TeamMind`, only that it comes from a player and ends after some time. It holds until it is done, until the time
+is up, or until the player gives another one or takes it back. Every bot still looks after itself: who is badly hurt heals first, who is outnumbered
+steps back.
+
+| State | What the bots do |
+|---|---|
+| `go` | What the player said |
+| `few` | Too many enemies there: they wait for a better moment |
+| `fort` | The tower is fortified: they stay out of its reach until that is over |
+| `creeps` | Without creeps the building takes little damage: they wait for the next ones |
+| `base` | The own base is about to fall: that comes first |
+
 ## The browser
 
 `main.js` connects everything and runs once per picture.
@@ -407,7 +445,7 @@ A bot takes over when a player drops out, and hands the hero back when the playe
 flowchart TB
   net["net.js<br/>connection"] --> state["state.js<br/>what the server<br/>has told"]
   state --> view["view3d.js or<br/>renderer.js<br/>3D or flat map"]
-  state --> hud["hud.js, shop.js,<br/>minimap.js<br/>interface"]
+  state --> hud["hud.js, shop.js,<br/>commands.js,<br/>minimap.js<br/>interface"]
   state -->|"events that are due"| fx["magic.js, fx.js<br/>spells, missiles"]
   state -->|"events that are due"| audio["audio.js<br/>sounds, voices,<br/>music"]
   fx --> view
@@ -470,10 +508,12 @@ These files are made by tools. Do not edit them by hand.
 ```mermaid
 flowchart LR
   sculpt["tools/sculpt/<br/>shapes, joints"] -->|"build-models.js"| models["client/models.bin"]
+  sculpt -->|"build-items.js"| pictures["client/items/<br/>most pictures of items"]
   recipes["tools/sound/<br/>recipes, notes"] -->|"build-sounds.js"| banks["client/sound/<br/>.bank files"]
   rec["Recordings, voices<br/>(not in git)"] -->|"build-sounds.js"| banks
   collection["game-icons.net<br/>(not in git)"] -->|"build-icons.js"| icons["client/icons.js"]
   models --> package["tools/package/<br/>six zip files"]
+  pictures --> package
   banks --> package
   icons --> package
   code["The rest of<br/>client/, server/,<br/>shared/"] --> package
@@ -482,12 +522,16 @@ flowchart LR
 | Command | When |
 |---|---|
 | `node tools/build-models.js [name …]` | After a change in `tools/sculpt/`. All models take about 15 seconds on 16 cores |
+| `node tools/build-items.js [name …]` | After a change in `tools/sculpt/items.js`. All pictures take about 20 seconds on 16 cores |
 | `node tools/build-sounds.js [effects places music/day voices/korgath …]` | After a change in `tools/sound/` or `client/sound/lines.js`. Needs recordings and a speech model: [how to](tools/sound/README.md) |
 | `node tools/build-icons.js <icons.json>` | After using a new icon name. The head of the file tells where to get the collection |
 | `go run ./tools/package [windows-x64 …]` | For the ready-to-run program, into `dist/`. [How to publish a new version](docs/run-without-node.md#what-changes-for-work-on-the-game) |
 
 While the server runs, <http://localhost:8080/client/viewer.html> shows every model with its movements, and
 <http://localhost:8080/client/sounds.html> plays every sound, voice and piece of music.
+
+The pictures of the other items are paintings that have no source here. A painting can also replace a picture made by the tool: put it into
+`client/items/` under the same name and remove the shape from `tools/sculpt/items.js`.
 
 Sounds are layers of real recordings, and voices only get a little echo. Computed sounds and changed voices made the game sound like a robot, so do
 not go back to them.
@@ -531,8 +575,10 @@ Some things have been solved before:
 - A hero with two heads: `mouths` in the body of Jakiro says where missiles and breath come from, and `heads` in `tools/sound/cast.js` gives them
   two voices.
 
-A new item needs its data and its text in `client/lang/`. If it can be used, it also needs behaviour in `itemfx.js` and a rule for bots (`ITEM_AI` in
-`botskills.js`). It gets the general sound of items, unless `tools/sound/effects.js` has one of its own (`item:<id>`).
+A new item needs its data, its text in `client/lang/` and a picture of 128 x 128 points in `client/items/`, listed in `PAINTED` in
+`client/itempic.js`: a painting, or a shape in `tools/sculpt/items.js` from which `tools/build-items.js` makes one. If it can be used, it also needs
+behaviour in `itemfx.js` and a rule for bots (`ITEM_AI` in `botskills.js`). It gets the general sound of items, unless `tools/sound/effects.js` has one
+of its own (`item:<id>`). Its category decides the colour of the rim, and `from` gives it the golden frame of an upgraded item.
 
 After a change of numbers, let bots play: `tools/batch.sh 192 hard` prints how often each hero wins. With 480 matches the result is still off by
 about 3.5 points per hero, so do not chase smaller differences.

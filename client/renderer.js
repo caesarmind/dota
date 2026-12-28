@@ -484,7 +484,7 @@ export class Renderer {
       if (b.kind !== K.TOWER || b.team === state.team) continue;
       const d = Math.hypot(b.px - h.px, b.py - h.py);
       if (d > TOWER_RANGE + 420) continue;
-      const aimed = b.atk?.target === h.id && state.rt - b.atk.t < 1300;
+      const aimed = (b.atk?.target === h.id && state.rt - b.atk.t < 1300) || (b.has(F.GLYPH) && d < TOWER_RANGE + b.radius + h.radius);
       const near = clamp(1 - (d - TOWER_RANGE) / 420, 0.15, 1);
       c.strokeStyle = aimed ? `rgba(255,60,40,${0.7 + Math.sin(now * 12) * 0.3})` : `rgba(255,110,80,${0.42 * near})`;
       c.lineWidth = aimed ? 7 : 4;

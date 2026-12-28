@@ -1,11 +1,12 @@
 // One running match: steps the world 30 times per second and streams it to the connected clients.
-import { SPEEDS, TICK_RATE, WORLD, speedRules } from '../shared/constants.js';
+import { COMMANDS, SPEEDS, TICK_RATE, WORLD, speedRules } from '../shared/constants.js';
 import { HEROES } from '../shared/heroes.js';
 import { ITEMS } from '../shared/items.js';
 import { clamp } from '../shared/util.js';
 import { publicItem } from './sim/ability.js';
 import { addBot, autoShop, autoSkill } from './sim/bots.js';
 import { canAttack } from './sim/combat.js';
+import { command, meaning } from './sim/commands.js';
 import { Demo } from './sim/demo.js';
 import { buy, buyback, levelAbility, netWorth, sell, sendCourier, swapItems } from './sim/economy.js';
 import { giveOrder } from './sim/orders.js';
@@ -298,12 +299,14 @@ export class Session {
         else if (m.o === 'skill') p.autoSkill = !!m.v;
         else if (m.o === 'courier') p.autoCourier = !!m.v;
         break;
-      case 'ping': {
-        if (x === null || y === null || w.time < (p.pingAt ?? -99)) break;
+      case 'cmd': // to the bots, about what is closest
+      case 'ping': { // the player points at something
+        if (w.time < (p.pingAt ?? -99)) break;
+        const at = x === null || y === null ? null : { x, y };
+        const [kind, t] = m.k === 'cmd' ? [m.c] : at ? meaning(w, p, unit(m.id), at) : [];
+        if (!COMMANDS.includes(kind) && kind !== 'free') break;
         p.pingAt = w.time + 0.4;
-        w.evTeam(p.team, ['ping', p.id, Math.round(x), Math.round(y)]);
-        const mind = w.minds[p.team];
-        if (mind) mind.ping = { x, y, until: w.time + 14 }; // bots come and help
+        tell(command(w, p, kind, t, at));
         break;
       }
       default:

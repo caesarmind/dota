@@ -1,8 +1,8 @@
 // Everything on the map that is not controlled by a player: lane creeps, towers, neutral camps, the boss.
-import { DAWN, DUSK, K, LANES, NEUTRAL } from '../../shared/constants.js';
+import { DAWN, DUSK, F, K, LANES, NEUTRAL } from '../../shared/constants.js';
 import { ANCIENTS, BARRACKS, BOSS_PITS, CAMPS, FOUNTAINS, LANE_GEO, TOWERS, footprint } from '../../shared/map.js';
 import { addBuff } from './buffs.js';
-import { canAttack, dealDamage, giveMana, heal } from './combat.js';
+import { canAttack, dealDamage, giveMana, heal, performAttack } from './combat.js';
 import { fillBottles } from './economy.js';
 import { acquire, attackTarget, handleDisabled, steer } from './orders.js';
 import { Unit } from './unit.js';
@@ -246,30 +246,37 @@ export function updateCreep(w, u, dt) {
   if (u.goal) steer(w, u, u.goal[0], u.goal[1], 30, dt);
 }
 
+/** May a tower shoot at this unit from where it stands? */
+const inReach = (w, u, t) => !t.dead && t.team !== u.team && t.team !== NEUTRAL && t.kind !== K.WARD && t.kind !== K.COURIER
+  && Math.hypot(t.x - u.x, t.y - u.y) - t.radius - u.radius <= u.range && canAttack(w, u, t);
+
 export function updateTower(w, u, dt) {
   if (u.dead) return;
   if (w.time >= u.think) {
     u.think = w.time + TOWER_THINK;
-    const reach = (t) => Math.hypot(t.x - u.x, t.y - u.y) - t.radius - u.radius <= u.range;
-    let t = u.target;
-    if (!t || t.dead || !reach(t) || !canAttack(w, u, t)) {
-      t = null;
+    if (!u.target || !inReach(w, u, u.target)) {
+      u.target = null;
       let best = Infinity;
       for (const e of w.units) {
-        if (e.dead || e.team === u.team || e.team === NEUTRAL || e.kind === K.WARD || e.kind === K.COURIER || !reach(e)) continue;
+        if (!inReach(w, u, e)) continue;
         // creeps soak tower shots before heroes do
         const score = Math.hypot(e.x - u.x, e.y - u.y) + (e.isHero || e.illusion ? 5000 : 0);
-        if (score < best && canAttack(w, u, e)) {
+        if (score < best) {
           best = score;
-          t = e;
+          u.target = e;
         }
       }
     }
-    u.target = t;
     if (u.kind === K.FOUNTAIN) fountainAura(w, u);
     if (u.kind === K.TOWER && u.tier > 1) w.checkBackdoor(u);
   }
-  if (u.target) attackTarget(w, u, u.target, dt, false);
+  const { target, nextAttack } = u;
+  if (!target) return;
+  attackTarget(w, u, target, dt, false);
+  // while the buildings are fortified, every shot of a tower goes to all enemies in its reach at once
+  if (u.nextAttack !== nextAttack && u.kind === K.TOWER && (u.states & F.GLYPH)) {
+    for (const e of w.units) if (e !== target && inReach(w, u, e)) performAttack(w, u, e);
+  }
 }
 
 function fountainAura(w, f) {

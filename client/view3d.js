@@ -575,7 +575,7 @@ export class Renderer3D extends Renderer {
       if (b.kind !== K.TOWER || b.team === state.team) continue;
       const d = hypot(b.px - h.px, b.py - h.py);
       if (d > TOWER_RANGE + 420) continue;
-      const aimed = b.atk?.target === h.id && state.rt - b.atk.t < 1300;
+      const aimed = (b.atk?.target === h.id && state.rt - b.atk.t < 1300) || (b.has(F.GLYPH) && d < TOWER_RANGE + b.radius + h.radius);
       const near = clamp(1 - (d - TOWER_RANGE) / 420, 0.15, 1);
       this.sparks.mark(D.ring, b.px, b.py, TOWER_RANGE + b.radius * 0.4, aimed ? [1.6, 0.14, 0.06] : [1.1, 0.3, 0.16], aimed ? 0.75 + 0.25 * sin(this.now * 12) : 0.5 * near, { x: 60, y: aimed ? 5 : 3, z: aimed ? 0.07 : 0, add: 0.5 });
       if (aimed) this.sparks.mark(D.target, h.px, h.py, h.radius + 40, [1.6, 0.14, 0.06], 0.8, { add: 0.5 });
