@@ -23,9 +23,9 @@ flowchart TB
   end
   subgraph host["The computer that hosts"]
     direction LR
-    files["Files of the game<br/>client/, shared/"]
-    lobby["Lobby<br/>seats, heroes, bots"]
-    match["Match<br/>30 steps per second"]
+    files["Game files<br/>client/, shared/"]
+    lobby["Lobby<br/>seats, heroes"]
+    match["Match<br/>30 steps/second"]
     lobby -->|starts| match
   end
   browser -->|"orders"| host
@@ -65,43 +65,45 @@ The game runs with Node or as one ready-to-run program written in Go. Only the o
 
 ```mermaid
 flowchart TB
-  node["Node: server/<br/>index.js: start, addresses<br/>static.js: files<br/>ws.js: WebSocket"]
-  go["Go: cmd/lancients/<br/>main.go, lan.go: start, port<br/>static.go: files<br/>ws.go: WebSocket<br/>game.go: JavaScript engine"]
+  node["Node<br/>server/index.js"]
+  go["Go program<br/>cmd/lancients/"]
   subgraph same["The same JavaScript in both"]
     lobby["lobby.js<br/>waiting room"]
-    session["session.js<br/>one running match"]
-    view["view.js<br/>who may see what"]
-    sim["sim/ and shared/<br/>the rules"]
+    session["session.js<br/>the match"]
+    view["view.js<br/>who sees what"]
+    sim["sim/, shared/<br/>the rules"]
     lobby --> session
     session --> view
     session --> sim
   end
-  node --> lobby
-  go -->|"embedded.js"| lobby
+  node --> same
+  go -->|"embedded.js"| same
 ```
 
-The engine is Ekuma, and all files are inside the program. [docs/run-without-node.md](docs/run-without-node.md) tells how it was chosen.
+| | Node, in `server/` | Go, in `cmd/lancients/` |
+|---|---|---|
+| Start, port, addresses | `index.js` | `main.go`, `lan.go` |
+| Files for the browser | `static.js`, from the disk | `static.go`, from inside the program |
+| WebSocket | `ws.js` | `ws.go` |
+| Runs the JavaScript | Node itself | `game.go`, with the engine Ekuma ([why this one](docs/run-without-node.md#which-javascript-engine)) |
 
 What `server/embedded.js` imports, directly or not, must therefore not use anything that only Node has. `test/embedded.test.js` checks this.
 
 JavaScript can only do one thing at a time. In the Go program, one goroutine owns the engine, and everybody else hands work to it:
 
 ```mermaid
-flowchart LR
-  subgraph each["For every connection"]
-    direction TB
-    reader["Reader<br/>ws.go, read"]
-    writer["Writer<br/>ws.go, write"]
-  end
+flowchart TB
+  reader["Reader<br/>ws.go, read"]
   timers["Timers<br/>setTimeout"]
-  loop["game.run<br/>owns the JavaScript"]
-  reader -->|"channel: opened, received, closed"| loop
+  loop["game.run<br/>owns the<br/>JavaScript"]
+  writer["Writer<br/>ws.go, write"]
+  reader -->|"opened, received, closed"| loop
   timers --> loop
   loop -->|"queue, never waits"| writer
 ```
 
-Sending never holds up the match: messages wait in a queue, and a browser with more than 4 MB waiting is disconnected. Both hosts accept at most 64
-KB per message and only serve files from `client/` and `shared/`.
+Every connection has a reader and a writer of its own. Sending never holds up the match: messages wait in a queue, and a browser with more than 4 MB
+waiting is disconnected. Both hosts accept at most 64 KB per message and only serve files from `client/` and `shared/`.
 
 ## From the lobby to the end of a match
 
@@ -109,7 +111,6 @@ A server hosts one match at a time. Whoever came first is the host of the lobby.
 
 ```mermaid
 stateDiagram-v2
-  direction LR
   [*] --> Lobby
   Lobby --> Match : the host starts
   Match --> Paused : a player pauses
@@ -237,12 +238,8 @@ Half of these messages are shorter than about 400 characters. Over a whole match
 
 ## One step of the match
 
-```mermaid
-flowchart LR
-  orders["Orders of the players<br/>arrive at any time"] --> step["world.step<br/>30 times per second"]
-  step --> views["view.js<br/>what is new for a team?"]
-  views --> send["One message<br/>for every player"]
-```
+30 times per second, `session.js` calls `world.step()`. Then `view.js` works out what is new for each team, and every player gets one message. Orders of
+the players arrive in between and count from the next step on.
 
 This is what `world.step()` does, in this order:
 
@@ -279,15 +276,15 @@ in with `giveOrder()`, then `step()`, then read `world.units` and `world.events`
 
 ```mermaid
 flowchart TB
-  outside["session.js, the tests<br/>or simulate.js"] -->|"step, giveOrder"| world
-  world["world.js<br/>the step, all units"]
-  bots["bots.js, botskills.js<br/>think for the bots"]
-  creeps["creeps.js<br/>lanes, towers, camps"]
-  other["economy.js, vision.js<br/>gold and shop, fog"]
-  orders["orders.js<br/>walk, attack, cast"]
+  outside["session.js,<br/>the tests or<br/>simulate.js"] -->|"step, giveOrder"| world
+  world["world.js<br/>step, all units"]
+  bots["bots.js,<br/>botskills.js<br/>the bots"]
+  creeps["creeps.js<br/>lanes, towers,<br/>camps"]
+  other["economy.js,<br/>vision.js<br/>gold, shop, fog"]
+  orders["orders.js<br/>walk, attack,<br/>cast"]
   nav["nav.js, avoid.js<br/>finding the way"]
-  skills["skills.js, originals.js<br/>and itemfx.js<br/>abilities and items"]
-  combat["combat.js<br/>damage, missiles"]
+  skills["skills.js,<br/>originals.js,<br/>itemfx.js<br/>abilities, items"]
+  combat["combat.js<br/>damage,<br/>missiles"]
   buffs["buffs.js, unit.js<br/>effects, stats"]
   world --> bots
   world --> creeps
@@ -336,12 +333,12 @@ buildings, block, shields, health, lifesteal and reflection. Then the hooks run,
 
 ```mermaid
 flowchart TB
-  world["World<br/>all units and events"]
-  radiant["View of the Radiant"]
-  dire["View of the Dire"]
-  all["View of the spectators"]
-  p1["Each player<br/>also gets their own gold,<br/>cooldowns, items"]
-  p2["Each player<br/>also gets their own gold,<br/>cooldowns, items"]
+  world["World<br/>units, events"]
+  radiant["View of the<br/>Radiant"]
+  dire["View of<br/>the Dire"]
+  all["View of the<br/>spectators"]
+  p1["Players<br/>+ their own gold,<br/>cooldowns, items"]
+  p2["Players<br/>+ their own gold,<br/>cooldowns, items"]
   p3["Spectators"]
   world -->|"visible tiles"| radiant
   world -->|"visible tiles"| dire
@@ -364,16 +361,16 @@ and knows a little more than players do: where the creeps of both sides are, and
 
 ```mermaid
 flowchart TB
-  mind["TeamMind<br/>every 0.4 seconds"] --> task["Task of the team:<br/>lane, push, defend<br/>or Roshan"]
-  subgraph brain["BotBrain, every 0.17 to 0.45 seconds"]
-    see["What do I see?"] --> dodge["Get out of dangerous areas"]
-    dodge --> decide{"Fight, run or work?"}
+  mind["TeamMind<br/>every 0.4 s"] --> task["Team task<br/>lane, push,<br/>defend, Roshan"]
+  subgraph brain["BotBrain, every 0.17 to 0.45 s"]
+    see["What do I see?"] --> dodge["Get out of<br/>dangerous areas"]
+    dodge --> decide{"Fight, run<br/>or work?"}
     decide --> fight["fight"]
-    decide --> away["retreat, backoff, recover"]
+    decide --> away["retreat,<br/>backoff,<br/>recover"]
     decide --> work["objective"]
   end
   task --> work
-  fight --> order["giveOrder, as for a player"]
+  fight --> order["giveOrder,<br/>as for a player"]
   away --> order
   work --> order
 ```
@@ -387,13 +384,13 @@ to use each ability and item is in `botskills.js`. A bot takes over when a playe
 
 ```mermaid
 flowchart TB
-  net["net.js<br/>connection"] --> state["state.js<br/>what the server has told"]
-  state --> view["view3d.js or renderer.js<br/>the battlefield in 3D or flat"]
-  state --> hud["hud.js, minimap.js, shop.js<br/>interface"]
-  state -->|"events that are due"| fx["magic.js or fx.js<br/>missiles, spells, numbers"]
-  state -->|"events that are due"| audio["audio.js<br/>sounds, voices, music"]
+  net["net.js<br/>connection"] --> state["state.js<br/>what the server<br/>has told"]
+  state --> view["view3d.js or<br/>renderer.js<br/>3D or flat map"]
+  state --> hud["hud.js, shop.js,<br/>minimap.js<br/>interface"]
+  state -->|"events that are due"| fx["magic.js, fx.js<br/>spells, missiles"]
+  state -->|"events that are due"| audio["audio.js<br/>sounds, voices,<br/>music"]
   fx --> view
-  input["input.js, keys.js<br/>keys, mouse, camera"] -->|orders| net
+  input["input.js, keys.js<br/>keys and mouse"] -->|orders| net
   lobby["lobby.js<br/>waiting room"] --> net
 ```
 
@@ -447,12 +444,12 @@ These files are made by tools. Do not edit them by hand.
 flowchart LR
   sculpt["tools/sculpt/<br/>shapes, joints"] -->|"build-models.js"| models["client/models.bin"]
   recipes["tools/sound/<br/>recipes, notes"] -->|"build-sounds.js"| banks["client/sound/<br/>.bank files"]
-  rec["Recordings, voices<br/>(not in the repository)"] -->|"build-sounds.js"| banks
-  collection["game-icons.net<br/>(not in the repository)"] -->|"build-icons.js"| icons["client/icons.js"]
+  rec["Recordings, voices<br/>(not in git)"] -->|"build-sounds.js"| banks
+  collection["game-icons.net<br/>(not in git)"] -->|"build-icons.js"| icons["client/icons.js"]
   models --> package["tools/package/<br/>six zip files"]
   banks --> package
   icons --> package
-  code["Everything else in client/,<br/>server/, shared/"] --> package
+  code["The rest of<br/>client/, server/,<br/>shared/"] --> package
 ```
 
 | Command | When |
