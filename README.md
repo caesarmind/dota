@@ -1,110 +1,197 @@
-# LANcients
+<p align="center">
+  <img src="docs/banner.jpg" width="100%" alt="Free to play: 5v5 battles in your browser. Five heroes of the Radiant and five of the Dire clash at the river.">
+</p>
 
-A 5v5 lane battle in 3D, in the style of DOTA. It runs in the browser, one computer on your network hosts it, and bots fill
-the empty seats. The host needs nothing but one file, the [ready-to-run program](#the-ready-to-run-program), or this folder and
-[Node.js](https://nodejs.org) 20 or newer. Players only need a mouse, a keyboard and a browser from 2023 or later.
+<h1 align="center">Free-to-play MOBA in the style of Dota</h1>
 
-![A team fight](docs/fight.jpg)
+<p align="center">
+  22 heroes, three lanes, one goal: destroy the enemy Ancient.<br>
+  Play in your browser, alone against bots or with friends on your network.<br>
+  <b>No account, no ads, nothing to buy.</b>
+</p>
 
-## The ready-to-run program
+<p align="center">
+  <a href="#download-and-play"><img src="docs/download.png" width="380" alt="Download and play, for Windows, macOS and Linux"></a>
+</p>
 
-The whole game in one file. No Node, no installation, no internet: start it, and the game opens in your browser.
+<p align="center">
+  <a href="#heroes">Heroes</a> ·
+  <a href="#play-over-lan">Play over LAN</a> ·
+  <a href="#how-to-play">How to play</a> ·
+  <a href="#if-something-does-not-work">Help</a> ·
+  <a href="#for-developers">For developers</a>
+</p>
 
-| Your computer | Download | How to start it |
+The game is called **LANcients**. One computer hosts the match, everybody else joins with a browser. Bots fill the empty seats, so it works for one
+player as well as for ten.
+
+![A team fight at the river](docs/fight.jpg)
+
+## What is in the game
+
+- **22 heroes** with four abilities each, up to level 25
+- **86 items** from Dota, 42 of them built from others, with a suggested plan for every hero
+- **One large map** with three lanes, towers and barracks, 16 jungle camps, runes and Roshan
+- **3D in the browser:** two forests that look and sound different, sun and moon with shadows, and spells that light up their surroundings
+- **Fog of war,** wards, invisibility and detection. The server never sends you what your team cannot see
+- **Everything that belongs to a match:** day and night, couriers, town portals, denying, buyback, super and mega creeps
+- **Bots in four levels,** from *Easy* to *Brutal*. They last-hit, deny, fight, push, defend, hunt Roshan, shop and place wards. Only *Brutal* gets a
+  bonus: 30% more gold and experience
+- **Music that follows the match,** over 200 sounds made from real recordings, and 23 voices with more than 450 lines
+
+**Not in it:** high ground (hills are only decoration), draft modes and bans, talents, neutral items, replays, saved statistics and touch controls. One
+program hosts one match at a time.
+
+## Heroes
+
+Names and abilities come from Dota. Every figure is modelled in code for this game, and moves, fights and talks in its own way.
+
+![All 22 heroes, sorted by strength, agility and intelligence](docs/heroes.jpg)
+
+<details>
+<summary><b>All 22 heroes and what they can do</b></summary>
+
+*Easy*, *medium* and *hard* say how much practice a hero needs. In the lobby they are one, two or three dots.
+
+| Strength | How they fight | Abilities |
 |---|---|---|
-| Windows 10 or 11 | [`LANcients-windows-x64.zip`](https://github.com/xsoroton/dota/releases/latest/download/LANcients-windows-x64.zip) | Unpack, double-click `LANcients.exe` |
-| Mac with an M chip, macOS 13 or newer | [`LANcients-macos-apple-silicon.zip`](https://github.com/xsoroton/dota/releases/latest/download/LANcients-macos-apple-silicon.zip) | Unpack, double-click `LANcients` |
-| Mac with an Intel chip, macOS 13 or newer | [`LANcients-macos-intel.zip`](https://github.com/xsoroton/dota/releases/latest/download/LANcients-macos-intel.zip) | Unpack, double-click `LANcients` |
-| Linux, any distribution | [`LANcients-linux-x64.zip`](https://github.com/xsoroton/dota/releases/latest/download/LANcients-linux-x64.zip) | Unpack, run `./lancients` in a terminal |
-| Raspberry Pi 5, other ARM computers with a 64-bit system | [`LANcients-linux-arm64.zip`](https://github.com/xsoroton/dota/releases/latest/download/LANcients-linux-arm64.zip), [`LANcients-windows-arm64.zip`](https://github.com/xsoroton/dota/releases/latest/download/LANcients-windows-arm64.zip) | As above |
+| **Axe**<br>melee,&nbsp;easy | Jumps into the enemy team, forces everyone to hit him and spins them to death. | Berserker's Call, Battle Hunger, Counter Helix, Culling Blade |
+| **Pudge**<br>melee,&nbsp;medium | Drags unlucky heroes out of position with his hook and eats them alive. | Meat Hook, Rot, Flesh Heap, Dismember |
+| **Sven**<br>melee,&nbsp;easy | A straightforward knight: stun the target, activate the ultimate, cleave everyone. | Storm Hammer, Great Cleave, Warcry, God's Strength |
+| **Earthshaker**<br>melee,&nbsp;hard | Blocks escape routes with a wall of earth and punishes grouped enemies with Echo Slam. | Fissure, Enchant Totem, Aftershock, Echo Slam |
+| **Omniknight**<br>melee,&nbsp;easy | Heals, shields and, at the right moment, makes the whole team immune to attacks. | Purification, Repel, Degen Aura, Guardian Angel |
+| **Ogre Magi**<br>melee,&nbsp;easy | Stuns, burns and speeds up friends. With a little luck every spell goes off again and again. | Fireblast, Ignite, Bloodlust, Multicast |
+| **Wraith King**<br>melee,&nbsp;easy | Stuns, strikes hard and gets up again after dying. | Wraithfire Blast, Vampiric Aura, Mortal Strike, Reincarnation |
+| **Tidehunter**<br>melee,&nbsp;medium | Hard to hurt and hard to hold. Ravage stops a whole team at once. | Gush, Kraken Shell, Anchor Smash, Ravage |
 
-The program is not signed, so Windows and macOS ask before they start it for the first time. The `README.txt` in each file says what to click.
-`--port=9000` chooses another port, `--no-browser` leaves the browser alone. So far it has been tried on Windows 11 and Linux with Intel processors.
-The files for Mac and ARM are made the same way, but nobody has started them on a real device yet.
+| Agility | How they fight | Abilities |
+|---|---|---|
+| **Juggernaut**<br>melee,&nbsp;easy | Spins through fights untouchable by magic, then cuts everyone down with Omnislash. | Blade Fury, Healing Ward, Blade Dance, Omnislash |
+| **Sniper**<br>ranged,&nbsp;easy | Rains shrapnel on whole lanes, outranges everyone and picks off fleeing enemies from a screen away. | Shrapnel, Headshot, Take Aim, Assassinate |
+| **Phantom Assassin**<br>melee,&nbsp;easy | Blinks onto a victim and hopes for a gigantic critical strike. | Stifling Dagger, Phantom Strike, Blur, Coup de Grace |
+| **Drow Ranger**<br>ranged,&nbsp;easy | Slows with every arrow and silences spellcasters. Keep enemies at a distance. | Frost Arrows, Gust, Multishot, Marksmanship |
+| **Riki**<br>melee,&nbsp;medium | Invisible until he strikes, usually from behind. Casters are helpless in his smoke. | Smoke Screen, Blink Strike, Backstab, Cloak and Dagger |
+| **Viper**<br>ranged,&nbsp;easy | Poison in every attack and on the ground. Hitting back only makes it worse. | Poison Attack, Nethertoxin, Corrosive Skin, Viper Strike |
+| **Ursa**<br>melee,&nbsp;easy | Every blow on the same target hurts more than the last. Few survive the sixth. | Earthshock, Overpower, Fury Swipes, Enrage |
+| **Luna**<br>ranged,&nbsp;easy | Glaives bounce through whole waves, moonlight does the rest. | Lucent Beam, Moon Glaives, Lunar Blessing, Eclipse |
 
-To make these files yourself, for example after a change, install [Go](https://go.dev/dl/) 1.27 or newer and run this in the folder of the game.
-It writes all of them to `dist/`, on any system. The first time takes a minute or two:
+| Intelligence | How they fight | Abilities |
+|---|---|---|
+| **Crystal Maiden**<br>ranged,&nbsp;easy | Freezes enemies in place, keeps the team's mana flowing and brings the blizzard. | Crystal Nova, Frostbite, Arcane Aura, Freezing Field |
+| **Lina**<br>ranged,&nbsp;medium | Glass cannon. Stun with the pillar, follow with the wave, finish with the bolt. | Dragon Slave, Light Strike Array, Fiery Soul, Laguna Blade |
+| **Lion**<br>ranged,&nbsp;medium | Two disables and a finger that deletes people. Everyone hates playing against him. | Earth Spike, Hex, Mana Drain, Finger of Death |
+| **Techies**<br>ranged,&nbsp;hard | Covers the map with hidden mines. One careless step is all it takes. | Proximity Mines, Sticky Bomb, Blast Off!, Remote Mines |
+| **Necrophos**<br>ranged,&nbsp;medium | Heals friends and hurts enemies with the same spell, then reaps whoever is wounded. | Death Pulse, Ghost Shroud, Heartstopper Aura, Reaper's Scythe |
+| **Zeus**<br>ranged,&nbsp;easy | Lightning for one, lightning for many, and a last bolt for every enemy on the map. | Arc Lightning, Lightning Bolt, Static Field, Thundergod's Wrath |
 
-```bash
-go run ./tools/package
-```
+</details>
 
-## Play on your own
+## Download and play
 
-Start the program above, or in this folder:
+The whole game is one ready-to-run program. There is nothing to install, and once you have it, you need no internet.
 
-```bash
-node server/index.js
-```
+| Your computer | Download (38 MB) | How to start it |
+|---|---|---|
+| Windows 10 or 11 | [LANcients-windows-x64.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-windows-x64.zip) | Double-click `LANcients.exe` |
+| Windows on ARM | [LANcients-windows-arm64.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-windows-arm64.zip) | Double-click `LANcients.exe` |
+| Mac with an M chip | [LANcients-macos-apple-silicon.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-macos-apple-silicon.zip) | Double-click `LANcients` |
+| Mac with an Intel chip | [LANcients-macos-intel.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-macos-intel.zip) | Double-click `LANcients` |
+| Linux, any distribution | [LANcients-linux-x64.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-linux-x64.zip) | Run `./lancients` in a terminal |
+| Linux on ARM, such as a Raspberry Pi 5 | [LANcients-linux-arm64.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-linux-arm64.zip) | Run `./lancients` in a terminal |
 
-Open <http://localhost:8080>, pick a hero and press **Play against bots**. This also works from inside WSL with a browser on Windows.
+1. Download the file for your computer, unpack it and start the program.
+2. The first time, Windows and macOS ask whether you trust it, because the program is not signed. On Windows, click *More info* and then
+   *Run anyway*. On a Mac, open *System Settings > Privacy & Security* and click *Open Anyway*.
+3. The game opens in your browser. If it does not, open <http://localhost:8080> yourself. Pick a hero and press **Play against bots**.
 
-New to this kind of game? Tick *Buy items for me* and *Learn abilities for me* in the lobby, and choose *Easy* bots.
+**New to this kind of game?** Tick *Buy items for me* and *Learn abilities for me* in the lobby, choose *Easy* bots, and start with a simple hero such as
+Sven.
+
+**What you need:** a mouse, a keyboard and a browser from mid-2023 or later. A Mac that hosts needs macOS 13 or newer.
+
+So far the program has been tried on Windows 11 and Linux with Intel processors. The files for Mac and ARM are made the same way, but nobody has
+started them on a real device yet. If you do, please [open an issue](https://github.com/xsoroton/dota/issues) and tell how it went.
 
 ## Play over LAN
 
-| The host uses | Start the game with |
-|---|---|
-| Anything, without Node | the [ready-to-run program](#the-ready-to-run-program) |
-| Windows | double-click `play-lan.cmd` (needs Node for Windows) |
-| Windows, from a WSL terminal | `./play-lan.sh` (runs the same Windows version of Node) |
-| Linux, macOS | `node server/index.js` |
+Only the computer that hosts needs the program. Everybody else on the same network just opens a web page.
 
-1. The first time, Windows asks whether LANcients (or Node.js) may be reached from the network. **Allow it.** If your network is marked as
+1. Start the program. The first time, Windows asks whether LANcients may be reached from the network: **allow it.** If your network is marked as
    "public" in Windows, allow public networks too.
 2. The window and the lobby show the address for your friends, for example `http://192.168.1.20:8080`. They open it in a browser.
-3. Everybody takes a seat and picks a hero. The first person in the lobby is the host and starts the match. Bots can fill the gaps.
+3. Everybody takes a seat and picks a hero. The first person in the lobby is the host, who fills the free seats with bots and starts the match.
 
-**Friends cannot connect?** Windows remembers a "Cancel" in that first question as "block". Open *Windows Security > Firewall &
-network protection > Allow an app through firewall > Change settings* and tick both boxes for *LANcients* or *Node.js JavaScript Runtime*.
-Guest Wi-Fi networks often keep computers apart on purpose; use the normal network.
+![The lobby with five players and five bots](docs/lobby.jpg)
 
-**Why not simply start it inside WSL?** WSL2 usually sits behind its own virtual network. Your own computer can reach it, others cannot.
+People who join late can watch, or take over a bot. If your connection drops, just wait or reload the page: a bot plays your hero until you are back.
 
-The game has no passwords and no encryption. Use it in networks you trust and do not open the port to the internet.
-
-To use another port, add `--port=9000` to any of the commands above.
+The game has no passwords and no encryption. Use it in networks you trust, and do not open the port to the internet.
 
 ## How to play
 
-Destroy the enemy Ancient. Creeps march down three lanes; towers shoot whoever comes close, so let your creeps go first.
-The **last hit** on a creep gives gold, being near a dying enemy gives experience. Spend gold in the shop, learn an ability on every level.
+Each team has a base with an Ancient in it. Destroy the Ancient of the other team, and you win.
+
+- **Creeps** march down the three lanes every 30 seconds. Let yours go first, because towers shoot whoever comes close.
+- **Gold** trickles in by itself. More comes from the last hit on a creep, from kills and from fallen towers. Spend it in the shop.
+- **Experience** comes from being near when an enemy dies. Every level lets you learn or improve an ability.
+- **Badly hurt?** Press <kbd>T</kbd> twice to teleport home, where the fountain heals you.
+- **Towers** can only be destroyed from the outside in. Behind the last one of a lane stand the barracks. When they fall, your creeps in that lane
+  become stronger.
+- **Roshan** waits in a pit at the river. Whoever kills him gets a second life, valid for five minutes.
+
+### Keys
+
+| Action | Standard | *DOTA keys* |
+|---|---|---|
+| Move the camera | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys | Arrow keys |
+| Abilities | <kbd>Q</kbd> <kbd>E</kbd> <kbd>F</kbd> <kbd>R</kbd> | <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> |
+| Walk there and attack everything on the way | <kbd>X</kbd>, then click | <kbd>A</kbd>, then click |
+| Stop | <kbd>Z</kbd> | <kbd>S</kbd> |
+
+You can switch to *DOTA keys* in the menu (<kbd>Esc</kbd>). Everything else is the same in both:
 
 | Key | What it does |
 |---|---|
-| `W` `A` `S` `D` or arrow keys | Move the camera. So do the edges of the screen and the minimap |
-| `Space` / `Y` | Back to your hero / let the camera follow your hero all the time |
-| Mouse wheel | Zoom. Press it and drag to pull the map |
 | Right-click | Move, or attack an enemy |
-| `X` + click | Walk there and attack everything on the way |
-| `Z` / `H` | Stop / hold position |
-| `Q` `E` `F` `R` | Abilities, then click the target. Press twice to cast on yourself |
-| `Shift` + ability | Learn or improve it (or click the **+**) |
-| `1` to `6` | Use an item |
-| `T` | Town Portal: teleport to an allied building. Press twice to go home |
-| `B` | Shop. Right-click an item to buy it |
-| `C` | Send the courier with the items from your stash |
-| `G` | Fortify all buildings for a few seconds |
-| `Shift` + click | Queue an order |
-| `Alt` + click | Ping the map. Bots come to help |
-| `Tab` / `Enter` | Scoreboard / team chat (`Shift` + `Enter`: everyone) |
-| `P` / `Esc` | Pause / menu |
+| Ability key, then click | Cast it at the target. Some abilities need no click. Press the key twice to cast on yourself |
+| <kbd>Shift</kbd> + ability key | Learn or improve the ability (or click the **+**) |
+| <kbd>O</kbd> | Improve your attributes instead of an ability |
+| <kbd>1</kbd> to <kbd>6</kbd> | Use an item |
+| <kbd>T</kbd> | Town Portal: teleport to an allied building. Press twice to go home |
+| <kbd>B</kbd> | Shop. Right-click an item to buy it |
+| <kbd>C</kbd> | Send the courier with the items from your stash. Usually it goes by itself |
+| <kbd>G</kbd> | Fortify all buildings for 6 seconds |
+| <kbd>H</kbd> | Hold position |
+| <kbd>Space</kbd> / <kbd>Y</kbd> | Back to your hero / let the camera follow your hero all the time |
+| Mouse wheel | Zoom. Press it and drag to pull the map |
+| <kbd>Shift</kbd> + click | Queue an order |
+| <kbd>Alt</kbd> + click | Ping the map. Bots come to help |
+| <kbd>Tab</kbd> / <kbd>Enter</kbd> | Scoreboard / team chat (<kbd>Shift</kbd> + <kbd>Enter</kbd>: everyone) |
+| <kbd>P</kbd> / <kbd>Esc</kbd> | Pause / menu |
 
-Used to the keys of DOTA? Choose *DOTA keys* in the menu (`Esc`): abilities on `Q` `W` `E` `R`, attack on `A`, stop on `S`, and the arrow
-keys for the camera. The menu also has a slider for the camera speed.
+The edges of the screen and the minimap move the camera, too. The menu has a slider for its speed.
 
-**Your own keys:** menu (`Esc`) → *Change keys and mouse buttons*, also in the lobby under *Show controls*. Every action in the table can have two
-keys, and a key can also be the middle mouse button, a side button or a turn of the wheel. For example, put an ability on a side button and
-switch on *Quick cast*, then one press fires it at the cursor. On the ability buttons, `M3` is the middle mouse button, `M4` and `M5` are the
-side buttons and `Wh↑` `Wh↓` the wheel. A key you give to something else is taken from what had it before. The left and right mouse button,
-`Shift`, `Alt`, `Ctrl` and `Esc` cannot be changed. The browser remembers your keys, separately for each of the two layouts.
+**Your own keys:** click *Change keys and mouse buttons* in the menu, or *Show controls* in the lobby. Every action can have two keys. The middle mouse
+button (`M3`), the side buttons (`M4`, `M5`) and the wheel (`Wh↑`, `Wh↓`) count as keys, too. For example, put an ability on a side button and switch on
+*Quick cast*, then one press fires it at the cursor. The left and right mouse button, <kbd>Shift</kbd>, <kbd>Alt</kbd>, <kbd>Ctrl</kbd> and
+<kbd>Esc</kbd> cannot be changed.
 
-If your connection drops, just wait or reload the page: you get your hero back. A bot plays it while you are away.
-People who join late can watch, or take over a bot.
+### How long a match takes
+
+The host chooses the speed in the lobby. *Quick* is the default.
+
+| Speed | Gold | Experience | Usual length | Buildings crumble from |
+|---|---|---|---|---|
+| Classic | ×1 | ×1 | 33-44 minutes | minute 40 |
+| Quick | ×1.35 | ×1.45 | 29-41 minutes | minute 40 |
+| Turbo | ×2 | ×2.2 | 21-28 minutes | minute 15 |
+
+Half of all test matches between normal bots ended within these times. Once buildings crumble, they take more damage every minute, so no match goes on
+forever.
 
 ## Picture and sound
 
-Open the menu with `Esc`, or with *Menu* in the lobby.
+Open the menu with <kbd>Esc</kbd>, or with *Menu* in the lobby.
 
 | Picture | What it means |
 |---|---|
@@ -112,70 +199,69 @@ Open the menu with `Esc`, or with *Menu* in the lobby.
 | *3D, all details* / *medium* / *fast* | Less of everything from left to right: resolution, shadows, grass, leaves, glow |
 | *Flat map* / *Flat map, fast* | The view from straight above. Also takes over by itself where a browser or graphics card cannot do 3D |
 
-There are sliders for the music, the effects and the voices. If the heroes talk too much, switch off *Heroes talk*. *Spoken announcements* is the deep
-voice that tells you about first blood, fallen towers and victory.
+Music, effects and voices each have a slider. If the heroes talk too much, switch off *Heroes talk*. *Spoken announcements* is the deep voice that tells
+you about first blood, fallen towers and victory.
 
-## What is in it
+While the game runs, you can also listen to every sound at <http://localhost:8080/client/sounds.html>, and look at every figure from all sides at
+<http://localhost:8080/client/viewer.html>.
 
-- 22 heroes with four abilities each, up to level 25. Every one is a 3D figure with its own stance, weapon and voice, swings back before a blow,
-  has a gesture for each spell, and staggers when it is hit.
-  Names and abilities come from Dota: Axe, Pudge, Sven, Earthshaker, Juggernaut, Sniper, Phantom Assassin, Drow Ranger, Crystal Maiden,
-  Lina, Lion, Omniknight, Techies, Necrophos, Ogre Magi, Zeus, Wraith King, Tidehunter, Riki, Viper, Ursa and Luna.
-  The last ten have figures and voices made up for this game from what their names and abilities promise, see below
-- 86 items from Dota, half of them built from others, with a suggested plan for every hero
-- Three lanes with towers and barracks, 16 jungle camps, runes, and Roshan, whose slayer gets a second life
-- A river, two forests that look and sound different, sun and moon with shadows, spells that light up their surroundings
-- Music that follows the match: calm by day and by night, drums when heroes fight near you. An orchestra plays it, note by note from real recordings
-- 23 voices that speak more than 450 lines, and over 200 sounds mixed from real blades, fire, thunder and beasts. While the server runs, you can listen to
-  all of them at <http://localhost:8080/client/sounds.html>
-- Fog of war, day and night, wards, invisibility and detection. The server never sends you what your team cannot see
-- Couriers, town portals, buyback, denying, super and mega creeps
-- Everybody walks around units that stand in the way
-- Bots that lane, last-hit, deny, fight, push, defend, hunt Roshan, shop and place wards, in four levels. *Brutal* is the only level that gets
-  a bonus: 30% more gold and experience
+## If something does not work
 
-![All 22 heroes](docs/heroes.jpg)
+**Friends cannot connect.** Windows remembers a "Cancel" in its first question as "block". Open *Windows Security > Firewall & network protection > Allow
+an app through firewall > Change settings* and tick both boxes for *LANcients* or *Node.js JavaScript Runtime*. Guest Wi-Fi networks often keep
+computers apart on purpose; use the normal network.
 
-![The ten heroes with figures of their own](docs/new-heroes.jpg)
+**Windows shows no *Run anyway*.** Then *Smart App Control* is on, which blocks all programs that are not signed, and downloaded scripts as well.
+[Host with Node.js](#host-with-nodejs) instead, with `node server/index.js` in a terminal.
 
-| Hero | Figure in this game | Abilities |
-|---|---|---|
-| Techies | A mole in a miner's helmet, with a barrel of powder and a lit bomb | Proximity Mines, Sticky Bomb, Blast Off!, Remote Mines |
-| Necrophos | A plague doctor with a beak mask and a scythe | Death Pulse, Ghost Shroud, Heartstopper Aura, Reaper's Scythe |
-| Ogre Magi | An ogre in a wizard's robe, candles on his club | Fireblast, Ignite, Bloodlust, Multicast |
-| Zeus | A marble statue with a thundercloud on his shoulder and lightning on his cape | Arc Lightning, Lightning Bolt, Static Field, Thundergod's Wrath |
-| Wraith King | An empty robe under a floating crown | Wraithfire Blast, Vampiric Aura, Mortal Strike, Reincarnation |
-| Tidehunter | A hammerhead shark who swings a ship's anchor | Gush, Kraken Shell, Anchor Smash, Ravage |
-| Riki | A hooded chameleon with two daggers | Smoke Screen, Blink Strike, Backstab, Cloak and Dagger |
-| Viper | A yellow snake, coiled and ready to strike | Poison Attack, Nethertoxin, Corrosive Skin, Viper Strike |
-| Ursa | A black bear with a golden constellation on his back | Earthshock, Overpower, Fury Swipes, Enrage |
-| Luna | A rider who stands on a crescent moon | Lucent Beam, Moon Glaives, Lunar Blessing, Eclipse |
+**Another program uses port 8080.** The ready-to-run program then takes the next free port, and its window shows the address. With Node.js, choose a port
+yourself, for example with `--port=9000`.
 
-| Speed | Gold / experience | Buildings crumble from | Usual length |
-|---|---|---|---|
-| Classic | ×1 / ×1 | minute 40 | 33-44 minutes |
-| Quick | ×1.35 / ×1.45 | minute 40 | 29-41 minutes |
-| Turbo | ×2 / ×2.2 | minute 15 | 21-28 minutes |
+**The picture stutters.** Choose a simpler one in the menu, see [Picture and sound](#picture-and-sound).
 
-Half of all test matches between normal bots ended within these times. Once buildings crumble, they take more damage every minute, so no
-match goes on forever.
+If you start the program in a terminal, it has three options: `--port=9000` chooses the port, `--no-browser` leaves the browser closed, and
+`--host=127.0.0.1` keeps other computers out.
 
-**Not in it:** high ground (hills are only decoration), draft modes and bans, talents, neutral items, replays, saved statistics, touch controls. One server hosts one match at a time.
+## Host with Node.js
+
+With [Node.js](https://nodejs.org) 20 or newer, the game also runs from its source code, without the ready-to-run program.
+[Download the source code](https://github.com/xsoroton/dota/archive/refs/heads/main.zip), unpack it, and start the game in its folder:
+
+| The host uses | How to start it |
+|---|---|
+| Windows | Double-click `play-lan.cmd`, or run `node server/index.js` in a terminal |
+| Windows, from a WSL terminal | Run `./play-lan.sh` |
+| Linux, macOS | Run `node server/index.js` in a terminal |
+
+Then open <http://localhost:8080>. To use another port, add `--port=9000` to any of these commands.
+
+**Why a script for WSL?** WSL2 usually sits behind its own virtual network. Your own computer can reach it, others cannot. So `play-lan.sh` starts the
+Windows version of Node, which must be installed. To play alone, `node server/index.js` inside WSL is enough.
 
 ## For developers
 
-The server simulates the whole match 30 times per second and sends each team only what it sees. Browsers send orders and draw.
+The server simulates the whole match 30 times per second and sends each team only what it sees. Browsers send orders and draw. All of this is plain
+JavaScript, without packages and without a build step.
 
-[ARCHITECTURE.md](ARCHITECTURE.md) explains how it all works, with diagrams: the folders, the two ways to host, all messages, the simulation, the bots, the 3D view and
-the sounds. It also tells how to add a hero, and which name in the code belongs to which hero (`korgath` is Axe).
+```bash
+node server/index.js           # play: needs Node.js 20 or newer
+node --test "test/*.test.js"   # run the tests: needs Node.js 22 or newer
+go run ./tools/package         # make the six downloads in dist/, on any system: needs Go 1.27 or newer
+```
+
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how it all works, with diagrams: the folders, the two ways to host, all messages, the simulation, the bots,
+the 3D view and the sounds. It also tells how to add a hero, and which name in the code belongs to which hero (`korgath` is Axe).
+
+Found a bug, or missing something? [Open an issue](https://github.com/xsoroton/dota/issues).
 
 ## Licence and credits
 
 The code, models and music are under the [MIT licence](LICENSE). It does not cover the following, which belong to others:
 
-- The names of all heroes, abilities, items, teams and creatures, and the shapes of the first twelve heroes, follow Dota, which began as a free map for
-  Warcraft III. They belong to their owners (Dota is a trademark of Valve), and the MIT licence gives you no rights to them. The figures, voices and
-  texts of the last ten heroes are original to this project and under the MIT licence like the rest of it
+- The names of all heroes, abilities, items, teams and creatures, and the shapes of twelve heroes, follow Dota, which began as a free map for
+  Warcraft III. They belong to their owners (Dota is a trademark of Valve), and the MIT licence gives you no rights to them. The other ten heroes share
+  only their names and abilities with Dota: the figures, voices and texts of Techies, Necrophos, Ogre Magi, Zeus, Wraith King, Tidehunter, Riki, Viper,
+  Ursa and Luna are original to this project and under the MIT licence like the rest of it
 - The recordings that sounds and music are made of come from many people who gave them away for any use (CC0), and the singers of the choir from a SoundFont
   under the MIT licence. Everybody is named in [client/sound/CREDITS.md](client/sound/CREDITS.md). The voices are made up by the speech model
   [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache-2.0) from written descriptions; no real person was imitated
