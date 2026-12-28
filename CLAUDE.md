@@ -57,6 +57,8 @@ go run ./tools/package [windows-x64 ...]                                 # packs
 
 **Keys** can be changed by the player. Texts on screen must take key names from `client/keys.js` and never contain a fixed letter.
 
+**Languages**: every text on screen, also from data and from the server, goes through `tr` in `client/lang.js` and is translated in `client/lang/es.js` and `ru.js`, with the English text as the key. `test/lang.test.js` reports what is missing. Names from Dota and everything that is spoken stay English, and so do the texts in `shared/` and `server/`.
+
 ### Heroes, abilities, items
 
 Numbers and descriptions are in `shared/`, behaviour is in `server/sim/`, joined by id:
@@ -71,7 +73,7 @@ The comments at the top of `shared/heroes.js` and `server/sim/skills.js` define 
 
 Ids in the code differ from the names players see: `korgath` is Axe, `boltz` is Sniper, `DAWN` is the Radiant, `behemoth` is Roshan. The full list is in [ARCHITECTURE.md](ARCHITECTURE.md#names-in-the-code). To rename something, change its `name`, not its id.
 
-A new hero needs data, behaviour, bot rules in `botskills.js`, pictures in both renderers, sounds, lines (`client/sound/lines.js`) and a voice (`tools/sound/cast.js`), and a body in `tools/sculpt/heroes/` that is listed in `tools/sculpt/index.js`. `test/client.test.js` and `test/originals.test.js` report what is missing.
+A new hero needs data, its texts in `client/lang/`, behaviour, bot rules in `botskills.js`, pictures in both renderers, sounds, lines (`client/sound/lines.js`) and a voice (`tools/sound/cast.js`), and a body in `tools/sculpt/heroes/` that is listed in `tools/sculpt/index.js`. `test/client.test.js` and `test/originals.test.js` report what is missing.
 
 ### Tests
 

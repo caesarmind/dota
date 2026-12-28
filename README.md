@@ -107,6 +107,9 @@ The whole game is one ready-to-run program. There is nothing to install, and onc
 **New to this kind of game?** Tick *Buy items for me* and *Learn abilities for me* in the lobby, choose *Easy* bots, and start with a simple hero such as
 Sven.
 
+**Your language:** the interface comes in English, Spanish and Russian, and starts in the language of your browser. You can choose another one at the top
+of the lobby and in the menu (<kbd>Esc</kbd>). Voices and the names from Dota are always English.
+
 **What you need:** a mouse, a keyboard and a browser from mid-2023 or later. A Mac that hosts needs macOS 13 or newer.
 
 So far the program has been tried on Windows 11 and Linux with Intel processors. The files for Mac and ARM are made the same way, but nobody has
@@ -268,7 +271,8 @@ The code, models and music are under the [MIT licence](LICENSE). It does not cov
 - The ready-to-run program contains the JavaScript engine [Ekuma](https://github.com/hajimehoshi/ekuma) by Hajime Hoshi (0BSD) and parts of
   [Go](https://go.dev) (BSD). `LICENSES.txt`, which comes with it, has all texts
 - Icons by Lorc, Delapouite and contributors from [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
-- Fonts [Cinzel](https://github.com/NDISCOVER/Cinzel) and [Barlow Condensed](https://github.com/jpt/barlow), [SIL Open Font License 1.1](https://openfontlicense.org), licence texts in `client/fonts/`
+- Fonts [Cinzel](https://github.com/NDISCOVER/Cinzel), [Barlow Condensed](https://github.com/jpt/barlow) and, for Russian letters,
+  [Roboto Condensed](https://github.com/googlefonts/roboto-classic), [SIL Open Font License 1.1](https://openfontlicense.org), licence texts in `client/fonts/`
 
 All models are made by the code in this folder, the music was written for this game. No files are copied from Dota or Warcraft III.
 

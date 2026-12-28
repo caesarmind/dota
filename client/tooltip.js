@@ -6,13 +6,14 @@ import { BUILDS_INTO, ITEMS, PROP_LABELS } from '/shared/items.js';
 import { iconSvg } from './draw.js';
 import { esc } from './dom.js';
 import { keyFor } from './keys.js';
+import { tr } from './lang.js';
 
 let settings = {}; // of the player: some tips name keys
 
-const TARGET = { none: 'No target', unit: 'Unit target', point: 'Ground target', dir: 'Direction', passive: 'Passive', toggle: 'Toggle', autocast: 'Toggle, modifies attacks' };
-const ON = { enemy: 'enemies', ally: 'allies', any: 'allies and enemies', enemyOrSelf: 'enemies or yourself' };
-const DMG = { physical: ['Physical', '#e8907a'], magic: ['Magical', '#7ac0f0'], pure: ['Pure', '#f0c860'] };
-export const ATTR = { str: ['Strength', '#e0644a'], agi: ['Agility', '#5fc06a'], int: ['Intelligence', '#5f9ae8'] };
+const TARGET = { none: tr`No target`, unit: tr`Unit target`, point: tr`Ground target`, dir: tr`Direction`, passive: tr`Passive`, toggle: tr`Toggle`, autocast: tr`Toggle, modifies attacks` };
+const ON = { enemy: tr`enemies`, ally: tr`allies`, any: tr`allies and enemies`, enemyOrSelf: tr`enemies or yourself` };
+const DMG = { physical: [tr`Physical`, '#e8907a'], magic: [tr`Magical`, '#7ac0f0'], pure: [tr`Pure`, '#f0c860'] };
+export const ATTR = { str: [tr`Strength`, '#e0644a'], agi: [tr`Agility`, '#5fc06a'], int: [tr`Intelligence`, '#5f9ae8'] };
 
 const badge = (icon, color, big = '') => `<span class="tile ${big}" style="--c:${color}">${iconSvg(icon)}</span>`;
 
@@ -24,7 +25,8 @@ function levels(v, level) {
 
 /** Fill {placeholders} of a description from the data object. */
 export function describe(d, level) {
-  return esc(d.desc ?? '').replace(/\{(\w+)\}/g, (m, k) => {
+  const desc = esc(tr(d.desc ?? '')).replace(/ (?=(%|s|сек)(?!\p{L}))/gu, '&nbsp;'); // a number and its unit stay together
+  return desc.replace(/\{(\w+)\}/g, (m, k) => {
     const v = d[k] ?? d.v?.[k] ?? d.active?.[k];
     return v === undefined ? m : levels(v, level);
   });
@@ -33,34 +35,35 @@ export function describe(d, level) {
 function abilityTip(id, level) {
   if (id === 'tp') {
     const key = keyFor(settings, 'tp');
-    return `<header>${badge('magic-portal', '#ffd76a')}<div><h4>Town Portal</h4><small>Ground target</small></div></header>
-      <p>Channel for <b>${TP_CHANNEL}</b>s to teleport next to an allied building near the chosen spot. Click the minimap or the ground. ${key ? `Press <kbd>${esc(key)}</kbd>` : 'Click this button'} twice to go home.</p>
-      <dl><dt>Cooldown</dt><dd><b>${TP_COOLDOWN}</b>s</dd><dt>Mana</dt><dd><b>50</b></dd></dl>`;
+    return `<header>${badge('magic-portal', '#ffd76a')}<div><h4>Town Portal</h4><small>${TARGET.point}</small></div></header>
+      <p>${tr`Channel for <b>${TP_CHANNEL}</b>s to teleport next to an allied building near the chosen spot. Click the minimap or the ground.`} ${key ? tr`Press <kbd>${esc(key)}</kbd> twice to go home.` : tr`Click this button twice to go home.`}</p>
+      <dl><dt>${tr`Cooldown`}</dt><dd><b>${TP_COOLDOWN}</b>${tr`s`}</dd><dt>${tr`Mana`}</dt><dd><b>50</b></dd></dl>`;
   }
   if (id === 'attributes') {
-    return `<header>${badge('upgrade', '#d8b36a')}<div><h4>Attributes</h4><small>Level ${level} of 10</small></div></header><p>Each point adds <b>+${ATTRIBUTE_BONUS}</b> strength, agility and intelligence. Put a point here when your abilities cannot be improved.</p>`;
+    return `<header>${badge('upgrade', '#d8b36a')}<div><h4>${tr`Attributes`}</h4><small>${tr`Level ${level} of 10`}</small></div></header><p>${tr`Each point adds <b>+${ATTRIBUTE_BONUS}</b> strength, agility and intelligence. Put a point here when your abilities cannot be improved.`}</p>`;
   }
   const d = ABILITIES[id];
-  const kind = [d.ult ? 'Ultimate' : '', d.channel ? 'Channelled' : '', TARGET[d.target], d.on ? ON[d.on] : ''].filter(Boolean).join(' · ');
+  const kind = [d.ult ? tr`Ultimate` : '', d.channel ? tr`Channelled` : '', TARGET[d.target], d.on ? ON[d.on] : ''].filter(Boolean).join(' · ');
   const row = (label, v, unit = '') => (v ? `<dt>${label}</dt><dd>${levels(v, level)}${unit}</dd>` : '');
-  const dmg = d.dmg ? `<dt>Damage type</dt><dd style="color:${DMG[d.dmg][1]}">${DMG[d.dmg][0]}</dd>` : '';
+  const dmg = d.dmg ? `<dt>${tr`Damage type`}</dt><dd style="color:${DMG[d.dmg][1]}">${DMG[d.dmg][0]}</dd>` : '';
   const max = d.ult ? 3 : 4;
-  const next = level < max ? `<footer>${level ? 'Next level' : 'Learn'} at hero level ${requiredHeroLevel(id, level + 1)}</footer>` : '';
-  return `<header>${badge(d.icon, d.color)}<div><h4>${esc(d.name)}</h4><small>${kind}</small></div><em>${level ? `Level ${level}` : 'Not learned'}</em></header>
+  const at = requiredHeroLevel(id, level + 1);
+  const next = level < max ? `<footer>${level ? tr`Next level at hero level ${at}` : tr`Learn at hero level ${at}`}</footer>` : '';
+  return `<header>${badge(d.icon, d.color)}<div><h4>${esc(d.name)}</h4><small>${kind}</small></div><em>${level ? tr`Level ${level}` : tr`Not learned`}</em></header>
     <p>${describe(d, level)}</p>
-    <dl>${dmg}${d.dmg && d.pierce ? '<dt>Spell immunity</dt><dd>Pierces</dd>' : ''}${row('Range', d.range)}${row('Radius', d.radius)}${d.charges ? `${row('Charges', d.charges)}${row('New charge every', d.restore, 's')}` : row('Cooldown', d.cd, 's')}${row('Mana', d.mana)}</dl>${next}`;
+    <dl>${dmg}${d.dmg && d.pierce ? `<dt>${tr`Spell immunity`}</dt><dd>${tr`Pierces`}</dd>` : ''}${row(tr`Range`, d.range)}${row(tr`Radius`, d.radius)}${d.charges ? `${row(tr`Charges`, d.charges)}${row(tr`New charge every`, d.restore, tr`s`)}` : row(tr`Cooldown`, d.cd, tr`s`)}${row(tr`Mana`, d.mana)}</dl>${next}`;
 }
 
 export function propLines(d) {
   return Object.entries(d.props ?? {}).filter(([k]) => PROP_LABELS[k]).map(([k, v]) => {
     const [name, unit] = PROP_LABELS[k];
-    return `<li><b>${v > 0 ? '+' : ''}${v}${unit}</b> ${name}</li>`;
+    return `<li><b>${v > 0 ? '+' : ''}${v}${unit}</b> ${tr(name)}</li>`;
   }).join('');
 }
 
 export function itemBody(d) {
   const a = d.active;
-  const meta = a ? `<dl>${a.cd > 1 ? `<dt>Cooldown</dt><dd><b>${a.cd}</b>s</dd>` : ''}${a.mana ? `<dt>Mana</dt><dd><b>${a.mana}</b></dd>` : ''}${a.range ? `<dt>Range</dt><dd><b>${a.range}</b></dd>` : ''}</dl>` : '';
+  const meta = a ? `<dl>${a.cd > 1 ? `<dt>${tr`Cooldown`}</dt><dd><b>${a.cd}</b>${tr`s`}</dd>` : ''}${a.mana ? `<dt>${tr`Mana`}</dt><dd><b>${a.mana}</b></dd>` : ''}${a.range ? `<dt>${tr`Range`}</dt><dd><b>${a.range}</b></dd>` : ''}</dl>` : '';
   return `<ul class="props">${propLines(d)}</ul>${d.desc ? `<p>${describe(d, 1)}</p>` : ''}${meta}`;
 }
 
@@ -69,22 +72,23 @@ function itemTip(id, extra) {
   if (!d) return '';
   const into = BUILDS_INTO[id];
   return `<header>${badge(d.icon, d.color)}<div><h4>${esc(d.name)}</h4><small class="gold">${iconSvg('two-coins')} ${d.cost}</small></div></header>
-    ${itemBody(d)}${into && !extra ? `<footer>Builds into: ${into.map((i) => ITEMS[i].name).join(', ')}</footer>` : ''}${extra ? `<footer>${extra}</footer>` : ''}`;
+    ${itemBody(d)}${into && !extra ? `<footer>${tr`Builds into: ${into.map((i) => ITEMS[i].name).join(', ')}`}</footer>` : ''}${extra ? `<footer>${extra}</footer>` : ''}`;
 }
 
 function buffTip(id) {
   const d = buffInfo(id);
-  return `<header>${badge(d.icon, d.color)}<div><h4>${esc(d.name)}</h4></div></header>${d.desc ? `<p>${describe(d, 0)}</p>` : ''}`;
+  return `<header>${badge(d.icon, d.color)}<div><h4>${esc(tr(d.name))}</h4></div></header>${d.desc ? `<p>${describe(d, 0)}</p>` : ''}`;
 }
 
 function heroTip(id) {
   const h = HEROES[id];
-  return `<header><div><h4>${h.name}</h4><small>${h.title} · ${h.roles.join(', ')}</small></div></header><p>${esc(h.blurb)}</p>
+  return `<header><div><h4>${h.name}</h4><small>${tr(h.title)} · ${h.roles.map((r) => tr(r)).join(', ')}</small></div></header><p>${esc(tr(h.blurb))}</p>
     <ul class="props">${h.abilities.map((a) => `<li class="tab">${badge(ABILITIES[a].icon, ABILITIES[a].color, 'small')}<span><b>${esc(ABILITIES[a].name)}</b></span></li>`).join('')}</ul>`;
 }
 
 export function tipHtml(tip) {
-  const [kind, id, arg] = tip.split(':');
+  const [kind, id, ...rest] = tip.split(':');
+  const arg = rest.join(':');
   if (kind === 'ability') return abilityTip(id, Number(arg ?? 0));
   if (kind === 'item') return itemTip(id, arg);
   if (kind === 'buff') return buffTip(id);

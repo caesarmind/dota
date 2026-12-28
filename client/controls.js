@@ -1,9 +1,10 @@
 // The control settings: which key, mouse button or turn of the wheel does what.
 import { $, el, text } from './dom.js';
 import { ACTIONS, KEYS_EACH, allowed, isChanged, keysOf, longLabel, rebind, resetBinds } from './keys.js';
+import { tr } from './lang.js';
 
 const COLUMNS = [['Abilities', 'Orders'], ['Items', 'Shop and team'], ['Camera']];
-const HINT = 'Click a field, then press a key or a mouse button, or turn the wheel. Right-click a field to empty it.';
+const HINT = tr`Click a field, then press a key or a mouse button, or turn the wheel. Right-click a field to empty it.`;
 
 export class Controls {
   /** @param g the game: { settings, setSetting, layoutPicker, toggle, slider } */
@@ -49,16 +50,16 @@ export class Controls {
   render() {
     const { g } = this;
     const keys = keysOf(g.settings);
-    const groups = (name) => el('section', {}, el('h4', {}, name), ...ACTIONS.filter((a) => a.group === name).map((a) => el(
+    const groups = (name) => el('section', {}, el('h4', {}, tr(name)), ...ACTIONS.filter((a) => a.group === name).map((a) => el(
       'div.bind', {}, el('span', {}, a.name), ...Array.from({ length: KEYS_EACH }, (_, i) => this.field(a, i, keys.of[a.id])),
     )));
     const extra = [
-      el('section', {}, g.toggle('quickCast', 'Quick cast', 'Abilities fire at the cursor without a second click')),
+      el('section', {}, g.toggle('quickCast', tr`Quick cast`, tr`Abilities fire at the cursor without a second click`)),
       null,
-      el('section', {}, g.slider('panSpeed', 'Camera speed', 0.4, 2), g.toggle('edgePan', 'Move the camera at the screen edges'), g.toggle('lockCamera', 'Camera follows my hero')),
+      el('section', {}, g.slider('panSpeed', tr`Camera speed`, 0.4, 2), g.toggle('edgePan', tr`Move the camera at the screen edges`), g.toggle('lockCamera', tr`Camera follows my hero`)),
     ];
     this.root.replaceChildren(el('div.box.wide', {},
-      el('div.helphead', {}, el('h2', {}, 'Change keys'), g.layoutPicker(() => {
+      el('div.helphead', {}, el('h2', {}, tr`Change keys`), g.layoutPicker(() => {
         this.cancel();
         this.say(HINT);
         this.render();
@@ -66,16 +67,16 @@ export class Controls {
       this.note,
       el('div.binds', {}, ...COLUMNS.map((names, i) => el('div', {}, ...names.map(groups), extra[i]))),
       el('div.buttons', {},
-        el('small.credits', {}, 'The left mouse button always selects, the right one always moves and attacks. Shift, Alt and Esc keep their meaning, too.'),
+        el('small.credits', {}, tr`The left mouse button always selects, the right one always moves and attacks. Shift, Alt and Esc keep their meaning, too.`),
         el('button', {
           disabled: !isChanged(g.settings),
           onclick: () => {
             g.setSetting('binds', resetBinds(g.settings));
-            this.say('All keys are back to normal.');
+            this.say(tr`All keys are back to normal.`);
             this.render();
           },
-        }, 'Reset keys'),
-        el('button.main', { onclick: () => this.close() }, 'Done'))));
+        }, tr`Reset keys`),
+        el('button.main', { onclick: () => this.close() }, tr`Done`))));
   }
 
   field(action, slot, codes) {
@@ -88,8 +89,8 @@ export class Controls {
         if (code) this.assign(action, slot, null);
       },
       onkeydown: (e) => { if (code && (e.code === 'Delete' || e.code === 'Backspace')) this.assign(action, slot, null); },
-    }, code ? longLabel(code) : none ? 'No key' : '+');
-    btn.ariaLabel = `${action.name}, ${slot ? 'second' : 'first'} key: ${code ? longLabel(code) : 'none'}`;
+    }, code ? longLabel(code) : none ? tr`No key` : '+');
+    btn.ariaLabel = `${action.name}, ${slot ? tr`second key` : tr`first key`}: ${code ? longLabel(code) : tr`none`}`;
     btn.dataset.field = `${action.id}:${slot}`;
     return btn;
   }
@@ -97,8 +98,8 @@ export class Controls {
   wait(w) {
     this.waiting = { ...w, was: w.btn.textContent };
     w.btn.classList.add('waiting');
-    w.btn.textContent = 'Press…';
-    this.say(`Press a key or a mouse button for “${w.action.name}”. Esc cancels.`, 'ask');
+    w.btn.textContent = tr`Press…`;
+    this.say(tr`Press a key or a mouse button for “${w.action.name}”. Esc cancels.`, 'ask');
   }
 
   /** Stop waiting. The field stays where it is, so that a click can go on to another one. */
@@ -127,7 +128,7 @@ export class Controls {
     if (e.repeat) return;
     const { action, slot } = this.waiting;
     if (!allowed(code)) {
-      this.say('This key is needed by the game or the browser. Press another one, or Esc to cancel.', 'bad');
+      this.say(tr`This key is needed by the game or the browser. Press another one, or Esc to cancel.`, 'bad');
       return;
     }
     this.cancel();
@@ -138,8 +139,8 @@ export class Controls {
     const { g } = this;
     const { binds, lost } = rebind(g.settings, action.id, slot, code);
     g.setSetting('binds', binds);
-    if (!code) this.say(`Removed a key from “${action.name}”.`);
-    else this.say(`${longLabel(code)} is now “${action.name}”.${lost ? ` It was taken from “${lost}”.` : ''}`, lost ? 'bad' : 'good');
+    if (!code) this.say(tr`Removed a key from “${action.name}”.`);
+    else this.say([tr`${longLabel(code)} is now “${action.name}”.`, lost && tr`It was taken from “${lost}”.`].filter(Boolean).join(' '), lost ? 'bad' : 'good');
     this.render();
     $(`[data-field="${action.id}:${slot}"]`, this.root).focus();
   }

@@ -4,14 +4,15 @@ import { ABILITIES, HEROES, HERO_IDS } from '/shared/heroes.js';
 import { $, cls, copy, el, esc, text } from './dom.js';
 import { iconSvg } from './draw.js';
 import { keyFor } from './keys.js';
+import { tr } from './lang.js';
 import { heroPortrait } from './sprites.js';
 import { ATTR, describe } from './tooltip.js';
 
 const DIFFS = [
-  ['easy', 'Easy', 'Slow reactions, poor aim'], ['normal', 'Normal', 'Makes mistakes'], ['hard', 'Hard', 'Quick and accurate'],
-  ['brutal', 'Brutal', 'As hard, and earns 30% more gold and experience'],
+  ['easy', tr`Easy`, tr`Slow reactions, poor aim`], ['normal', tr`Normal`, tr`Makes mistakes`], ['hard', tr`Hard`, tr`Quick and accurate`],
+  ['brutal', tr`Brutal`, tr`As hard, and earns 30% more gold and experience`],
 ];
-const MOTTO = ['Hold the river, take the castle', 'The night belongs to us'];
+const MOTTO = [tr`Hold the river, take the castle`, tr`The night belongs to us`];
 
 export class Lobby {
   constructor(g) {
@@ -27,7 +28,7 @@ export class Lobby {
   build() {
     const { g } = this;
     const { net } = g;
-    this.name = el('input.name', { maxLength: 18, value: g.settings.name, ariaLabel: 'Your name', placeholder: 'Your name', spellcheck: false });
+    this.name = el('input.name', { maxLength: 18, value: g.settings.name, ariaLabel: tr`Your name`, placeholder: tr`Your name`, spellcheck: false });
     const rename = () => {
       const v = this.name.value.trim();
       if (!v || v === g.settings.name) return;
@@ -36,18 +37,18 @@ export class Lobby {
     };
     this.name.onchange = rename;
     this.name.onkeydown = (e) => { if (e.key === 'Enter') this.name.blur(); };
-    this.quick = el('button.main.huge', { onclick: () => this.quickPlay(), html: `${iconSvg('crossed-swords')}<span>Play against bots</span>` });
-    this.level = this.choice(DIFFS.map(([v, l, tip]) => [v, l, '', `Bots: ${tip}`]), () => this.diff, (v) => {
+    this.quick = el('button.main.huge', { onclick: () => this.quickPlay(), html: `${iconSvg('crossed-swords')}<span>${tr`Play against bots`}</span>` });
+    this.level = this.choice(DIFFS.map(([v, l, tip]) => [v, l, '', tr`Bots: ${tip}`]), () => this.diff, (v) => {
       this.diff = v;
       g.setSetting('botLevel', v);
       if (this.isHost && this.data.seats.flat().some((s) => s?.bot)) for (const [t, team] of this.data.seats.entries()) team.forEach((s, i) => { if (s?.bot) net.send({ t: 'bot', team: t, slot: i, diff: v }); });
       this.render();
     });
-    this.speed = this.choice(Object.entries(SPEEDS).map(([v, s]) => [v, s.label, s.length, `Gold ×${s.goldMul}, experience ×${s.xpMul}, buildings crumble from minute ${s.siegeAt / 60}`]), () => this.data?.speed, (v) => net.send({ t: 'speed', v }));
+    this.speed = this.choice(Object.entries(SPEEDS).map(([v, s]) => [v, tr(s.label), s.length.replace('min', tr`min`), tr`Gold ×${s.goldMul}, experience ×${s.xpMul}, buildings crumble from minute ${s.siegeAt / 60}`]), () => this.data?.speed, (v) => net.send({ t: 'speed', v }));
     this.teams = [0, 1].map((t) => el(`section.team.t${t}`));
-    this.startBtn = el('button.main', { onclick: () => net.send({ t: 'start' }) }, 'Start match');
-    this.fillBtn = el('button', { onclick: () => net.send({ t: 'fill', diff: this.diff }), html: `${iconSvg('vintage-robot')}<span>Fill with bots</span>` });
-    this.clearBtn = el('button', { onclick: () => net.send({ t: 'clear' }) }, 'Remove bots');
+    this.startBtn = el('button.main', { onclick: () => net.send({ t: 'start' }) }, tr`Start match`);
+    this.fillBtn = el('button', { onclick: () => net.send({ t: 'fill', diff: this.diff }), html: `${iconSvg('vintage-robot')}<span>${tr`Fill with bots`}</span>` });
+    this.clearBtn = el('button', { onclick: () => net.send({ t: 'clear' }) }, tr`Remove bots`);
     this.hint = el('p.hint');
     this.faces = HERO_IDS.map((id) => {
       const n = el('button.hero', { ariaLabel: HEROES[id].name, onclick: () => this.pick(id) }, el('img', { src: heroPortrait(id, 160), alt: '' }), el('span', {}, HEROES[id].name));
@@ -60,14 +61,14 @@ export class Lobby {
       row.style.setProperty('--c', color);
       return row;
     }));
-    this.random = el('button', { onclick: () => net.send({ t: 'hero', id: null }), html: `${iconSvg('perspective-dice-six')}<span>Random hero</span>` });
+    this.random = el('button', { onclick: () => net.send({ t: 'hero', id: null }), html: `${iconSvg('perspective-dice-six')}<span>${tr`Random hero`}</span>` });
     this.info = el('div.heroinfo');
     this.stand = el('canvas.stand', { hidden: true });
     this.card = el('div.herocard', {}, this.info, this.stand);
     this.invite = el('div.invite');
     this.online = el('div.online');
     this.log = el('div.log');
-    this.input = el('input', { maxLength: 200, placeholder: 'Write to everyone', ariaLabel: 'Chat message' });
+    this.input = el('input', { maxLength: 200, placeholder: tr`Write to everyone`, ariaLabel: tr`Chat message` });
     const form = el('form', { onsubmit: (e) => {
       e.preventDefault();
       if (this.input.value.trim()) net.send({ t: 'chat', text: this.input.value });
@@ -82,17 +83,18 @@ export class Lobby {
       el('div.sheet', {},
         el('header', {},
           el('h1.logo', {}, 'LANcients'),
-          el('div.me', {}, el('label', {}, 'Name'), this.name),
+          el('div.me', {}, el('label', {}, tr`Name`), this.name),
           el('div.go', {}, this.level, this.quick),
-          el('button.menubtn', { title: 'Volume, music, picture and keys', onclick: () => g.showMenu(true), html: `${iconSvg('cog')}<span>Menu</span>` })),
+          g.languagePicker(),
+          el('button.menubtn', { title: tr`Volume, music, picture and keys`, onclick: () => g.showMenu(true), html: `${iconSvg('cog')}<span>${tr`Menu`}</span>` })),
         el('main', {},
           el('div.left', {},
             el('div.versus', {}, this.teams[0], this.teams[1]),
             el('div.controls', {}, this.speed, this.fillBtn, this.clearBtn, this.startBtn),
             this.hint),
-          el('div.right', {}, el('div.pickhead', {}, el('h2', {}, 'Choose your hero'), this.random), this.heroes, this.card,
-            el('div.assist', {}, el('b', {}, 'New to this kind of game?'), assist('autoBuy', 'Buy items for me'), assist('autoSkill', 'Learn abilities for me'),
-              el('button.link', { onclick: () => g.showHelp() }, 'Show controls')))),
+          el('div.right', {}, el('div.pickhead', {}, el('h2', {}, tr`Choose your hero`), this.random), this.heroes, this.card,
+            el('div.assist', {}, el('b', {}, tr`New to this kind of game?`), assist('autoBuy', tr`Buy items for me`), assist('autoSkill', tr`Learn abilities for me`),
+              el('button.link', { onclick: () => g.showHelp() }, tr`Show controls`)))),
         el('footer', {}, this.invite, el('div.talk', {}, this.online, this.log, form))),
     );
   }
@@ -179,9 +181,9 @@ export class Lobby {
     const h = HEROES[id];
     const key = (i) => { const k = keyFor(this.g.settings, `ability${i}`); return k ? `${esc(k)} · ` : ''; };
     this.info.replaceChildren(
-      el('div.title', {}, el('h3', {}, h.name), el('span', {}, h.title), el('em', { style: { color: ATTR[h.attr][1] } }, `${ATTR[h.attr][0]} · ${h.melee ? 'Melee' : 'Ranged'} · ${h.roles.filter((r) => r !== 'Ranged').join(', ')}`,
-        el('span.stars', { title: 'Difficulty' }, '●'.repeat(h.complexity) + '○'.repeat(3 - h.complexity)))),
-      el('p', {}, h.blurb),
+      el('div.title', {}, el('h3', {}, h.name), el('span', {}, tr(h.title)), el('em', { style: { color: ATTR[h.attr][1] } }, `${ATTR[h.attr][0]} · ${h.melee ? tr`Melee` : tr`Ranged`} · ${h.roles.filter((r) => r !== 'Ranged').map((r) => tr(r)).join(', ')}`,
+        el('span.stars', { title: tr`Difficulty` }, '●'.repeat(h.complexity) + '○'.repeat(3 - h.complexity)))),
+      el('p', {}, tr(h.blurb)),
       el('ul', {}, ...h.abilities.map((a, i) => {
         const d = ABILITIES[a];
         return el('li', { html: `<span class="tile" style="--c:${d.color}">${iconSvg(d.icon)}</span><div><b>${key(i)}${esc(d.name)}</b><p>${describe(d, 0)}</p></div>` });
@@ -232,21 +234,21 @@ export class Lobby {
     this.startBtn.hidden = !host;
     this.fillBtn.hidden = !host;
     this.clearBtn.hidden = !host || !data.seats.flat().some((s) => s?.bot);
-    const hostName = data.online.find((o) => o.id === data.host)?.name ?? 'the host';
+    const hostName = data.online.find((o) => o.id === data.host)?.name ?? tr`the host`;
     const sides = data.seats.map((s) => s.filter(Boolean).length);
-    text(this.hint, !host ? `${hostName} starts the match.`
-      : !mine ? 'Take a seat to play, or start without one to watch.'
-        : sides[0] === 0 || sides[1] === 0 ? 'One side is empty. Fill it with bots or wait for friends.'
-          : humans > 1 && sides[0] !== sides[1] ? 'The teams are uneven. Bots can fill the gaps.' : 'Ready when you are.');
-    this.online.replaceChildren(el('b', {}, `Online (${people})`), ...data.online.map((o) => el(`span${o.id === this.id ? '.self' : ''}`, {}, o.name, o.id === data.host ? el('small', {}, 'host') : null)));
+    text(this.hint, !host ? tr`${hostName} starts the match.`
+      : !mine ? tr`Take a seat to play, or start without one to watch.`
+        : sides[0] === 0 || sides[1] === 0 ? tr`One side is empty. Fill it with bots or wait for friends.`
+          : humans > 1 && sides[0] !== sides[1] ? tr`The teams are uneven. Bots can fill the gaps.` : tr`Ready when you are.`);
+    this.online.replaceChildren(el('b', {}, tr`Online (${people})`), ...data.online.map((o) => el(`span${o.id === this.id ? '.self' : ''}`, {}, o.name, o.id === data.host ? el('small', {}, tr`host`) : null)));
     const here = !/^(localhost|127\.|\[::1\])/.test(location.host);
     const urls = here ? [location.origin] : (data.urls ?? []);
     this.invite.replaceChildren(
-      el('b', {}, 'Play with friends'),
-      urls.length ? el('p', {}, 'Everyone on your network opens this address in a browser:') : el('p', {}, 'Other computers cannot reach this server yet. See "Play over LAN" in the README.'),
-      ...urls.slice(0, 2).map((u) => el('code', { title: 'Click to copy', onclick: async (e) => {
+      el('b', {}, tr`Play with friends`),
+      urls.length ? el('p', {}, tr`Everyone on your network opens this address in a browser:`) : el('p', {}, tr`Other computers cannot reach this server yet. See "Play over LAN" in the README.`),
+      ...urls.slice(0, 2).map((u) => el('code', { title: tr`Click to copy`, onclick: async (e) => {
         const node = e.currentTarget;
-        if (await copy(u)) g.toast('Address copied');
+        if (await copy(u)) g.toast(tr`Address copied`);
         else getSelection().selectAllChildren(node); // ready for Ctrl+C
       } }, u)),
     );
@@ -259,28 +261,28 @@ export class Lobby {
     const row = el(`div.seat${self ? '.self' : ''}${s ? '' : '.free'}`);
     row.append(h ? el('img', { src: heroPortrait(h.id, 96), alt: '' }) : el('span.noface', { html: iconSvg(s ? (s.bot ? 'vintage-robot' : 'person') : 'help') }));
     if (!s) {
-      row.append(el('button.sit', { onclick: () => net.send({ t: 'sit', team: t, slot: i }) }, mine ? 'Move here' : 'Sit here'));
-      if (host) row.append(el('button.small', { onclick: () => net.send({ t: 'bot', team: t, slot: i, diff: this.diff }) }, '+ Bot'));
+      row.append(el('button.sit', { onclick: () => net.send({ t: 'sit', team: t, slot: i }) }, mine ? tr`Move here` : tr`Sit here`));
+      if (host) row.append(el('button.small', { onclick: () => net.send({ t: 'bot', team: t, slot: i, diff: this.diff }) }, tr`+ Bot`));
       return row;
     }
-    row.append(el('div.who', {}, el('b', {}, s.name), el('small', {}, h ? h.name : s.bot ? 'Random hero' : s.cid ? 'Choosing a hero' : 'Disconnected')));
+    row.append(el('div.who', {}, el('b', {}, s.name), el('small', {}, h ? h.name : s.bot ? tr`Random hero` : s.cid ? tr`Choosing a hero` : tr`Disconnected`)));
     if (s.bot) {
       if (host) {
         row.append(
-          el('button.small', { title: 'Change difficulty', onclick: () => {
+          el('button.small', { title: tr`Change difficulty`, onclick: () => {
             const k = DIFFS.findIndex(([d]) => d === s.bot);
             net.send({ t: 'bot', team: t, slot: i, diff: DIFFS[(k + 1) % DIFFS.length][0] });
           } }, DIFFS.find(([d]) => d === s.bot)[1]),
-          el('button.small', { title: 'Remove bot', onclick: () => net.send({ t: 'bot', team: t, slot: i, diff: null }) }, '×'),
+          el('button.small', { title: tr`Remove bot`, onclick: () => net.send({ t: 'bot', team: t, slot: i, diff: null }) }, '×'),
         );
-      } else row.append(el('small.tagline', {}, `${s.bot} bot`));
-      if (!mine || mine.team !== t) row.append(el('button.small', { title: 'Take this seat', onclick: () => net.send({ t: 'sit', team: t, slot: i }) }, 'Sit'));
-    } else if (self) row.append(el('button.small', { onclick: () => net.send({ t: 'sit', team: -1 }) }, 'Leave'));
+      } else row.append(el('small.tagline', {}, tr`${tr(s.bot)} bot`));
+      if (!mine || mine.team !== t) row.append(el('button.small', { title: tr`Take this seat`, onclick: () => net.send({ t: 'sit', team: t, slot: i }) }, tr`Sit`));
+    } else if (self) row.append(el('button.small', { onclick: () => net.send({ t: 'sit', team: -1 }) }, tr`Leave`));
     return row;
   }
 
   chat(m) {
-    this.log.append(el(`p${m.sys ? '.sys' : ''}`, {}, m.sys ? null : el('b', {}, `${m.from}: `), m.text));
+    this.log.append(el(`p${m.sys ? '.sys' : ''}`, {}, m.sys ? null : el('b', {}, `${m.from}: `), m.sys ? tr(m.text) : m.text));
     while (this.log.children.length > 40) this.log.firstElementChild.remove();
     this.log.scrollTop = this.log.scrollHeight;
   }

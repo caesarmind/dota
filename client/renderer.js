@@ -4,6 +4,7 @@ import { F, K, TILES, WORLD } from '/shared/constants.js';
 import { clamp, hash2, lerp } from '/shared/util.js';
 import { TAU, alpha, circle, drawIcon, ellipse, glow, makeCanvas, poly, shade } from './draw.js';
 import { Effects, hop } from './fx.js';
+import { tr } from './lang.js';
 import { ORIGINAL_OVER, ORIGINAL_UNDER, ORIGINAL_ZONES } from './originals2d.js';
 import { TEAM_COLOR, drawBuilding, drawRune, drawToad, drawUnit } from './sprites.js';
 
@@ -17,8 +18,8 @@ export const REL_COLOR = { self: '#63e06c', ally: '#4fc3e8', enemy: '#f0483a', n
 const CREEP_TAKES = { melee: 0.89, ranged: 1, siege: 0.5 };
 
 const STATUS = [
-  [F.HEX, 'HEXED', '#8fe06a'], [F.STUN, 'STUNNED', '#ffd24a'], [F.TAUNT, 'TAUNTED', '#ff6a4a'], [F.ROOT, 'ROOTED', '#8fd8ff'],
-  [F.SILENCE, 'SILENCED', '#c9a0ff'], [F.DISARM, 'DISARMED', '#d0d0d0'],
+  [F.HEX, tr`HEXED`, '#8fe06a'], [F.STUN, tr`STUNNED`, '#ffd24a'], [F.TAUNT, tr`TAUNTED`, '#ff6a4a'], [F.ROOT, tr`ROOTED`, '#8fd8ff'],
+  [F.SILENCE, tr`SILENCED`, '#c9a0ff'], [F.DISARM, tr`DISARMED`, '#d0d0d0'],
 ];
 
 export class Renderer {

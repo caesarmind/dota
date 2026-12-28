@@ -7,6 +7,7 @@ import { clamp, fmtTime } from '/shared/util.js';
 import { $, cls, css, el, html, text } from './dom.js';
 import { iconSvg } from './draw.js';
 import { inBrackets, keyFor, label, panKeys } from './keys.js';
+import { tr } from './lang.js';
 import { Minimap } from './minimap.js';
 import { Shop } from './shop.js';
 import { heroPortrait } from './sprites.js';
@@ -45,9 +46,9 @@ export class Hud {
       this.perf,
       this.pauseBtn,
       this.boardBtn,
-      b('help', 'Controls', () => this.g.showHelp()),
-      b('expand', 'Full screen', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}))),
-      b('cog', 'Menu (Esc)', () => this.menu(true)),
+      b('help', tr`Controls`, () => this.g.showHelp()),
+      b('expand', tr`Full screen`, () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}))),
+      b('cog', tr`Menu (Esc)`, () => this.menu(true)),
     );
   }
 
@@ -71,7 +72,7 @@ export class Hud {
     };
     const statBox = el(
       'div.stats', {},
-      stat('dmg', 'crossed-swords', 'Attack damage'), stat('armor', 'checked-shield', 'Armor (magic resistance)'), stat('ms', 'walking-boot', 'Movement speed'),
+      stat('dmg', 'crossed-swords', tr`Attack damage`), stat('armor', 'checked-shield', tr`Armor (magic resistance)`), stat('ms', 'walking-boot', tr`Movement speed`),
       attr('str', ATTR.str[1]), attr('agi', ATTR.agi[1]), attr('int', ATTR.int[1]),
     );
     // abilities
@@ -149,7 +150,7 @@ export class Hud {
         this.g.net.order('sell', { s });
         box.remove();
       },
-    }, `Sell ${d.name} for ${worth}`));
+    }, tr`Sell ${d.name} for ${worth}`));
     const r = anchor.getBoundingClientRect();
     box.style.left = `${r.left}px`;
     box.style.top = `${r.top - 42}px`;
@@ -177,15 +178,15 @@ export class Hud {
     const action = { a: (n) => `ability${n}`, i: (n) => `item${n}`, tp: () => 'tp' };
     for (const n of this.slots) text(n.key, keyFor(s, action[n.ref.k](n.ref.s), label));
     for (const [btn, id, title] of [
-      [this.goldBtn, 'shop', 'Shop'], [this.courierBtn, 'courier', 'Send the courier with your stash'],
-      [this.glyphBtn, 'glyph', 'Fortify: all your buildings are invulnerable for 6 seconds'],
+      [this.goldBtn, 'shop', tr`Shop`], [this.courierBtn, 'courier', tr`Send the courier with your stash`],
+      [this.glyphBtn, 'glyph', tr`Fortify: all your buildings are invulnerable for 6 seconds`],
     ]) {
       text($('.key', btn), keyFor(s, id, label));
       btn.title = title + inBrackets(s, id);
     }
     text($('.key', this.followBtn), keyFor(s, 'follow', label));
-    this.pauseBtn.title = `Pause${inBrackets(s, 'pause')}`;
-    this.boardBtn.title = `Scoreboard${inBrackets(s, 'scoreboard', 'hold ')}`;
+    this.pauseBtn.title = tr`Pause` + inBrackets(s, 'pause');
+    this.boardBtn.title = tr`Scoreboard` + inBrackets(s, 'scoreboard', `${tr`hold`} `);
     this.shop.setKeys();
     this.followShown = null; // the text on this button and
     this.deadShown = null; // the box in the middle name keys, too
@@ -298,7 +299,7 @@ export class Hud {
     this.followShown = on;
     cls(this.followBtn, 'on', on);
     html(this.followBtn.firstChild, iconSvg(on ? 'padlock' : 'padlock-open'));
-    this.followBtn.title = on ? 'The camera follows your hero. Click to free it' : 'The camera is free. Click to make it follow your hero';
+    this.followBtn.title = on ? tr`The camera follows your hero. Click to free it` : tr`The camera is free. Click to make it follow your hero`;
     this.followBtn.title += inBrackets(this.g.settings, 'follow');
   }
 
@@ -335,7 +336,7 @@ export class Hud {
     const from = XP_TABLE[level - 1];
     const to = XP_TABLE[level] ?? from;
     css(this.xp, 'width', `${level >= MAX_LEVEL ? 100 : clamp(((me.xp - from) / (to - from)) * 100, 0, 100).toFixed(1)}%`);
-    this.faceBox.title = level >= MAX_LEVEL ? 'Maximum level' : `Experience ${me.xp - from} / ${to - from}`;
+    this.faceBox.title = level >= MAX_LEVEL ? tr`Maximum level` : tr`Experience ${me.xp - from} / ${to - from}`;
     const [str, agi, int, dmin, dmax, bonus, armor, mr, , ms, hpR, mpR] = me.st;
     html(this.stats.dmg, `${Math.round((dmin + dmax) / 2)}${bonus ? `<em>+${bonus}</em>` : ''}`);
     html(this.stats.armor, `${armor}<em class="mr">${mr}%</em>`);
@@ -354,7 +355,7 @@ export class Hud {
       vit(this.mp, h.mana, h.maxMana, mpR);
     } else {
       css(this.hp.fill, 'width', '0%');
-      text(this.hp.now, 'Dead');
+      text(this.hp.now, tr`Dead`);
       text(this.hp.regen, '');
       css(this.mp.fill, 'width', '0%');
       text(this.mp.now, '');
@@ -372,7 +373,7 @@ export class Hud {
       this.gold = me.gold;
       text(this.goldText, me.gold);
     }
-    html(this.kda, `<div><b>${k}</b> / <b>${d}</b> / <b>${a}</b></div><span>${lh} last hits · ${dn} denies</span>`);
+    html(this.kda, `<div><b>${k}</b> / <b>${d}</b> / <b>${a}</b></div><span>${tr`${lh} last hits · ${dn} denies`}</span>`);
     const time = state.T / 1000;
     const cour = me.cour < 0 ? Math.ceil(-me.cour - time) : 0;
     text($('.cdt', this.courierBtn), cour > 0 ? cour : '');
@@ -386,14 +387,14 @@ export class Hud {
     const stash = (me.stash ?? []).map((it) => it[0]).join();
     if (stash !== this.stashKey) {
       this.stashKey = stash;
-      this.stashBox.replaceChildren(...(stash ? [el('small', {}, 'Stash'), ...me.stash.map((it, i) => {
+      this.stashBox.replaceChildren(...(stash ? [el('small', {}, tr`Stash`), ...me.stash.map((it, i) => {
         const n = el('button.mini-item', {
           html: tile(ITEMS[it[0]]), oncontextmenu: (e) => {
             e.preventDefault();
             this.g.net.order('sell', { s: i, stash: 1 });
           },
         });
-        n.dataset.tip = `item:${it[0]}:In your stash. Fetch it at the base or send the courier. Right-click to sell.`;
+        n.dataset.tip = `item:${it[0]}:${tr`In your stash. Fetch it at the base or send the courier. Right-click to sell.`}`;
         return n;
       })] : []));
     }
@@ -423,7 +424,7 @@ export class Hud {
           css(n.root, '--c', id ? ITEMS[id].color : 'transparent');
           cls(n.root, 'empty', !id);
           cls(n.root, 'passive', !!id && !ITEMS[id].active);
-          if (id) n.root.dataset.tip = `item:${id}:Right-click to sell, drag to rearrange.`;
+          if (id) n.root.dataset.tip = `item:${id}:${tr`Right-click to sell, drag to rearrange.`}`;
           else delete n.root.dataset.tip;
         }
         if (!it) {
@@ -530,11 +531,11 @@ export class Hud {
     const key = `${e.id}|${e.items}|${buffs.map((b) => b.id + b.stacks).join()}|${e.level}`;
     if (key !== this.inspectKey) {
       this.inspectKey = key;
-      const name = e.isHero ? `${HEROES[e.type].name}` : e.name;
+      const name = e.isHero ? `${HEROES[e.type].name}` : tr(e.name);
       const rel = state.relation(e);
       const nodes = [
         e.isHero ? el('img', { src: heroPortrait(e.type, 96), alt: '' }) : null,
-        el('div', {}, el('b.name', {}, name), el('small', {}, p ? `${p.name} · level ${e.level}` : TEAM_NAMES[e.team]),
+        el('div', {}, el('b.name', {}, name), el('small', {}, p ? tr`${p.name} · level ${e.level}` : tr(TEAM_NAMES[e.team])),
           el('div.vital.hp', {}, el('i'), el('b')), e.maxMana ? el('div.vital.mp', {}, el('i'), el('b')) : null),
       ];
       const items = e.items ? e.items.split(',').filter(Boolean) : [];
@@ -555,7 +556,7 @@ export class Hud {
       this.inspMp = $('.mp', box);
     }
     css($('i', this.inspHp), 'width', `${(e.hp / e.maxHp) * 100}%`);
-    text($('b', this.inspHp), e.kind === K.FOUNTAIN ? 'Invulnerable' : `${e.hp} / ${e.maxHp}`);
+    text($('b', this.inspHp), e.kind === K.FOUNTAIN ? tr`Invulnerable` : `${e.hp} / ${e.maxHp}`);
     if (this.inspMp) {
       css($('i', this.inspMp), 'width', `${(e.mana / e.maxMana) * 100}%`);
       text($('b', this.inspMp), `${e.mana} / ${e.maxMana}`);
@@ -579,24 +580,25 @@ export class Hud {
       box.className = mode.slice(0, 4);
       box.replaceChildren();
       if (mode === 'pause') {
-        box.append(el('h2', {}, 'Paused'), el('p', {}, `${g.pausedBy ? `by ${g.pausedBy}. ` : ''}${keyFor(g.settings, 'pause') ? `Press ${keyFor(g.settings, 'pause')}` : 'Click the pause button'} to continue.`));
+        const key = keyFor(g.settings, 'pause');
+        box.append(el('h2', {}, tr`Paused`), el('p', {}, g.pausedBy ? tr`by ${g.pausedBy}.` : '', ' ', key ? tr`Press ${key} to continue.` : tr`Click the pause button to continue.`));
       } else if (mode === 'dead') {
         this.respawnText = el('h2');
         this.bbBtn = el('button.main', { onclick: () => g.net.order('buyback', {}) });
-        box.append(this.respawnText, el('p', {}, `Use the time: open the shop${inBrackets(g.settings, 'shop')} and buy items.`), this.bbBtn);
+        box.append(this.respawnText, el('p', {}, tr`Use the time: open the shop${inBrackets(g.settings, 'shop')} and buy items.`), this.bbBtn);
       } else if (mode === 'pre') {
         this.respawnText = el('h2');
         const caps = (list) => el('span', {}, ...list.map((q) => el('kbd', {}, q)));
         const key = (action, what) => (keyFor(g.settings, action) ? el('span.does', {}, caps([keyFor(g.settings, action)]), what) : null);
         const pan = panKeys(g.settings);
         box.append(
-          this.respawnText, el('p', {}, `Buy starting items${inBrackets(g.settings, 'shop')}, learn an ability (+) and walk to your lane.`),
-          pan.length ? el('p.keys', {}, el('span.does', {}, ...pan.flatMap((k, i) => [i ? 'or' : '', caps(k)]), 'move the camera')) : '',
-          el('p.keys', {}, key('home', 'back to your hero'), key('follow', 'follow your hero')),
+          this.respawnText, el('p', {}, tr`Buy starting items${inBrackets(g.settings, 'shop')}, learn an ability (+) and walk to your lane.`),
+          pan.length ? el('p.keys', {}, el('span.does', {}, ...pan.flatMap((k, i) => [i ? tr`or` : '', caps(k)]), tr`move the camera`)) : '',
+          el('p.keys', {}, key('home', tr`back to your hero`), key('follow', tr`follow your hero`)),
         );
       } else if (mode.startsWith('spec')) {
         const bots = state.players.filter((p) => p.bot);
-        box.append(el('p', {}, bots.length ? 'You are watching. Take over a bot to play:' : 'You are watching. Click a portrait to follow a hero.'));
+        box.append(el('p', {}, bots.length ? tr`You are watching. Take over a bot to play:` : tr`You are watching. Click a portrait to follow a hero.`));
         box.append(el('div.takeover', {}, ...bots.map((p) => {
           const n = el(`button.mini.t${p.team}`, { onclick: () => g.net.send({ t: 'take', pid: p.id }) }, el('img', { src: heroPortrait(p.hero, 96), alt: HEROES[p.hero].name }));
           n.dataset.tip = `hero:${p.hero}`;
@@ -605,13 +607,13 @@ export class Hud {
       }
     }
     if (mode === 'dead') {
-      text(this.respawnText, `Respawn in ${Math.max(0, Math.ceil(state.me.dead - time))}`);
+      text(this.respawnText, tr`Respawn in ${Math.max(0, Math.ceil(state.me.dead - time))}`);
       const [cost, at] = state.me.bb;
       const wait = Math.ceil(at - time);
-      text(this.bbBtn, wait > 0 ? `Buyback ready in ${wait}` : `Buy back for ${cost} gold`);
+      text(this.bbBtn, wait > 0 ? tr`Buyback ready in ${wait}` : tr`Buy back for ${cost} gold`);
       this.bbBtn.disabled = wait > 0 || state.me.gold < cost;
-      this.bbBtn.title = `Return to life immediately. ${BUYBACK_COOLDOWN / 60} minutes cooldown.`;
-    } else if (mode === 'pre') text(this.respawnText, `Creeps spawn in ${Math.ceil(-time)}`);
+      this.bbBtn.title = tr`Return to life immediately. ${BUYBACK_COOLDOWN / 60} minutes cooldown.`;
+    } else if (mode === 'pre') text(this.respawnText, tr`Creeps spawn in ${Math.ceil(-time)}`);
   }
 
   // --- messages --------------------------------------------------------------------------------------------------------------------------
@@ -655,7 +657,7 @@ export class Hud {
   /** Called when enemy heroes attack one of your buildings. */
   underAttack(b) {
     const what = `${b.lane ? `${b.lane} ` : ''}${b.kind === K.TOWER ? 'tower' : b.kind === K.ANCIENT ? 'Ancient' : 'barracks'}`;
-    this.toast(`Your ${what} is under attack`, 'bad');
+    this.toast(tr`Your ${tr(what)} is under attack`, 'bad');
     this.g.markers.push({ kind: 'alarm', x: b.px, y: b.py, color: '#ff4a3a', name: '', t: performance.now() / 1000, dur: 4 });
     this.g.sound.say(`Your ${what} is under attack`, { drums: false, wait: 500 });
   }
@@ -674,7 +676,7 @@ export class Hud {
         if (killer >= 0) {
           this.feed(this.tag(killer), ico('crossed-swords'), this.tag(victim), el('small', {}, `+${gold}`));
           if (killer === state.you) {
-            this.announce(`You killed ${hero(victim)}`, `+${gold} gold`, 'good');
+            this.announce(tr`You killed ${hero(victim)}`, tr`+${gold} gold`, 'good');
             sound.play('kill', null, { bus: 'news' });
           } else if (assists.includes(state.you)) sound.play('gold');
           sound.play(state.players[victim].team === myTeam ? 'allydeath' : 'enemydeath', null, { bus: 'news', gain: killer === state.you ? 0.3 : 1 });
@@ -689,14 +691,14 @@ export class Hud {
         const [, what, pid, n] = ev;
         const mine = pid === state.you;
         if (what === 'first') {
-          this.announce('First blood', `${name(pid)} strikes first`, mine ? 'good' : '');
+          this.announce(tr`First blood`, tr`${name(pid)} strikes first`, mine ? 'good' : '');
           sound.play('first', null, { bus: 'news' });
           sound.say('First blood', { drums: false, wait: 700 });
         } else if (what === 'multi') {
-          this.announce(MULTI[Math.min(5, n)], `${name(pid)} (${hero(pid)})`, mine ? 'good' : '');
+          this.announce(tr(MULTI[Math.min(5, n)]), `${name(pid)} (${hero(pid)})`, mine ? 'good' : '');
           sound.say(MULTI[Math.min(5, n)]);
         } else if (what === 'streak') {
-          this.announce(`${hero(pid)} ${STREAK[Math.min(9, n)] ?? ''}`, `${n} kills without dying`, mine ? 'good' : '');
+          this.announce(`${hero(pid)} ${tr(STREAK[Math.min(9, n)] ?? '')}`, tr`${n} kills without dying`, mine ? 'good' : '');
           if (n >= 5) sound.say(STREAK[Math.min(9, n)].replace(/^(is|has)( a)?( on a)? /, ''));
         }
         break;
@@ -706,35 +708,36 @@ export class Hud {
         if (kind === K.ANCIENT) break;
         const what = kind === K.BARRACKS ? `${type} ${BUILDING.barracks}` : BUILDING.tower;
         const where = lane ? `${lane} ` : '';
-        this.feed(pid >= 0 ? this.tag(pid) : el(`span.tag.t${1 - team}`, {}, TEAM_NAMES[1 - team]), ico(kind === K.TOWER ? 'stone-tower' : 'barracks'), el(`span.tag.t${team}`, {}, `${TEAM_NAMES[team]} ${where}${what}${denied ? ' (denied)' : ''}`));
+        const shown = tr(where + what);
+        this.feed(pid >= 0 ? this.tag(pid) : el(`span.tag.t${1 - team}`, {}, TEAM_NAMES[1 - team]), ico(kind === K.TOWER ? 'stone-tower' : 'barracks'), el(`span.tag.t${team}`, {}, tr`${TEAM_NAMES[team]} ${shown}`, denied ? ` (${tr`denied`})` : ''));
         sound.play(team === myTeam ? 'towerlost' : 'tower', null, { bus: 'news' });
         if (myTeam < 2) sound.say(`${team === myTeam ? 'Your' : 'Enemy'} ${where}${what} has fallen`, { drums: false, wait: 900 });
-        if (myTeam < 2) this.announce(team === myTeam ? `Your ${where}${what} has fallen` : `${where}${what} destroyed`.replace(/^./, (c) => c.toUpperCase()), '', team === myTeam ? 'bad' : 'good');
+        if (myTeam < 2) this.announce(team === myTeam ? tr`Your ${shown} has fallen` : tr`${shown} destroyed`.replace(/^./, (c) => c.toUpperCase()), '', team === myTeam ? 'bad' : 'good');
         break;
       }
       case 'boss':
-        this.feed(this.tag(ev[2]), ico('minotaur'), 'Roshan slain');
-        this.announce('Roshan has fallen', `The ${TEAM_NAMES[ev[1]]} took the Aegis`, ev[1] === myTeam ? 'good' : 'bad');
+        this.feed(this.tag(ev[2]), ico('minotaur'), tr`Roshan slain`);
+        this.announce(tr`Roshan has fallen`, tr`The ${TEAM_NAMES[ev[1]]} took the Aegis`, ev[1] === myTeam ? 'good' : 'bad');
         sound.play('horn', null, { bus: 'news' });
         sound.say('Roshan has fallen', { drums: false, wait: 1500 });
         break;
-      case 'bb': this.feed(this.tag(ev[1]), ico('two-coins'), 'bought back'); break;
+      case 'bb': this.feed(this.tag(ev[1]), ico('two-coins'), tr`bought back`); break;
       case 'glyph':
-        this.feed(el(`span.tag.t${ev[1]}`, {}, TEAM_NAMES[ev[1]]), ico('shield-echoes'), 'fortified their buildings');
+        this.feed(el(`span.tag.t${ev[1]}`, {}, TEAM_NAMES[ev[1]]), ico('shield-echoes'), tr`fortified their buildings`);
         sound.play('shield');
         break;
       case 'msg':
-        if (ev[2] === undefined || ev[2] === state.you) this.toast(ev[1]);
+        if (ev[2] === undefined || ev[2] === state.you) this.toast(tr(ev[1]));
         break;
       case 'siege':
-        this.announce('The walls are crumbling', 'From now on buildings fall faster and heroes stay dead longer', 'bad');
+        this.announce(tr`The walls are crumbling`, tr`From now on buildings fall faster and heroes stay dead longer`, 'bad');
         sound.play('horn', null, { bus: 'news' });
         sound.say('The walls are crumbling', { drums: false, wait: 1500 });
         break;
       case 'over':
         sound.finish(myTeam > 1 || ev[1] === myTeam);
         sound.say(`${TEAM_NAMES[ev[1]]} victory`, { drums: false, wait: 1400 });
-        this.announce(`${TEAM_NAMES[ev[1]]} victory`, '', 'big');
+        this.announce(tr`${TEAM_NAMES[ev[1]]} victory`, '', 'big');
         break;
       default:
     }
@@ -750,14 +753,14 @@ export class Hud {
         break;
       case 'buy':
         g.sound.play('buy');
-        this.toast(`${ITEMS[ev[1]].name} ${ev[2] ? 'bought' : 'bought, waiting in your stash'}`, 'good');
+        this.toast(ev[2] ? tr`${ITEMS[ev[1]].name} bought` : tr`${ITEMS[ev[1]].name} bought, waiting in your stash`, 'good');
         break;
       case 'sell':
         g.sound.play('sell');
-        this.toast(`${ITEMS[ev[1]].name} sold for ${ev[2]}`);
+        this.toast(tr`${ITEMS[ev[1]].name} sold for ${ev[2]}`);
         break;
       case 'dl': g.sound.play('buy'); break;
-      case 'err': this.error(ev[1]); break;
+      case 'err': this.error(tr(ev[1])); break;
       default:
     }
   }
@@ -782,7 +785,7 @@ export class Hud {
         const items = (this.lastItems[p.id] ?? '').split(',').filter(Boolean);
         return el(
           `tr${p.id === state.you ? '.me' : ''}`, {},
-          el('td.p', {}, el('img', { src: heroPortrait(p.hero, 48), alt: '' }), el('span', {}, el('b', {}, p.name), el('small', {}, `${HEROES[p.hero].name}${p.bot ? ` · bot (${p.bot})` : ''}`))),
+          el('td.p', {}, el('img', { src: heroPortrait(p.hero, 48), alt: '' }), el('span', {}, el('b', {}, p.name), el('small', {}, `${HEROES[p.hero].name}${p.bot ? ` · ${tr`bot (${tr(p.bot)})`}` : ''}`))),
           ...[level, k, d, a, `${lh}/${dn}`, net >= 0 ? net : '?'].map((v) => el('td', {}, String(v))),
           el('td.items', {}, ...items.map((id) => {
             const n = el('span.mini-item', { html: tile(ITEMS[id]) });
@@ -791,7 +794,7 @@ export class Hud {
           })),
         );
       });
-      return el(`table.t${t}`, {}, el('thead', {}, el('tr', {}, el('th.p', {}, `${TEAM_NAMES[t]} · ${global.score[t]}`), ...['Lvl', 'K', 'D', 'A', 'LH/DN', 'Worth', 'Items'].map((h) => el('th', {}, h)))), el('tbody', {}, ...rows));
+      return el(`table.t${t}`, {}, el('thead', {}, el('tr', {}, el('th.p', {}, `${TEAM_NAMES[t]} · ${global.score[t]}`), ...[tr`Lvl`, 'K', 'D', 'A', 'LH/DN', tr`Worth`, tr`Items`].map((h) => el('th', {}, h)))), el('tbody', {}, ...rows));
     };
     $('#board').replaceChildren(team(0), team(1));
   }
@@ -827,6 +830,7 @@ class Chat {
     this.form = $('#chatform');
     this.input = $('#chatinput');
     this.log = $('#chatlog');
+    this.input.ariaLabel = tr`Chat message`;
     this.form.onsubmit = (e) => {
       e.preventDefault();
       const msg = this.input.value.trim();
@@ -846,7 +850,7 @@ class Chat {
 
   setTeam(on) {
     this.team = on && this.g.state.you >= 0;
-    text($('#chatto'), this.team ? 'Team' : 'All');
+    text($('#chatto'), this.team ? tr`Team` : tr`All`);
   }
 
   open(team) {
@@ -866,7 +870,7 @@ class Chat {
   add(m) {
     const { state } = this.g;
     const p = state?.players[m.pid];
-    const n = el(`p${m.sys ? '.sys' : ''}`, {}, m.sys ? null : el('b', { style: { color: p ? PLAYER_COLORS[p.id] : '#ccc' } }, `${m.team ? '[Team] ' : ''}${m.from}: `), m.text);
+    const n = el(`p${m.sys ? '.sys' : ''}`, {}, m.sys ? null : el('b', { style: { color: p ? PLAYER_COLORS[p.id] : '#ccc' } }, `${m.team ? `[${tr`Team`}] ` : ''}${m.from}: `), m.sys ? tr(m.text) : m.text);
     n.born = performance.now() / 1000;
     this.log.append(n);
     while (this.log.children.length > 60) this.log.firstElementChild.remove();
