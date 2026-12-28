@@ -91,4 +91,13 @@ export const LINES = {
     start: ['The moon is up.', 'Ride with me.'], order: ['Follow the light.', 'Up and over!', 'The moon knows the way.', 'Swift as night.'], attack: ['Catch the moon!', 'They always come back.', 'Watch closely!'],
     kill: ['Good night.', 'Cut by moonlight.', 'The night is mine.', 'Sweet dreams.'], ult: ['Now it is night!', 'Goodnight, sun!'], death: ['The moon... goes down...', 'So... dark...'], respawn: ['The moon will rise again.', 'A new moon!'],
   },
+  witch_doctor: {
+    start: ['Something is brewing today.', 'Come closer, I do not bite!'], order: ['Hop, hop!', 'The bones say yes.', 'My knees smell rain.', 'Wait for an old frog!'], attack: ['Hold still, little fly.', 'A pinch of this!', 'Catch the cask!'],
+    kill: ['Straight into the soup!', 'I had a potion for that.', 'Stuck like a fly.', 'He looked so healthy!'], ult: ['Look into its eyes!', 'Dance for my ward!'], death: ['I... croak...', 'Who spilled... my medicine...'], respawn: ['Old frogs jump twice!', 'My own cure. It works!'],
+  },
+  // his heads take turns: the first line of each list belongs to the cold one, the second to the hot one, and so on
+  jakiro: {
+    start: ['Breathe in, brother. Slowly.', 'Finally! Something dry to burn!'], order: ['We go left.', 'We go right!', 'Patience, brother.', 'Faster, I am freezing!'], attack: ['Stand still and shiver.', 'My turn!', 'Ice first. Then fire.'],
+    kill: ['Frozen to the bone.', 'Smells like dinner!', 'That one was mine.', 'No, that one was mine!'], ult: ['Now, brother. Breathe.', 'Everything burns!'], death: ['So this... is cold...', 'My fire... goes out...'], respawn: ['We wake as one.', 'Two heads, nine lives!'],
+  },
 };

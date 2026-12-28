@@ -133,7 +133,7 @@ export class Input {
     const L = Math.max(1, ab[0]);
     const val = (v) => (v === undefined ? 0 : atLevel(v, L));
     return {
-      id, name: d.name, target: d.target, on: d.on, range: val(d.range) + (d.range ? me.st?.[15] ?? 0 : 0), radius: val(d.radius), width: val(d.width),
+      id, name: d.name, target: d.target, on: d.on, range: val(d.range) + (d.range ? me.st?.[15] ?? 0 : 0), radius: val(d.radius), width: val(d.width), widen: val(d.widen),
       cone: d.cone, anywhere: !!d.anywhere, empty: !!d.charges && ab[0] > 0 && ab[5] < 1, mana: val(d.mana), cdEnd: ab[1], level: ab[0], color: d.color, pierce: d.pierce, ability: true,
     };
   }
@@ -197,11 +197,15 @@ export class Input {
     if (!hero) return fail(tr`You are dead`);
     if (info.target === 'passive') return;
     if (info.level < 1) return fail(this.canLevel(slot.s) ? tr`Not learned yet: click the + to learn it` : tr`Not learned yet`);
+    if (info.target === 'autocast') { // on or off, whether it could be used at the moment or not
+      this.sendCast(slot, {});
+      return;
+    }
     if (info.empty) return fail(tr`No charges left`);
     if (info.cdEnd > state.T / 1000 + 0.35) return fail(tr`${info.name} is not ready yet`);
     if (hero.mana < info.mana) return fail(tr`Not enough mana`);
     if (info.ability && hero.has(F.SILENCE | F.HEX)) return fail(hero.has(F.HEX) ? tr`You are hexed` : tr`You are silenced`);
-    if (info.target === 'none' || info.target === 'toggle' || info.target === 'autocast') {
+    if (info.target === 'none' || info.target === 'toggle') {
       this.sendCast(slot, {}, ev.shiftKey);
       return;
     }
@@ -573,7 +577,7 @@ export class Input {
       else if (info.range && Math.hypot(p.x - h.px, p.y - h.py) > info.range) out.push({ kind: 'line', ...at, x2: p.x, y2: p.y, color: '#ffffff', opacity: 0.35, dash: true });
     } else if (info.target === 'dir') {
       if (info.cone) out.push({ kind: 'cone', ...at, a, r: info.range, half: (info.cone / 360) * Math.PI, color: info.color });
-      else out.push({ kind: 'arrow', ...at, a, r: info.range, w: info.width / 2, color: info.color });
+      else out.push({ kind: 'arrow', ...at, a, r: info.range, w: info.width / 2, end: (info.widen || info.width) / 2, color: info.color });
     }
     return out;
   }

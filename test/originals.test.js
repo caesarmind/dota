@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { F, K } from '../shared/constants.js';
 import { ABILITIES, HEROES, HERO_IDS } from '../shared/heroes.js';
+import { BotBrain } from '../server/sim/bots.js';
 import { addBuff } from '../server/sim/buffs.js';
 import { dealDamage } from '../server/sim/combat.js';
 import { spawnBoss } from '../server/sim/creeps.js';
@@ -12,12 +13,20 @@ const magic = (t, v) => v * (1 - t.mr);
 /** The value of an ability at its highest level. */
 const top = (id, key) => [ABILITIES[id].v[key]].flat().at(-1);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+/** Full of life, and nothing of what is lost grows back. */
+function noRegen(e) {
+  e.base.hpRegen = 0;
+  e.recalc();
+  e.base.hpRegen = -e.hpRegen;
+  e.recalc();
+  e.hp = e.maxHp;
+}
 const mines = (w) => w.units.filter((u) => u.type === 'mine' && !u.dead);
 
-test('22 heroes: four abilities each, one of them the ultimate, and an order in which bots can learn them', () => {
-  assert.equal(HERO_IDS.length, 22);
+test('24 heroes: four abilities each, one of them the ultimate, and an order in which bots can learn them', () => {
+  assert.equal(HERO_IDS.length, 24);
   const count = (attr) => HERO_IDS.filter((id) => HEROES[id].attr === attr).length;
-  assert.deepEqual([count('str'), count('agi'), count('int')], [8, 8, 6]);
+  assert.deepEqual([count('str'), count('agi'), count('int')], [8, 8, 8]);
   for (const id of HERO_IDS) {
     const h = HEROES[id];
     const defs = h.abilities.map((a) => ABILITIES[a]);
@@ -26,7 +35,7 @@ test('22 heroes: four abilities each, one of them the ultimate, and an order in 
     assert.equal([...h.skill].sort().join(''), 'EEEEQQQQRRRWWWW', `${id} learns everything by level 15`);
     assert.equal(h.skill[5], 'R', `${id} learns the ultimate at level 6`);
   }
-  assert.equal(new Set(HERO_IDS.map((id) => HEROES[id].name)).size, 22);
+  assert.equal(new Set(HERO_IDS.map((id) => HEROES[id].name)).size, 24);
   assert.equal(new Set(Object.values(ABILITIES).map((d) => d.name)).size, Object.keys(ABILITIES).length, 'no name is used twice');
 });
 
@@ -143,13 +152,7 @@ test('Heartstopper Aura takes what its text says, from everybody in reach and no
     u.abilities[2].level = level;
     far.x = u.x + ABILITIES.slow_decay.radius + 100;
     far.y = u.y;
-    for (const e of [near1, far]) {
-      e.base.hpRegen = 0;
-      e.recalc();
-      e.base.hpRegen = -e.hpRegen; // nothing grows back
-      e.recalc();
-      e.hp = e.maxHp;
-    }
+    for (const e of [near1, far]) noRegen(e);
     const t = w.time;
     run(w, 40);
     const share = (near1.maxHp - near1.hp) / near1.maxHp / (w.time - t);
@@ -398,8 +401,237 @@ test("Arc Lightning jumps along, Static Field burns with every spell, Thundergod
   assert.ok(w.vision.canSee(0, c), 'and seen');
 });
 
-test('a dead mine, dart or glaive leaves nothing behind', () => {
-  const w = arena(['kettle', 'zilk', 'bryony'], ['hopscotch', 'grimbrok']);
+test('Paralyzing Cask jumps on between enemies, stuns them and hurts more every time', () => {
+  const { damage, more, bounces } = ABILITIES.paralyzing_cask.v;
+  const w = arena(['witch_doctor'], ['korgath', 'aldric']);
+  const [u, a, b] = w.heroes;
+  for (const e of [a, b]) noRegen(e);
+  const hits = [];
+  cast(w, u, 0, { t: a });
+  run(w, 2.5, () => {
+    for (const l of events(w, 'fx').filter((q) => q.d[1] === 'cask' && !q.seen)) {
+      l.seen = true;
+      hits.push([a, b].find((e) => e.id === l.d[4].u));
+      assert.ok(hits.at(-1).has(F.STUN));
+    }
+  });
+  assert.equal(hits.length, bounces[3] + 1);
+  assert.ok(hits.every((e, i) => e !== hits[i - 1]), 'to somebody else every time');
+  for (const e of [a, b]) near(e.maxHp - e.hp, hits.reduce((sum, h, i) => sum + (h === e ? magic(e, damage[3] + i * more) : 0), 0), 2, e.type);
+
+  const alone = arena(['witch_doctor'], ['korgath']);
+  cast(alone, alone.heroes[0], 0, { t: alone.heroes[1] });
+  run(alone, 2);
+  assert.equal(events(alone, 'fx').filter((q) => q.d[1] === 'cask').length, 1, 'with nobody else around it hits once');
+});
+
+test('Voodoo Restoration heals friends in reach, eats mana, and goes out without it', () => {
+  const { heal, drain } = ABILITIES.voodoo_restoration.v;
+  const w = arena(['witch_doctor', 'aldric', 'korgath'], ['ignia']);
+  const [u, , far] = w.heroes;
+  [far.x, far.y] = [u.x - ABILITIES.voodoo_restoration.radius - 100, u.y];
+  const ab = u.abilities[1];
+  const gain = () => {
+    for (const h of w.heroes) h.hp = 300;
+    u.mana = 300;
+    run(w, 2);
+    return [...w.heroes.map((h) => h.hp - 300), u.mana - 300];
+  };
+  const without = gain();
+  cast(w, u, 1);
+  assert.ok(ab.on && events(w, 'k').some((l) => l.d[2] === 'voodoo_restoration'), 'everybody near sees and hears it');
+  run(w, 0.5);
+  const more = gain().map((v, i) => v - without[i]);
+  [2 * heal[3], 2 * heal[3], 0, 0, -2 * drain[3]].forEach((v, i) => near(more[i], v, 4, ['himself', 'a friend', 'a friend far away', 'an enemy', 'mana'][i]));
+  u.mana = 2;
+  run(w, 1);
+  assert.ok(!ab.on && !u.buff('voodoo_restoration'), 'no mana, no healing');
+});
+
+test('Maledict takes its share of everything lost since it began', () => {
+  const { dps, burst, every, duration } = ABILITIES.maledict.v;
+  const w = arena(['witch_doctor'], ['korgath', 'aldric']);
+  const [u, e, far] = w.heroes;
+  [far.x, far.y] = [e.x + ABILITIES.maledict.radius + 80, e.y];
+  for (const h of [e, far]) noRegen(h);
+  cast(w, u, 2, { x: e.x, y: e.y });
+  run(w, 1.9);
+  dealDamage(w, u, e, 500, 'pure');
+  let lost = 500;
+  for (let s = 1; s <= duration; s++) {
+    lost += magic(e, dps[3]);
+    if (s % every === 0) lost += magic(e, (lost * burst[3]) / 100);
+  }
+  run(w, duration);
+  near(e.maxHp - e.hp, lost, 6, 'what the curse took');
+  assert.ok(!e.buff('maledict'));
+  assert.equal(events(w, 'fx').filter((q) => q.d[1] === 'curse').length, duration / every);
+  assert.equal(far.hp, far.maxHp, 'only those who were there when it began');
+});
+
+test('Death Ward shoots as long as he channels, at whom he says, and nobody can touch it', () => {
+  const { damage, every } = ABILITIES.death_ward.v;
+  const w = arena(['witch_doctor'], ['korgath', 'aldric']);
+  const [u, a, b] = w.heroes;
+  [a.x, a.y] = [u.x + 480, u.y];
+  [b.x, b.y] = [u.x + 700, u.y + 200];
+  for (const e of [a, b]) noRegen(e);
+  w.vision.update(w);
+  cast(w, u, 3, { x: u.x + 330, y: u.y });
+  run(w, 1.6);
+  const ward = w.units.find((q) => q.type === 'death_ward');
+  assert.ok(u.channel && ward && a.hp < a.maxHp, 'it shoots');
+  assert.equal(b.hp, b.maxHp, 'at the closest one');
+  assert.ok(Number.isInteger(Math.round((a.maxHp - a.hp) * 1e6) / 1e6 / damage[2]), 'armor does not help');
+  giveOrder(w, u, { type: 'attack', t: b });
+  run(w, 0.4); // what was already on its way arrives
+  const [hpA, hpB] = [a.hp, b.hp];
+  giveOrder(w, a, { type: 'attack', t: ward });
+  run(w, 2.2);
+  assert.ok(u.channel, 'an order to attack does not end the channel');
+  assert.equal(a.hp, hpA, 'the first one is left alone');
+  near((hpB - b.hp) / damage[2], 2.2 / every, 1, 'shots at the second one');
+  assert.ok(!ward.dead && w.vision.canSee(1, ward), 'enemies see it, but cannot hurt it');
+  giveOrder(w, u, { type: 'move', x: u.x - 200, y: u.y });
+  run(w, 0.1);
+  assert.ok(!u.channel && ward.dead, 'any other order ends it');
+});
+
+test('Dual Breath gets wider on its way, slows and burns', () => {
+  const { dps, slow, duration } = ABILITIES.dual_breath.v;
+  const w = arena(['jakiro'], ['korgath', 'aldric']);
+  const [u, close, far] = w.heroes;
+  // both as far beside the middle of the wave: it passes the first one and touches the second one
+  [close.x, close.y] = [u.x + 160, u.y + 235];
+  [far.x, far.y] = [u.x + 740, u.y + 235];
+  for (const e of [close, far]) noRegen(e);
+  const { ms } = far;
+  cast(w, u, 0, { x: u.x + 600, y: u.y });
+  run(w, 1.4);
+  assert.deepEqual(events(w, 'l').map((l) => [l.d[2], l.d[8], l.d[10]]), [['icebreath', 300, 550], ['firebreath', 300, 550]], 'both widths are told to the players');
+  assert.equal(close.hp, close.maxHp);
+  assert.ok(far.buff('dual_breath') && far.buff('dual_breath:ice'));
+  near(far.ms, ms * (1 - slow[3] / 100), 2);
+  run(w, duration + 0.5);
+  near(far.maxHp - far.hp, magic(far, dps[3] * duration), 12, 'the burn');
+  near(far.ms, ms, 1);
+});
+
+test('Ice Path stuns whoever touches it while it lies there, but only once', () => {
+  const { damage, stun, duration } = ABILITIES.ice_path.v;
+  const w = arena(['jakiro'], ['korgath', 'aldric', 'ignia']);
+  const [u, on, beside, late] = w.heroes;
+  [on.x, on.y] = [u.x + 1000, u.y];
+  [beside.x, beside.y] = [u.x + 500, u.y + 220];
+  [late.x, late.y] = [u.x + 500, u.y - 400];
+  for (const e of [on, beside, late]) noRegen(e);
+  cast(w, u, 1, { x: u.x + 500, y: u.y });
+  run(w, ABILITIES.ice_path.castPoint + 0.1);
+  assert.ok(w.zones.length === 1 && !on.has(F.STUN), 'there is a moment to get away');
+  run(w, 0.4);
+  assert.ok(on.has(F.STUN), 'also at the far end');
+  assert.ok(!beside.has(F.STUN));
+  [late.x, late.y] = [u.x + 500, u.y];
+  run(w, 0.2);
+  assert.ok(late.has(F.STUN), 'stepped on it later');
+  run(w, stun[3] + 0.2);
+  assert.ok(w.zones.length === 1 && !late.has(F.STUN) && !on.has(F.STUN), 'still there, but it has had them');
+  near(late.maxHp - late.hp, magic(late, damage), 1);
+  run(w, duration[3]);
+  assert.equal(w.zones.length, 0);
+});
+
+test('Liquid Fire burns everybody around the target, buildings too, and can be switched at any time', () => {
+  const { dps, as, duration, building } = ABILITIES.liquid_fire.v;
+  const w = arena(['jakiro'], ['korgath', 'aldric', 'ignia']);
+  const [u, t, beside, far] = w.heroes;
+  [t.x, t.y] = [u.x + 300, u.y];
+  [beside.x, beside.y] = [t.x + 220, t.y];
+  [far.x, far.y] = [t.x + 420, t.y];
+  for (const e of [t, beside, far]) noRegen(e);
+  const speed = beside.as;
+  const ab = cast(w, u, 2);
+  assert.ok(ab.on);
+  const { mana } = u;
+  giveOrder(w, u, { type: 'attack', t });
+  run(w, 1);
+  giveOrder(w, u, { type: 'stop' });
+  assert.ok(t.buff('liquid_fire') && beside.buff('liquid_fire') && !far.buff('liquid_fire'));
+  assert.ok(u.mana < mana && ab.cdEnd > w.time);
+  assert.equal(speed - beside.as, as[3]);
+  cast(w, u, 2);
+  assert.ok(!ab.on, 'off while it cools down');
+  addBuff(w, u, { id: 'quiet', dur: 1, states: F.SILENCE });
+  cast(w, u, 2);
+  assert.ok(ab.on, 'and on again while silenced');
+  run(w, duration + 0.5);
+  near(beside.maxHp - beside.hp, magic(beside, dps[3] * duration), 14, 'the burn');
+  // a tower
+  const tower = w.buildings.find((q) => q.team === 1 && q.kind === K.TOWER && !q.locked);
+  [u.x, u.y] = [tower.x - 330, tower.y];
+  w.vision.update(w);
+  ab.cdEnd = 0;
+  u.mana = u.maxMana;
+  giveOrder(w, u, { type: 'attack', t: tower });
+  run(w, 3, () => { if (tower.buff('liquid_fire')) giveOrder(w, u, { type: 'stop' }); });
+  assert.ok(tower.buff('liquid_fire'), 'the tower burns');
+  const { hp } = tower;
+  run(w, 2);
+  near(hp - tower.hp, (2 * dps[3] * building) / 100, dps[3] / 2, 'and suffers');
+});
+
+test('Macropyre burns along its whole length, and for a moment in those who got out', () => {
+  const { dps, duration, linger } = ABILITIES.macropyre.v;
+  const w = arena(['jakiro'], ['korgath', 'aldric']);
+  const [u, e, beside] = w.heroes;
+  [e.x, e.y] = [u.x + 1330, u.y];
+  [beside.x, beside.y] = [u.x + 700, u.y + 330];
+  for (const h of [e, beside]) noRegen(h);
+  cast(w, u, 3, { x: u.x + 500, y: u.y });
+  run(w, ABILITIES.macropyre.castPoint + 0.4);
+  const { hp } = e;
+  run(w, 3);
+  near(hp - e.hp, magic(e, dps[2] * 3), magic(e, dps[2] * 0.35), 'three seconds in the fire');
+  e.y += 700;
+  run(w, linger + 0.4);
+  assert.ok(!e.buff('macropyre'));
+  const out = e.hp;
+  run(w, 1);
+  assert.equal(e.hp, out);
+  assert.equal(beside.hp, beside.maxHp);
+  run(w, duration);
+  assert.equal(w.zones.length, 0);
+});
+
+test('bots step out of a line of fire by the short way, and look after what is switched on and off', () => {
+  const w = arena(['jakiro'], ['korgath']);
+  const [u, e] = w.heroes;
+  [e.x, e.y] = [u.x + 900, u.y + 200];
+  const brain = new BotBrain(w, e.player, 'hard');
+  cast(w, u, 3, { x: u.x + 500, y: u.y });
+  run(w, 0.6);
+  assert.ok(brain.dodge(), 'there is something to run from');
+  near(e.order.x, e.x, 5, 'straight to the side');
+  assert.ok(e.order.y > u.y + 250 + 24, 'and all the way out');
+
+  const v = arena(['witch_doctor', 'aldric']);
+  const [doctor, friend] = v.heroes;
+  const nurse = new BotBrain(v, doctor.player, 'hard');
+  const heals = () => {
+    run(v, 0.6);
+    nurse.perceive();
+    nurse.switches();
+    return doctor.abilities[1].on;
+  };
+  assert.ok(!heals(), 'nobody is hurt');
+  friend.hp = friend.maxHp * 0.5;
+  assert.ok(heals(), 'a friend is hurt');
+  doctor.mana = doctor.maxMana * 0.2;
+  assert.ok(!heals(), 'too little mana left');
+});
+
+test('a dead mine, dart, glaive or ward leaves nothing behind', () => {
+  const w = arena(['kettle', 'zilk', 'bryony', 'witch_doctor'], ['hopscotch', 'grimbrok', 'jakiro']);
   for (const u of w.heroes) for (let i = 0; i < 4; i++) {
     const e = w.heroes.find((h) => h.team !== u.team && !h.dead);
     if (!u.dead && e && ABILITIES[HEROES[u.type].abilities[i]].target !== 'passive') cast(w, u, i, { t: e, x: e.x, y: e.y });

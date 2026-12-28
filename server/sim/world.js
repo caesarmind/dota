@@ -199,7 +199,8 @@ export class World {
   }
 
   after(delay, fn) { this.timers.push({ t: this.time + delay, fn }); }
-  hazard(team, x, y, r, dur) { this.hazards.push({ team, x, y, r, until: this.time + dur }); }
+  /** An area about to be hit: a circle, or a line that ends at x2, y2. */
+  hazard(team, x, y, r, dur, { x2 = x, y2 = y } = {}) { this.hazards.push({ team, x, y, x2, y2, r, until: this.time + dur }); }
   implOf(ab) { return ab.id === 'tp' ? TOWN_PORTAL : ab.isItem ? ITEMFX[ab.id] : SKILLS[ab.id]; }
   addBuff(t, def, src) { return addBuff(this, t, def, src); }
   steer(u, x, y, stop, dt) { return steer(this, u, x, y, stop, dt); }

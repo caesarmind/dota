@@ -7,13 +7,13 @@ import { Effects } from './fx.js';
 import { linear } from './gl/mat.js';
 import { D, P, R } from './gl/sparks.js';
 import { EMBER, FIRE, TAU, clamp, col, count, jagged, lerp, lightning, mixed, out3, put, rnd } from './magickit.js';
-import { AURAS3, ORIGINAL_FX3, ORIGINAL_SHOTS3, ORIGINAL_ZONES3 } from './originals3d.js';
+import { AURAS3, ORIGINAL_FX3, ORIGINAL_LINES3, ORIGINAL_SHOTS3, ORIGINAL_ZONES3 } from './originals3d.js';
 
 /** The colour everybody connects with a hero: weapon trails, backgrounds. */
 export const HERO_COLOR = {
   korgath: '#d8482e', morg: '#7aa83a', aldric: '#4a8cf0', terrok: '#b88c48', ryuken: '#f07a3a', boltz: '#f0a63a',
   vesper: '#48c4c0', sylara: '#7f9cff', elsyn: '#4ab8f8', ignia: '#ff7a2a', maleth: '#8a4ae8', thalia: '#f6c440',
-  kettle: '#ffb42e', mycel: '#9a6af0', hulda: '#c06ae8', straw: '#8fd8ff', tallow: '#8fb4ff', barnacle: '#4a9ae0', zilk: '#3fe0a8', bryony: '#d8e03a', grimbrok: '#6a86ff', hopscotch: '#cbb8ff',
+  kettle: '#ffb42e', mycel: '#9a6af0', hulda: '#c06ae8', straw: '#8fd8ff', tallow: '#8fb4ff', barnacle: '#4a9ae0', zilk: '#3fe0a8', bryony: '#d8e03a', grimbrok: '#6a86ff', hopscotch: '#cbb8ff', witch_doctor: '#e8489a', jakiro: '#62dcea',
 };
 
 const { sin, cos, PI, min, max, hypot, atan2, random, sqrt } = Math;
@@ -95,10 +95,14 @@ export class Magic extends Effects {
     const st = this.g.state;
     switch (ev[0]) {
       case 'p': {
-        const [, id, sprite, src, target, speed, x, y, crit] = ev;
+        const [, id, sent, src, target, speed, x, y, crit] = ev;
         const s = this.unit(src);
-        let from = s ? this.tipOf(s) : [x, this.ground(x, y) + 60, y];
-        if (hypot(from[0] - x, from[2] - y) > 260) from = [x, this.ground(x, y) + 60, y];
+        const { heads, head } = SHOT[sent] ?? SHOT.frost; // of somebody with two of them
+        const sprite = heads ? heads[(s?.fig?.blow ?? 0) % heads.length] : sent;
+        let from = s ? (s.fig?.mouths && head !== undefined ? s.fig.tip([0, 0, 0], head) : this.tipOf(s)) : [x, this.ground(x, y) + 60, y];
+        // far from the one it belongs to: it has bounced off somebody else
+        if (hypot(from[0] - x, from[2] - y) > 260 || (s && !s.isBuilding && hypot(s.px - x, s.py - y) > 120)) from = [x, this.ground(x, y) + 60, y];
+        if (s?.type === 'death_ward') s.atk = { t: st.rt, point: 0, interval: 400, target }; // it has no blow of its own
         const t = this.unit(target);
         const S = SHOT[sprite] ?? SHOT.frost;
         this.projectiles.set(id, { sprite, target, speed, x: from[0], y: from[2], h: from[1], h0: from[1], full: t ? hypot(t.px - from[0], t.py - from[2]) : 300, crit, age: 0, path: [] });
@@ -191,6 +195,7 @@ export class Magic extends Effects {
     }
     if (u.kind === K.WARD || u.kind === K.SUMMON || u.kind === K.COURIER) {
       this.chips(x, y, z, 16, 260, u.type === 'mine' ? '#50535e' : '#7d5433', 4);
+      if (u.type === 'death_ward') { this.chips(x, y + 30, z, 14, 300, '#f2e6cf', 7); this.flash(x, y + 30, z, 170, [1.4, 3, 0.6], 0.3); }
       this.spray(x, y, z, 12, 160, { kind: P.smoke, c: linear('#a89880'), a: 0.5, r: 14, grow: 20, add: 0, life: 0.8 });
       if (u.kind !== K.COURIER) return;
     }
@@ -328,6 +333,7 @@ export class Magic extends Effects {
     const [x, z] = [l.x + c * l.d, l.y + s * l.d];
     const n = dt * 60;
     const many = (k) => Math.floor(k * n) + (random() < (k * n) % 1 ? 1 : 0);
+    ORIGINAL_LINES3[l.sprite]?.trail(this, l, many);
     if (l.sprite === 'flamewave') {
       for (let i = many(7); i > 0; i--) {
         const o = rnd(-0.5, 0.5) * l.width;
@@ -381,6 +387,7 @@ export class Magic extends Effects {
   line(s, l, now) {
     const [c, n] = [cos(l.a), sin(l.a)];
     const [x, z] = [l.x + c * l.d, l.y + n * l.d];
+    ORIGINAL_LINES3[l.sprite]?.show(this, s, l, now);
     if (l.sprite === 'hook') {
       const src = this.unit(l.src);
       const from = src ? this.tipOf(src) : [l.x, 50, l.y];
@@ -400,7 +407,6 @@ export class Magic extends Effects {
       s.lamp(x, z, 220, [0.7, 0.25, 1.4], l.done ? 0.3 : 1);
     } else if (l.sprite === 'flamewave' && !l.done) s.lamp(x, z, 420, [2.6, 0.9, 0.2], 1);
     else if (l.sprite === 'gust' && !l.done) s.lamp(x, z, 300, [0.3, 0.6, 0.9], 0.8);
-    void now;
   }
 
   chain3(s, a, b, angle) {
@@ -472,7 +478,7 @@ export class Magic extends Effects {
     if (e.isHero && e.moveBlend > 0.6 && often(7) && y < -22) this.spray(e.px, -20, e.py, 3, 90, { kind: P.flake, c: [0.7, 0.9, 0.95], a: 0.6, r: 3, life: 0.4, g: 300, add: 0.4 }, 1);
 
     // spells that stay
-    if (e.isHero || e.type === 'mine') AURAS3.body[e.type]?.(this, s, e, fig, { y, mid, top, often, now });
+    if (e.isHero || e.kind === K.WARD) AURAS3.body[e.type]?.(this, s, e, fig, { y, mid, top, often, now });
     for (const b of e.buffList) AURAS3.buff[b.id]?.(this, s, e, b, { y, mid, top, often, now });
     if (e.hasBuff('rot_cloud')) {
       s.mark(D.fumes, e.px, e.py, 260, [0.34, 0.5, 0.07], 0.95, { add: 0 });
@@ -503,7 +509,7 @@ export class Magic extends Effects {
     if (e.has(F.IMMUNE)) { s.lamp(e.px, e.py, 240, [1.6, 1.1, 0.35], 1); if (often(14)) this.bit(e.px + rnd(-34, 34), y + rnd(0, top), e.py + rnd(-34, 34), { kind: P.star, c: [2, 1.4, 0.4], r: 8, vy: 60, life: 0.6 }); }
     if (e.hasBuff('rune_shield')) this.bubble(s, mid, top * 0.62, [0.35, 1.1, 1.6], now);
     if (e.hasBuff('dawn_shield')) this.bubble(s, mid, top * 0.62, [1.5, 1.1, 0.4], now);
-    if (e.has(F.INVULN) && !e.has(F.AIR) && !e.isBuilding) this.bubble(s, mid, top * 0.62, [1, 1.1, 1.4], now);
+    if (e.has(F.INVULN) && !e.has(F.AIR) && !e.isBuilding && e.kind !== K.WARD) this.bubble(s, mid, top * 0.62, [1, 1.1, 1.4], now);
     if (e.hasBuff('guardian_angel')) {
       s.lamp(e.px, e.py, 260, [1.7, 1.4, 0.7], 1);
       const [hx, hz] = [cos(e.angle), sin(e.angle)];
@@ -529,6 +535,12 @@ export class Magic extends Effects {
     if ((e.hasBuff('salve') || e.hasBuff('bottle') || e.hasBuff('tango') || e.hasBuff('rune_regen')) && often(8)) this.bit(e.px + rnd(-26, 26), y + rnd(0, 40), e.py + rnd(-26, 26), { kind: P.star, c: [0.35, 1.8, 0.6], r: 8, vy: 70, life: 0.9, drag: 0.4 });
     if (e.has(F.HASTE) && e.moveBlend > 0.4) { if (often(40)) this.bit(e.px + rnd(-14, 14), y + rnd(10, top), e.py + rnd(-14, 14), { kind: P.spark, stretch: 7, c: [2.4, 0.6, 0.3], r: 3, vx: -cos(e.angle) * 170, vz: -sin(e.angle) * 170, life: 0.3 }); }
     if (e.has(F.DDAMAGE) && often(22)) this.bit(mid[0] + rnd(-26, 26), mid[1] + rnd(-30, 30), mid[2] + rnd(-26, 26), { kind: P.spark, stretch: 5, c: [0.4, 1, 3], r: 3, vx: rnd(-90, 90), vy: rnd(-30, 140), vz: rnd(-90, 90), life: 0.25 });
+  }
+
+  /** What an effect does around a building (they have no arms and legs to hang anything else on). */
+  aroundBuilding(view, e, now) {
+    const o = { y: this.ground(e.px, e.py), mid: this.unitMid(e), top: e.modelTop ?? 200, often: (n) => random() < n * view.dt, now };
+    for (const b of e.buffList) AURAS3.buff[b.id]?.(this, view.sparks, e, b, o);
   }
 
   /** A thin glowing ball. */

@@ -22,7 +22,6 @@ const STATUS = [
   [F.SILENCE, tr`SILENCED`, '#c9a0ff'], [F.DISARM, tr`DISARMED`, '#d0d0d0'],
 ];
 
-const WARD_NAME = { ward: 'Observer Ward', sentry: 'Sentry Ward', mine: 'Proximity Mine' };
 
 export class Renderer {
   constructor(canvas, terrain) {
@@ -312,7 +311,7 @@ export class Renderer {
     const { c, now } = this;
     const { fx } = this.g;
     const more = over ? ORIGINAL_OVER : ORIGINAL_UNDER;
-    if (e.isHero && !e.has(F.HEX)) more[e.type]?.(c, e, now, fx);
+    if ((e.isHero || e.kind === K.WARD) && !e.has(F.HEX)) more[e.type]?.(c, e, now, fx);
     for (const b of e.buffList) more[b.id]?.(c, e, now, fx, b);
     if (!over) {
       if (e.hasBuff('rot_cloud')) {
@@ -378,7 +377,7 @@ export class Renderer {
       c.stroke();
       glow(c, 0, 0, 72, '#ffcf60', 0.5);
     }
-    if (e.has(F.INVULN) && !e.has(F.AIR)) glow(c, 0, 0, 84, '#ffffff', 0.7);
+    if (e.has(F.INVULN) && !e.has(F.AIR) && e.kind !== K.WARD) glow(c, 0, 0, 84, '#ffffff', 0.7);
     if (e.hasBuff('rune_shield')) {
       c.fillStyle = 'rgba(106,216,255,0.2)';
       circle(c, 0, 0, e.radius + 21);
@@ -458,6 +457,7 @@ export class Renderer {
     }
     this.at(b.px, b.py, () => {
       drawBuilding(c, b.kind, b.type, b.team, now, b.kind === K.FOUNTAIN ? 1 : b.hp / b.maxHp, fire);
+      for (const q of b.buffList) ORIGINAL_OVER[q.id]?.(c, b, now, this.g.fx, q);
       if (b.has(F.GLYPH)) {
         c.fillStyle = 'rgba(120,200,255,0.22)';
         circle(c, 0, 0, b.radius + 26);
@@ -563,7 +563,7 @@ export class Renderer {
 
   wardTimer(u) {
     const p = this.toScreen(u.px, u.py + 26);
-    this.label(u.name && this.g.input.hover === u ? WARD_NAME[u.type] ?? '' : '', p.x, p.y, 12, u.type === 'sentry' ? '#a0dcff' : '#ffe9a0');
+    if (this.g.input.hover === u) this.label(u.name, p.x, p.y, 12, u.type === 'sentry' ? '#a0dcff' : '#ffe9a0');
   }
 
   heroBar(u, state) {
@@ -878,9 +878,10 @@ export class Renderer {
           c.fill();
           c.stroke();
         } else {
-          c.fillRect(30, -s.w, s.r - 30, s.w * 2);
-          c.strokeRect(30, -s.w, s.r - 30, s.w * 2);
-          poly(c, [s.r, -s.w - 16, s.r + 44, 0, s.r, s.w + 16]);
+          poly(c, [30, -s.w, s.r, -s.end, s.r, s.end, 30, s.w]);
+          c.fill();
+          c.stroke();
+          poly(c, [s.r, -s.end - 16, s.r + 44, 0, s.r, s.end + 16]);
           c.fill();
           c.stroke();
         }

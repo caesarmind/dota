@@ -1,7 +1,7 @@
 // Brings figures to life. All movement is computed: walking from the distance covered, attacks and spells from the
 // timing the server sends, cloth and hair from speed and wind. The poses are in stances.js.
 import { Pose, Skeleton, Solver } from './rig.js';
-import { GESTURE, GESTURES, STANCES } from './stances.js';
+import { GESTURE, GESTURES, STANCES, TWO_HEADS } from './stances.js';
 
 const { sin, cos, max, min, abs, exp, acos, PI } = Math;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v));
@@ -109,6 +109,19 @@ const LIVE = {
     p.add('foreL', b * 8);
     p.add('foreR', -b * 8);
   },
+  jig: (p, c, t, w, f) => {
+    const q = sin(t * 8.4);
+    for (const [s, k] of [['L', max(0, q)], ['R', max(0, -q)]]) {
+      p.add(`leg${s}`, -46 * k * w * f);
+      p.add(`shin${s}`, 60 * k * w * f);
+    }
+    p.shift('hips', q * 3 * w * f, abs(q) * 5 * w * f, 0);
+    p.add('chest', 0, q * 9 * w * f, q * 7 * w * f);
+    p.add('head', 0, 0, -q * 12 * w * f);
+    p.add('armL', 0, 0, q * 16 * w * f);
+    p.add('armR', 0, 0, q * 16 * w * f);
+    p.add('jaw', abs(q) * 8 * w * f);
+  },
   around: (p, c) => {
     const rise = c.rise ?? RISE;
     const u = c.k < 1 ? clamp((c.k - rise) / (1 - rise)) * 0.3 : 0.3 + clamp((c.after ?? 0) / 0.28) * 0.7;
@@ -188,6 +201,8 @@ export class Figure {
     this.chains = info.rig === 'serpent' ? [] : Object.entries(CHAINS).filter(([k]) => this.sk.index[`${k}1`] !== undefined);
     this.gripAt = info.grip ? this.sk.relative('weaponR', info.grip) : null;
     this.tipAt = info.tip ? this.sk.relative(info.tipBone ?? 'weaponR', info.tip) : null;
+    this.mouths = info.mouths?.map(([bone, at]) => ({ bone, rel: this.sk.relative(bone, at) })); // two heads take turns
+    this.blow = 0;
     this.solid = /^(weapon|hand)/.test(info.tipBone ?? 'weaponR') && this.tipAt ? info.tipBone ?? 'weaponR' : null; // stops at the ground
     this.lay = this.solid ? { [this.solid]: {}, weaponL: {} } : null;
     this.grip = null; // how firmly the left hand holds the weapon of the right one
@@ -209,6 +224,7 @@ export class Figure {
   update(s, at, dt = 0) {
     const p = this.pose;
     const { info } = this.model;
+    this.blow = s.blow ?? 0;
     p.clear();
     const k = 1 - exp(-dt * 7);
     this.swayX += ((s.move ?? 0) - this.swayX) * (dt ? k : 1);
@@ -279,8 +295,11 @@ export class Figure {
     }
   }
 
-  /** Point of the weapon that leaves a trail or fires, in the world. */
-  tip(out) { return this.tipAt ? this.solver.point(this.model.info.tipBone ?? 'weaponR', this.tipAt, out) : null; }
+  /** Point of the weapon that leaves a trail or fires, in the world. n: which of two mouths, otherwise the one whose turn it is */
+  tip(out, n = this.blow) {
+    if (this.mouths) { const { bone, rel } = this.mouths[n % this.mouths.length]; return this.solver.point(bone, rel, out); }
+    return this.tipAt ? this.solver.point(this.model.info.tipBone ?? 'weaponR', this.tipAt, out) : null;
+  }
   joint(name, out) { return this.solver.point(name, null, out); }
 }
 
@@ -338,6 +357,22 @@ function legsRun(p, a, m, amount = 1) {
     p.add(`shin${s}`, (12 + 78 * max(0, cos(f + 0.3)) ** 1.4) * m * amount);
     p.add(`foot${s}`, (-6 + 26 * max(0, -q)) * m * amount);
   }
+}
+
+/** Like a frog: both feet push off together, the knees come up in the air, and he lands with soft knees. */
+function hop(p, a, m) {
+  const up = max(0, sin(a));
+  const down = max(0, -sin(a));
+  for (const [s, f] of [['L', a], ['R', a - 0.28]]) {
+    p.add(`leg${s}`, (31 * cos(f) - 16 - 26 * max(0, sin(f - 0.35))) * m, 0, (s === 'L' ? 9 : -9) * m);
+    p.add(`shin${s}`, (20 + 66 * max(0, sin(f - 0.15)) + 22 * down) * m);
+    p.add(`foot${s}`, (-4 + 34 * max(0, cos(f)) * (sin(f) > -0.5 ? 1 : 0.4) - 16 * down) * m);
+  }
+  p.shift('hips', 0, (-5 - 5 * down) * m, 0);
+  p.shift('root', 0, 13 * up * m, 0);
+  p.add('spine', (6 - 12 * cos(a - 0.4)) * m);
+  p.add('head', 9 * cos(a - 0.4) * m);
+  p.both('arm', 16 * cos(a + 0.6) * m, 0, 10 * up * m);
 }
 
 /** On all fours although he has hands: the back lies level, the arms are forelegs. */
@@ -410,14 +445,15 @@ const RIGS = {
       p.toward(REST, m);
       p.toward(st.run, m);
       const q = sin(a);
-      if (legs) {
+      if (st.hop) hop(p, a, m);
+      else if (legs) {
         legsRun(p, a, m, info.stride ?? 1);
         p.shift('hips', 0, (abs(q) * 4.2 - 2.4) * m, 0);
         p.add('hips', 0, -9 * q * m, 3 * cos(a) * m);
         p.add('chest', abs(cos(a)) * 2.5 * m, 12 * q * m, 0);
         p.add('head', 0, -8 * q * m, 0);
       }
-      p.add('spine', lean * m, (legs ? 6 * q : 0) * m, -(s.turn ?? 0) * 7 * m);
+      p.add('spine', lean * m, (legs && !st.hop ? 6 * q : 0) * m, -(s.turn ?? 0) * 7 * m);
       p.add('chest', lean * 0.5 * m);
       p.add('head', -lean * 1.1 * m);
       if (st.waddle) { p.add('spine', 0, 0, 7 * cos(a) * m); p.add('head', 0, 0, -6 * cos(a) * m); }
@@ -429,6 +465,7 @@ const RIGS = {
         p.add('foreR', (-14 * max(0, q)) * w);
       }
     }
+    p.size('sac', 1 + max(0, sin(t * 2.3)) * 0.1 + (s.cast ? 0.4 * smooth(clamp(s.cast.k)) * (1 - smooth(clamp((s.cast.after ?? 0) / AFTER))) : 0)); // the throat of a frog
     let grip = st.grip === 'always' ? 1 - (st.letGo ?? 0) * m : 0;
     if (s.atk) {
       const [phase, k] = s.atk;
@@ -648,6 +685,151 @@ RIGS.serpent = (fig, p, s) => {
     p.shift('hips', 6 * d, -5 * d, 5 * d);
     for (let i = 1; i <= 6; i++) p.add(`tail${i}`, 0, (i % 2 ? 9 : -7) * limp, 0);
   }
+  return 0;
+};
+
+/**
+ * Four legs, two wings and two heads that agree on nothing but the direction. They look around, now and then at each other; blows take turns,
+ * the cold head (left) first; for a spell both know their part, see TWO_HEADS.
+ */
+RIGS.drake = (fig, p, s) => {
+  const { t } = s;
+  const m = smooth(clamp(s.move ?? 0));
+  const still = 1 - m;
+  const a = s.walk ?? 0;
+  const breath = sin(t * 1.6);
+  const HEADS = [['L', 1, 0], ['R', -1, 1.9]];
+  // standing: a slow breath, wings that settle, and a look at that other one from time to time
+  const chat = max(0, sin(t * 0.37)) ** 6 * still; // the cold head explains
+  const nag = max(0, sin(t * 0.37 + 2.4)) ** 6 * still; // the hot one has had enough
+  p.add('chest', breath * 1.2);
+  p.shift('hips', 0, breath * 0.5 * still, 0);
+  for (const [q, x, o] of HEADS) {
+    const own = x > 0 ? sin(t * 0.8) : sin(t * 1.27 + 1); // one calm, one restless
+    const look = (x > 0 ? 9 * sin(t * 0.41) : 14 * sin(t * 0.71 + 2) * max(0, sin(t * 0.53))) * still;
+    p.add(`neck${q}`, -4 + breath * 1.5 + own * 2.4 * still, 0, x * (-3 + own * 1.6 * still));
+    p.add(`throat${q}`, 3 - breath * 2 + own * 3 * still, look * 0.4, x * 2);
+    p.add(`head${q}`, 4 - own * 4 * still, x * 7 + look * 0.7, 0);
+    const turn = x > 0 ? chat : nag;
+    p.add(`throat${q}`, 0, -x * 18 * turn, 0);
+    p.add(`head${q}`, 6 * turn, -x * 44 * turn, x * 6 * turn * sin(t * (x > 0 ? 2 : 9)));
+    p.add(`jaw${q}`, (x > 0 ? 3 : 7 + 4 * sin(t * 3.1)) + turn * (8 + 8 * sin(t * (x > 0 ? 6 : 13) + o)));
+  }
+  if (m > 0.01) { // a heavy trot: legs on a diagonal move together
+    for (const [leg, shin, foot, side, o] of [['fleg', 'fshin', 'ffoot', 'L', 0], ['fleg', 'fshin', 'ffoot', 'R', PI], ['leg', 'shin', 'foot', 'L', PI + 0.3], ['leg', 'shin', 'foot', 'R', 0.3]]) {
+      const f = a + o;
+      const front = leg === 'fleg';
+      p.add(`${leg}${side}`, -sin(f) * 31 * m);
+      const bend = max(0, cos(f + 0.25)) * m;
+      p.add(`${shin}${side}`, (front ? 52 : 40) * bend);
+      p.add(`${foot}${side}`, (front ? 24 : -22) * bend + 16 * max(0, -sin(f)) * m);
+    }
+    p.shift('hips', 0, (abs(sin(a)) * 3.4 - 1.5) * m, 0);
+    p.add('hips', 0, 0, sin(a) * 3.2 * m);
+    p.add('spine', 2 * sin(a * 2) * m, 0, -(s.turn ?? 0) * 7 * m);
+    for (const [q, x, o] of HEADS) {
+      p.add(`neck${q}`, (14 + 3.5 * sin(a * 2 + o)) * m, 0, -x * 2 * m);
+      p.add(`throat${q}`, (9 + 3 * sin(a * 2 + o - 0.9)) * m);
+      p.add(`head${q}`, (-19 - 4 * sin(a * 2 + o - 1.4)) * m, -(s.turn ?? 0) * 14 * m, 0);
+    }
+  }
+  // blows and spells. part: how much each head does; a negative one ducks away
+  const [w, h] = strike(s);
+  const act = s.cast ? TWO_HEADS[s.cast.id] ?? { cold: 0.45, hot: 0.45, rear: 0.25, low: 0 } : s.blow % 2 ? { cold: -0.35, hot: 1, rear: 0.12, low: 0 } : { cold: 1, hot: -0.35, rear: 0.12, low: 0 };
+  if (w || h) {
+    for (const [q, x] of HEADS) {
+      const k = x > 0 ? act.cold : act.hot;
+      if (k > 0) {
+        const down = act.low * h;
+        p.add(`neck${q}`, (-30 * w + (30 + 24 * act.low) * h) * k, 0, x * (6 * w - 9 * h) * k);
+        p.add(`throat${q}`, (-34 * w + (24 + 6 * act.low) * h) * k);
+        p.add(`head${q}`, (44 * w - 48 * h + 14 * down) * k, -x * (9 * h) * k, 0);
+        p.add(`jaw${q}`, (10 * w + 34 * h) * min(1, k));
+      } else {
+        p.add(`neck${q}`, 16 * k * (w + h) * -1, 0, x * -16 * k * (w + h));
+        p.add(`head${q}`, 0, x * 30 * k * h, 0);
+      }
+    }
+    const up = act.rear;
+    p.add('hips', (-38 * w + 3 * h) * up);
+    p.shift('hips', 0, (-1 * w - 1.6 * h) * up, (-6 * w + 9 * h) * (0.6 + up * 0.4) * (1 - m * 0.6));
+    p.add('spine', (-10 * w + 4 * h) * up);
+    p.both('leg', (34 * w - 9 * h) * up);
+    p.both('shin', 12 * h * up);
+    p.both('fleg', -26 * w * up + (4 + 14 * up) * h); // elbows point backwards
+    p.both('fshin', 74 * w * up - (12 + 28 * up) * h);
+    p.both('ffoot', 30 * w * up + (8 + 14 * up) * h);
+    p.add('tail1', 32 * w * up);
+    p.add('tail2', 10 * w * up);
+    for (const [q, x] of HEADS) {
+      p.add(`wing${q}1`, 0, -24 * w * x * up, x * ((40 * w - 16 * h) * up + 5 * h));
+      p.add(`wing${q}2`, 0, x * -34 * w * up, x * 10 * w * up);
+      p.add(`wing${q}3`, 0, x * -22 * w * up, 0);
+    }
+  }
+  for (const [q, x] of HEADS) { // folded while he stands, a little open when he runs
+    p.add(`wing${q}1`, 0, x * (10 * still - 8 * m), x * (-9 * still + 5 * m + breath * 1.6 + 5 * m * sin(a * 2)));
+    p.add(`wing${q}2`, 0, x * 8 * still, 0);
+  }
+  if (s.hurt && !s.dead) for (const [q, x] of HEADS) {
+    const age = s.hurt.age;
+    const f = (age < 0.05 ? age / 0.05 : exp(-(age - 0.05) * 6) * cos((age - 0.05) * 9)) * s.hurt.k;
+    p.add(`neck${q}`, 10 * s.hurt.z * f, 0, -8 * s.hurt.x * f);
+    p.add(`head${q}`, 16 * s.hurt.z * f, x * 10 * f, 0);
+    p.add(`jaw${q}`, 18 * abs(f));
+  }
+  if (s.leap) { // in the air: legs pulled up, wings out
+    const q = sin(clamp(s.leap) * PI);
+    p.both('fleg', -34 * q);
+    p.both('fshin', 70 * q);
+    p.both('leg', 30 * q);
+    p.both('shin', 26 * q);
+    for (const [e, x] of HEADS) p.add(`wing${e}1`, 0, -14 * x * q, 34 * x * q);
+  }
+  if (s.stun) {
+    for (const [q, x, o] of HEADS) {
+      const r = sin(t * 4.6 + o);
+      p.add(`neck${q}`, 26 * s.stun, 0, (r * 9 - x * 5) * s.stun);
+      p.add(`throat${q}`, 14 * s.stun, 0, r * 8 * s.stun);
+      p.add(`head${q}`, 8 * s.stun, r * 20 * s.stun, r * 12 * s.stun);
+      p.add(`jaw${q}`, 14 * s.stun);
+      p.add(`wing${q}1`, 0, 0, x * -16 * s.stun);
+    }
+    p.shift('hips', sin(t * 4.6) * 1.6 * s.stun, -4 * s.stun, 0);
+    p.both('fleg', 15 * s.stun);
+    p.both('fshin', -34 * s.stun);
+    p.both('ffoot', 19 * s.stun);
+    p.both('leg', -9 * s.stun);
+    p.both('shin', 20 * s.stun);
+  }
+  if (s.dead) { // the front legs give way first; then he rolls on his cold side, and the hot head is the last to lie down
+    const k = smooth(clamp(s.dead / 0.22));
+    const f = heavy(clamp((s.dead - 0.2) / 0.28));
+    const last = heavy(clamp((s.dead - 0.38) / 0.24));
+    const rise = sin(clamp((s.dead - 0.1) / 0.36) * PI);
+    p.both('fleg', 30 * k - 50 * f);
+    p.both('fshin', -66 * k + 112 * f);
+    p.both('ffoot', 36 * k * (1 - f));
+    p.add('hips', 9 * k * (1 - f));
+    p.shift('hips', 0, -8 * k, 0);
+    p.both('leg', -22 * k + 38 * f, 0, 6 * f);
+    p.both('shin', 44 * k - 18 * f);
+    p.both('foot', -20 * k * (1 - f));
+    for (let i = 1; i <= 5; i++) p.add(`tail${i}`, 0, 11 * f, 0); // he lies on that side, so the tail does not curl to it any more
+    p.add('neckL', 24 * k, 0, -24 * f);
+    p.add('throatL', 14 * k, 0, -16 * f);
+    p.add('headL', -12 * k, 20 * f, 14 * f);
+    p.add('neckR', -16 * rise + 30 * last, 0, -44 * last);
+    p.add('throatR', -14 * rise + 14 * last, 0, -30 * last);
+    p.add('headR', -20 * rise - 14 * last, -26 * last, 20 * last);
+    p.both('jaw', 22 * f);
+    p.add('wingL1', 0, 0, 38 * f);
+    p.add('wingR1', 0, 0, 26 * f);
+    p.add('root', 0, 0, -74 * f);
+    p.shift('root', -20 * f, 15 * f, 0);
+  }
+  // what aims at his head aims between the two
+  for (const [to, from] of [['neck', 'neck'], ['head', 'throat']]) p.toward({ [to]: [0, 1, 2].map((c) => (p.a[p.sk.index[`${from}L`] * 3 + c] + p.a[p.sk.index[`${from}R`] * 3 + c]) / 2) }, 1);
   return 0;
 };
 

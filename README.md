@@ -5,7 +5,7 @@
 <h1 align="center">Free-to-play MOBA in the style of Dota</h1>
 
 <p align="center">
-  22 heroes, three lanes, one goal: destroy the enemy Ancient.<br>
+  24 heroes, three lanes, one goal: destroy the enemy Ancient.<br>
   Play in your browser, alone against bots or with friends on your network.<br>
   <b>No account, no ads, nothing to buy.</b>
 </p>
@@ -29,7 +29,7 @@ player as well as for ten.
 
 ## What is in the game
 
-- **22 heroes** with four abilities each, up to level 25
+- **24 heroes** with four abilities each, up to level 25
 - **98 items** from Dota, 48 of them built from others, with a suggested plan for every hero
 - **One large map** with three lanes, towers and barracks, 16 jungle camps, runes and Roshan
 - **3D in the browser:** two forests that look and sound different, sun and moon with shadows, and spells that light up their surroundings
@@ -38,7 +38,7 @@ player as well as for ten.
 - **Everything that belongs to a match:** day and night, couriers, town portals, denying, buyback, super and mega creeps
 - **Bots in four levels,** from *Easy* to *Brutal*. They last-hit, deny, fight, push, defend, hunt Roshan, shop and place wards. Only *Brutal* gets a
   bonus: 30% more gold and experience
-- **Music that follows the match,** over 200 sounds made from real recordings, and 23 voices with more than 450 lines
+- **Music that follows the match,** over 240 sounds made from real recordings, and 25 voices with almost 500 lines
 
 **Not in it:** draft modes and bans, talents, neutral items, replays, saved statistics and touch controls. One
 program hosts one match at a time.
@@ -47,10 +47,10 @@ program hosts one match at a time.
 
 Names and abilities come from Dota. Every figure is modelled in code for this game, and moves, fights and talks in its own way.
 
-![All 22 heroes, sorted by strength, agility and intelligence](docs/heroes.jpg)
+![All 24 heroes, sorted by strength, agility and intelligence](docs/heroes.jpg)
 
 <details>
-<summary><b>All 22 heroes and what they can do</b></summary>
+<summary><b>All 24 heroes and what they can do</b></summary>
 
 *Easy*, *medium* and *hard* say how much practice a hero needs. In the lobby they are one, two or three dots.
 
@@ -84,6 +84,8 @@ Names and abilities come from Dota. Every figure is modelled in code for this ga
 | **Techies**<br>ranged,&nbsp;hard | Covers the map with hidden mines. One careless step is all it takes. | Proximity Mines, Sticky Bomb, Blast Off!, Remote Mines |
 | **Necrophos**<br>ranged,&nbsp;medium | Heals friends and hurts enemies with the same spell, then reaps whoever is wounded. | Death Pulse, Ghost Shroud, Heartstopper Aura, Reaper's Scythe |
 | **Zeus**<br>ranged,&nbsp;easy | Lightning for one, lightning for many, and a last bolt for every enemy on the map. | Arc Lightning, Lightning Bolt, Static Field, Thundergod's Wrath |
+| **Witch Doctor**<br>ranged,&nbsp;medium | Heals his friends, curses his enemies and holds them down while his ward does the rest. | Paralyzing Cask, Voodoo Restoration, Maledict, Death Ward |
+| **Jakiro**<br>ranged,&nbsp;medium | Two heads, two tempers. One lays down ice to catch the enemy, the other one sets it all on fire. | Dual Breath, Ice Path, Liquid Fire, Macropyre |
 
 </details>
 
@@ -91,7 +93,7 @@ Names and abilities come from Dota. Every figure is modelled in code for this ga
 
 The whole game is one ready-to-run program. There is nothing to install, and once you have it, you need no internet.
 
-| Your computer | Download (38 MB) | How to start it |
+| Your computer | Download (40 MB) | How to start it |
 |---|---|---|
 | Windows 10 or 11 | [LANcients-windows-x64.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-windows-x64.zip) | Double-click `LANcients.exe` |
 | Windows on ARM | [LANcients-windows-arm64.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-windows-arm64.zip) | Double-click `LANcients.exe` |
@@ -264,9 +266,9 @@ Found a bug, or missing something? [Open an issue](https://github.com/xsoroton/d
 The code, models and music are under the [MIT licence](LICENSE). It does not cover the following, which belong to others:
 
 - The names of all heroes, abilities, items, teams and creatures, and the shapes of twelve heroes, follow Dota, which began as a free map for
-  Warcraft III. They belong to their owners (Dota is a trademark of Valve), and the MIT licence gives you no rights to them. The other ten heroes share
-  only their names and abilities with Dota: the figures, voices and texts of Techies, Necrophos, Ogre Magi, Zeus, Wraith King, Tidehunter, Riki, Viper,
-  Ursa and Luna are original to this project and under the MIT licence like the rest of it
+  Warcraft III. They belong to their owners (Dota is a trademark of Valve), and the MIT licence gives you no rights to them. The other twelve heroes
+  share only their names and abilities with Dota: the figures, voices and texts of Techies, Necrophos, Ogre Magi, Zeus, Wraith King, Tidehunter, Riki,
+  Viper, Ursa, Luna, Witch Doctor and Jakiro are original to this project and under the MIT licence like the rest of it
 - The recordings that sounds and music are made of come from many people who gave them away for any use (CC0), and the singers of the choir from a SoundFont
   under the MIT licence. Everybody is named in [client/sound/CREDITS.md](client/sound/CREDITS.md). The voices are made up by the speech model
   [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache-2.0) from written descriptions; no real person was imitated

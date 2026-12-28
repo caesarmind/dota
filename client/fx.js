@@ -2,7 +2,7 @@
 import { F, K } from '/shared/constants.js';
 import { TAU, alpha, bolt, circle, drawIcon, ellipse, freeSpot, glow, poly, shade } from './draw.js';
 import { tr } from './lang.js';
-import { ORIGINAL_FX, ORIGINAL_MISSILES } from './originals2d.js';
+import { ORIGINAL_FX, ORIGINAL_LINES, ORIGINAL_MISSILES } from './originals2d.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const MAX_PARTICLES = 900;
@@ -102,14 +102,16 @@ export class Effects {
       case 'p': {
         const [, id, sprite, src, target, speed, x, y, crit] = ev;
         const s = this.unit(src);
-        const ox = s && !s.isBuilding ? s.px + Math.cos(s.angle) * 34 : x;
-        const oy = s && !s.isBuilding ? s.py + Math.sin(s.angle) * 34 : y;
+        const own = s && !s.isBuilding && Math.hypot(s.px - x, s.py - y) < 120; // otherwise it has bounced off somebody else
+        const ox = own ? s.px + Math.cos(s.angle) * 34 : x;
+        const oy = own ? s.py + Math.sin(s.angle) * 34 : y;
+        if (s?.type === 'death_ward') s.atk = { t: st.rt, point: 0, interval: 400, target }; // it has no blow of its own
         this.projectiles.set(id, { sprite, target, speed, x: ox, y: oy, a: 0, crit, age: 0 });
         break;
       }
       case 'l': {
-        const [, id, sprite, x, y, a, speed, range, width, src] = ev;
-        this.lines.push({ id, sprite, x, y, a, speed, range, width, src, d: 0, age: 0, done: 0 });
+        const [, id, sprite, x, y, a, speed, range, width, src, widen] = ev; // widen: how wide it is at the end
+        this.lines.push({ id, sprite, x, y, a, speed, range, width, widen, src, d: 0, age: 0, done: 0 });
         break;
       }
       case 'pe': {
@@ -331,6 +333,7 @@ export class Effects {
     const y = l.y + Math.sin(l.a) * l.d;
     const side = () => rnd(-l.width / 2, l.width / 2);
     const n = dt * 60;
+    ORIGINAL_LINES[l.sprite]?.(this, l, n);
     if (l.sprite === 'flamewave') {
       for (let i = 0; i < 4 * n; i++) {
         const s = side();

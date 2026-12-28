@@ -4,7 +4,7 @@ import { K } from '/shared/constants.js';
 import { HEROES } from '/shared/heroes.js';
 import { RUNES } from '/shared/buffs.js';
 import { TAU, alpha, circle, drawIcon, ellipse, fillStroke, glow, line, makeCanvas, poly, shade } from './draw.js';
-import { ORIGINAL_ARMS, ORIGINAL_WEAPONS, drawMine, originalBack, originalTop, originalWhole } from './originals2d.js';
+import { ORIGINAL_ARMS, ORIGINAL_WEAPONS, drawDeathWard, drawMine, originalBack, originalTop, originalWhole } from './originals2d.js';
 
 export const TEAM_COLOR = ['#f0c24a', '#e0503c', '#b0a890'];
 
@@ -220,7 +220,7 @@ export function humanoid(c, L, a) {
   else {
     const twoHanded = ['greatsword', 'longsword', 'totem', 'axe', 'katana', 'hammer', 'anchor'].includes(w);
     const ang = armAngle(a, 0.55, 1.55, -1.05) - castUp * 0.6;
-    const ranged = ['staff', 'scythe', 'bomb', 'bolt'].includes(w);
+    const ranged = ['staff', 'crook', 'scythe', 'bomb', 'bolt'].includes(w);
     c.save();
     c.translate((ranged ? 0.45 + (a.swing !== null ? (1 - a.swing) * 0.35 : 0) : 0.32) * S, 0.66 * S);
     c.rotate(ranged ? 0.12 - (a.windup ?? 0) * 0.5 - castUp * 0.4 : ang);
@@ -762,6 +762,10 @@ export function drawUnit(c, kind, type, team, level, a) {
     case K.WARD:
       if (type === 'mine') {
         drawMine(c, a, level);
+        break;
+      }
+      if (type === 'death_ward') {
+        drawDeathWard(c, a, TEAM_COLOR[team]);
         break;
       }
       circle(c, 0, 0, 15);

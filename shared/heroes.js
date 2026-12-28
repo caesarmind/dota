@@ -1,7 +1,7 @@
 // Hero and ability data. Pure data: the server implements the behaviour (server/sim/skills.js),
 // the browser uses the same numbers for tooltips, range indicators and icons.
 //
-// This file has the first twelve heroes, the ten that came later are in originals.js.
+// This file has the first twelve heroes, the twelve that came later are in originals.js.
 //
 // Per-level values are arrays, e.g. cd: [18, 16, 14, 12]. In descriptions, {key} is replaced by the
 // value of that key (looked up on the ability itself, then in `v`).
@@ -9,8 +9,9 @@
 // target: none      - cast immediately around the caster
 //         unit      - needs a unit (`on`: 'enemy' | 'ally' | 'any')
 //         point     - ground targeted area (uses `radius`)
-//         dir       - skill-shot in a direction (uses `range` and `width`)
-//         passive | toggle | autocast
+//         dir       - skill-shot in a direction (uses `range` and `width`; `widen`: how wide it is at the end)
+//         passive | toggle
+//         autocast  - an attack uses it whenever it is ready; the key only switches that on and off
 //
 // charges, restore: the ability is stored up `charges` times and gets one back every `restore` seconds; `cd` is
 //                   then only the pause between two casts

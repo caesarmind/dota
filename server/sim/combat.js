@@ -215,7 +215,7 @@ export function launchHoming(w, o) {
 
 /**
  * Straight-line projectile. `onUnit(unit, p)` is called once per unit touched; return true to stop.
- * o: { src, x, y, angle, speed, range, width, sprite, filter?, onUnit, onEnd? }
+ * o: { src, x, y, angle, speed, range, width, widen?: how wide it is at the end, sprite, filter?, onUnit, onEnd? }
  */
 export function launchLinear(w, o) {
   const p = {
@@ -223,7 +223,7 @@ export function launchLinear(w, o) {
   };
   w.projectiles.push(p);
   w.ev(
-    ['l', p.id, o.sprite, Math.round(p.x), Math.round(p.y), +o.angle.toFixed(3), Math.round(o.speed), Math.round(o.range), Math.round(o.width), o.src.id],
+    ['l', p.id, o.sprite, Math.round(p.x), Math.round(p.y), +o.angle.toFixed(3), Math.round(o.speed), Math.round(o.range), Math.round(o.width), o.src.id, Math.round(o.widen ?? o.width)],
     p.x, p.y, p.x + p.dx * o.range, p.y + p.dy * o.range,
   );
   return p;
@@ -257,7 +257,7 @@ export function updateProjectiles(w, dt) {
     const move = Math.min(step, p.range - p.travelled);
     const mx = p.x + p.dx * move * 0.5;
     const my = p.y + p.dy * move * 0.5;
-    const reach = p.width / 2;
+    const reach = (p.width + ((p.widen ?? p.width) - p.width) * ((p.travelled + move / 2) / p.range)) / 2;
     const hits = [];
     for (const u of w.units) {
       if (u.dead || p.touched.has(u) || u === p.src || u.untargetable || (u.states & F.INVULN)) continue;

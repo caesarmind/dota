@@ -494,6 +494,7 @@ export default {
   'Squee, Spleen and Spoon': 'Squee, Spleen y Spoon',
   'Lord of Heaven': 'Señor del Cielo',
   'the Moon Rider': 'la Jinete de la Luna',
+  'the Twin Head Dragon': 'el Dragón Bicéfalo',
   // --- Abilities
   'Forces every enemy within {radius} to attack Axe for {duration}s, while he gains +{armor} armor. Pierces spell immunity.': 'Obliga a todos los enemigos en un radio de {radius} a atacar a Axe durante {duration} s; mientras tanto, él gana +{armor} de armadura. Atraviesa la inmunidad a hechizos.',
   'Curses an enemy, dealing {dps} damage per second and slowing it by {slow}% for {duration}s.': 'Maldice a un enemigo: le causa {dps} de daño por segundo y lo ralentiza un {slow} % durante {duration} s.',
@@ -582,6 +583,14 @@ export default {
   'Attacks bounce on to {bounces} more enemies. Each bounce keeps {keep}% of the damage of the one before.': 'Los ataques rebotan en {bounces} enemigos más. Cada rebote conserva un {keep} % del daño del anterior.',
   'Luna and allied heroes nearby deal +{damage} attack damage. Luna sees {night} further at night.': 'Luna y los héroes aliados cercanos ganan +{damage} de daño de ataque. De noche, Luna ve {night} más lejos.',
   '{rings} beams of moonlight strike around Luna, each hitting a random enemy nearby for {damage} damage. No more than {max} hit the same one.': '{rings} rayos de luna caen alrededor de Luna; cada uno golpea a un enemigo cercano al azar y causa {damage} de daño. El mismo enemigo no recibe más de {max}.',
+  'Throws a cask that bursts into paralyzing powder: {damage} damage and a {stun}s stun. It bounces up to {bounces} times between enemies nearby, each time with {more} more damage.': 'Lanza un barril que estalla en polvo paralizante: {damage} de daño y {stun} s de aturdimiento. Rebota hasta {bounces} veces entre los enemigos cercanos, y cada vez causa {more} de daño más.',
+  'Toggle: heals Witch Doctor and all allies nearby by {heal} health per second. Uses up {drain} mana per second.': 'Se activa y desactiva: Witch Doctor y todos los aliados cercanos recuperan {heal} de vida por segundo. Gasta {drain} de maná por segundo.',
+  'Curses enemy heroes in a small area for {duration}s: {dps} damage per second. Every {every}s they also take {burst}% of all the health they have lost since the curse began. Cannot be dispelled.': 'Maldice durante {duration} s a los héroes enemigos en una zona pequeña: {dps} de daño por segundo. Además, cada {every} s reciben como daño un {burst} % de toda la vida que han perdido desde que empezó la maldición. No se puede disipar.',
+  'Channelled for up to {channel}s: a ward shoots at an enemy hero within {radius} every {every}s, {damage} damage each time. An order to attack chooses its target.': 'Canalizada, {channel} s como máximo: un tótem dispara cada {every} s a un héroe enemigo en un radio de {radius} y cada vez causa {damage} de daño. Una orden de ataque elige su objetivo.',
+  'One head breathes ice, the other one fire, in a wave that gets wider and wider. For {duration}s enemies burn for {dps} damage per second, are {slow}% slower and have {slow} less attack speed.': 'Una cabeza exhala hielo y la otra fuego, en una ola cada vez más ancha. Durante {duration} s los enemigos arden y reciben {dps} de daño por segundo, van un {slow} % más lentos y pierden {slow} de velocidad de ataque.',
+  'A path of ice that stays for {duration}s. Enemies who touch it take {damage} damage and are stunned for {stun}s, once each.': 'Un camino de hielo que dura {duration} s. Los enemigos que lo tocan reciben {damage} de daño y quedan aturdidos durante {stun} s, una sola vez cada uno.',
+  'Toggle: whenever it is ready, an attack sets everything within {radius} on fire: {dps} damage per second and {as} less attack speed for {duration}s. Buildings burn too, for {building}% of the damage.': 'Se activa y desactiva: siempre que está lista, un ataque prende fuego a todo en un radio de {radius}: {dps} de daño por segundo y {as} menos de velocidad de ataque durante {duration} s. Los edificios también arden y reciben un {building} % del daño.',
+  'Breathes a wide line of fire that burns for {duration}s. Enemies in it take {dps} damage per second, and still do for {linger}s after they got out.': 'Exhala una ancha franja de fuego que arde durante {duration} s. Los enemigos dentro reciben {dps} de daño por segundo, y todavía durante {linger} s después de salir.',
   // --- Items
   'Active: restores {heal} health over {duration}s. Not interrupted by damage. 3 charges.': 'Activa: restaura {heal} de vida en {duration} s. El daño no lo interrumpe. 3 cargas.',
   'Active: restores {heal} health over {duration}s to you or an ally. Ends when hit by a hero or tower.': 'Activa: restaura {heal} de vida en {duration} s, a ti o a un aliado. Termina al recibir un golpe de un héroe o una torre.',
@@ -657,4 +666,6 @@ export default {
   'Poison in every attack and on the ground. Hitting back only makes it worse.': 'Veneno en cada ataque y en el suelo. Devolver los golpes solo lo empeora.',
   'Every blow on the same target hurts more than the last. Few survive the sixth.': 'Cada golpe al mismo objetivo duele más que el anterior. Pocos sobreviven al sexto.',
   'Glaives bounce through whole waves, moonlight does the rest.': 'Sus gujas rebotan por oleadas enteras; la luz de la luna hace el resto.',
+  'Heals his friends, curses his enemies and holds them down while his ward does the rest.': 'Cura a sus amigos, maldice a sus enemigos y los retiene mientras su tótem hace el resto.',
+  'Two heads, two tempers. One lays down ice to catch the enemy, the other one sets it all on fire.': 'Dos cabezas, dos caracteres. Una tiende hielo para atrapar al enemigo y la otra le prende fuego a todo.',
 };

@@ -369,6 +369,52 @@ export const SKILL_AI = {
     const foes = b.foesNear(h.x, h.y, 620).filter((e) => !e.immune);
     return fighting(b) && foes.length && (foes.length >= 2 || foes[0].hp < 900) && b.creepsNear(h.x, h.y, 675).length < 4 + foes.length ? NOW : null;
   },
+
+  // --- Witch Doctor
+  paralyzing_cask(b, ab, t) {
+    if (b.mode === 'retreat') return b.chaser && b.canReach(ab, b.chaser) ? { t: b.chaser } : null;
+    if (!poke(b, ab, t, { harassMana: 0.7 }) || lockdown(t)) return null;
+    // alone, a target is hit only once: that is worth it in a fight, but not to annoy somebody
+    return fighting(b) || b.w.enemiesIn(b.h, t.x, t.y, ab.def.radius - 60).length > 1 ? { t } : null;
+  },
+  voodoo_restoration(b, ab) {
+    const { h } = b;
+    const hurt = [h, ...b.mates].some((a) => b.distTo(a) < ab.def.radius - 20 && a.maxHp - a.hp > (ab.on ? 30 : 140));
+    const ult = h.abilities[3];
+    const spare = h.mana - (ult.level && b.foes.length && b.w.time > ult.cdEnd - 4 ? ult.manaCost : 0); // the ward comes first
+    const want = hurt && spare > h.maxMana * (b.foes.length ? 0.08 : ab.on ? 0.3 : 0.45);
+    return want !== ab.on ? NOW : null;
+  },
+  maledict: (b, ab, t) => (t && fighting(b) && b.canReach(ab, t, 80) && !t.immune && !t.buff('maledict') && t.hp > 150 ? b.aoePoint(ab, t, ab.castPoint) : null),
+  death_ward(b, ab, t) {
+    const { h } = b;
+    if (!t || !fighting(b) || b.hpPct < 0.3) return null;
+    // somebody next to him would only have to give him a push
+    if (b.foesNear(h.x, h.y, 330).some((e) => !disabled(e)) && !b.mates.length) return null;
+    const near = b.foesNear(h.x, h.y, 850);
+    if (!near.length || (near.length < 2 && t.hp < 300)) return null;
+    return towards(h, t, Math.min(ab.castRange, Math.max(80, b.distTo(t) - 230)));
+  },
+
+  // --- Jakiro
+  dual_breath(b, ab, t) {
+    if (t && b.distTo(t) < 760 && poke(b, ab, t, { harassMana: 0.6 })) return lead(b, ab, t);
+    return b.pushing && b.manaPct > 0.6 ? b.wavePoint(ab, 3) : null;
+  },
+  ice_path(b, ab, t) {
+    if (b.mode === 'retreat') return b.chaser && b.distTo(b.chaser) < 800 ? lead(b, ab, b.chaser) : null;
+    return t && fighting(b) && b.distTo(t) < 900 && !lockdown(t) && !t.immune ? lead(b, ab, t) : null;
+  },
+  liquid_fire(b, ab) {
+    const want = b.manaPct > 0.15;
+    return want !== ab.on ? NOW : null;
+  },
+  macropyre(b, ab, t) {
+    if (!t || !fighting(b) || b.distTo(t) > 950 || t.immune) return null;
+    // for somebody who cannot get away, or for a whole group
+    const crowd = b.foesNear(t.x, t.y, 420).length;
+    return crowd >= 3 || (crowd >= 2 && b.mates.length) || (disabled(t) && t.hp > 250) ? b.predict(t, 0.3) : null;
+  },
 };
 
 /** Is one of our mines closer than `r` to this place? */
@@ -387,12 +433,12 @@ export function trapSpot(b) {
   return mineNear(b, p, 280) || b.w.nav.blockedAt(p.x, p.y) || b.underTower(p.x, p.y) ? null : { ab, ...p };
 }
 
-/** Order in which abilities are considered during a fight. */
+/** Order in which abilities are considered during a fight. What is only switched on and off is looked at elsewhere, see BotBrain.switches. */
 export const CAST_ORDER = {
-  korgath: [3, 0, 1], morg: [0, 3, 1], aldric: [2, 0, 3], terrok: [3, 0, 1], ryuken: [3, 0, 1], boltz: [3, 0],
+  korgath: [3, 0, 1], morg: [0, 3], aldric: [2, 0, 3], terrok: [3, 0, 1], ryuken: [3, 0, 1], boltz: [3, 0],
   vesper: [0, 1], sylara: [0, 1, 2], elsyn: [3, 1, 0], ignia: [3, 1, 0], maleth: [3, 1, 0, 2], thalia: [3, 0, 1],
   kettle: [3, 1, 0, 2], mycel: [3, 1, 0], hulda: [0, 1, 2], straw: [3, 1, 0], tallow: [0], barnacle: [3, 0, 2],
-  zilk: [0, 1], bryony: [3, 0, 1], grimbrok: [3, 1, 0], hopscotch: [3, 0],
+  zilk: [0, 1], bryony: [3, 0, 1], grimbrok: [3, 1, 0], hopscotch: [3, 0], witch_doctor: [0, 2, 3], jakiro: [1, 3, 0, 2],
 };
 
 /** Heroes that jump into a group: the ability that must be ready for it. */

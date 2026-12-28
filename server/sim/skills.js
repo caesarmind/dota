@@ -1,8 +1,9 @@
-// Behaviour of the hero abilities; the ten heroes of shared/originals.js have theirs in originals.js. Numbers live in
+// Behaviour of the hero abilities; the twelve heroes of shared/originals.js have theirs in originals.js. Numbers live in
 // shared/heroes.js and shared/originals.js.
 //
 // cast(w, u, ab, o)    runs when the cast finishes; o has { t } or { x, y }. May return a channel:
-//                      { dur, every, onTick() -> false to stop, onEnd(completed) }
+//                      { dur, every, onTick() -> false to stop, onEnd(completed), onOrder(order) -> true if the order is
+//                      meant for the channel; every other one ends it }
 // passive(w, u, ab)    returns a permanent modifier { props, crit, aura, hooks... }
 // toggle(w, u, ab, on) for toggles; periodic(w, u, ab) runs four times per second
 import { F, K, LONG_AGO } from '../../shared/constants.js';

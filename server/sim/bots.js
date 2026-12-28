@@ -23,16 +23,23 @@ export const DIFFICULTY = {
 
 /** Who goes to the middle: the first of these that a team has. */
 const MID_HEROES = [
-  'ignia', 'straw', 'boltz', 'bryony', 'mycel', 'vesper', 'zilk', 'grimbrok', 'ryuken', 'maleth', 'hopscotch', 'sylara', 'kettle', 'aldric', 'tallow',
-  'korgath', 'morg', 'barnacle', 'elsyn', 'terrok', 'hulda', 'thalia',
+  'ignia', 'straw', 'boltz', 'bryony', 'mycel', 'vesper', 'zilk', 'grimbrok', 'ryuken', 'maleth', 'hopscotch', 'sylara', 'jakiro', 'kettle', 'aldric', 'tallow',
+  'korgath', 'morg', 'barnacle', 'witch_doctor', 'elsyn', 'terrok', 'hulda', 'thalia',
 ];
-const SUPPORTS = new Set(['elsyn', 'thalia', 'maleth', 'terrok', 'morg', 'hulda', 'kettle', 'mycel']);
+const SUPPORTS = new Set(['elsyn', 'thalia', 'maleth', 'terrok', 'morg', 'hulda', 'kettle', 'mycel', 'witch_doctor', 'jakiro']);
 const LANING_TIME = 480;
 const TOWER_REACH = 650 + 70 + 26;
 const WARD_SPOTS = [[1900, 2300], [2300, 1900], [8100, 7700], [7700, 8100], [4400, 4700], [5600, 5300], [3500, 3700], [6500, 6300]];
 const JUNK = ['tango', 'clarity', 'mango', 'salve', 'branch', 'gauntlets', 'slippers', 'mantle', 'ring_regen', 'ring_prot', 'sages_mask', 'ring_basilius', 'wizard_hat', 'wind_lace', 'circlet', 'quelling', 'dust', 'magic_stick', 'bottle', 'bracer', 'wraith_band', 'null_talisman', 'wand', 'ward', 'sentry'];
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** The middle of an area; if it is a line that ends at x2, y2, the point of it that is closest to p. */
+function heart(z, p) {
+  if (!z.x2) return z;
+  const [, t] = segDist(p.x, p.y, z.x, z.y, z.x2, z.y2);
+  return { x: z.x + (z.x2 - z.x) * t, y: z.y + (z.y2 - z.y) * t };
+}
 
 /** Rough fighting strength: sqrt(durability x damage output). */
 function power(w, u) {
@@ -346,6 +353,7 @@ export class BotBrain {
     }
     if (h.motion || h.omni || h.cast || h.stunned || h.has(F.TAUNT)) return;
     this.perceive();
+    this.switches();
     if (h.channel) {
       this.reviewChannel();
       return;
@@ -582,7 +590,15 @@ export class BotBrain {
   }
 
   reviewChannel() {
-    const { h } = this;
+    const { w, h } = this;
+    if (h.channel.ab.id === 'death_ward') {
+      const ward = w.units.find((u) => u.type === 'death_ward' && u.owner === h && !u.dead);
+      const near = (more) => this.foes.filter((e) => ward && !e.invuln && D(e, ward) < h.channel.ab.val('radius') + more);
+      const [weakest] = near(0).sort((a, b) => a.hp - b.hp);
+      if (weakest) giveOrder(w, h, { type: 'attack', t: weakest });
+      else if (!near(250).length) giveOrder(w, h, { type: 'stop' });
+      return;
+    }
     if (h.channel.ab.id === 'tp' && this.chaser && this.distTo(this.chaser) < 450 && this.hpPct > 0.5 && this.ratio > 1) giveOrder(this.w, h, { type: 'stop' });
     if (h.channel?.ab.id === 'blizzard' && !this.foesNear(h.x, h.y, 800).length) giveOrder(this.w, h, { type: 'stop' });
   }
@@ -592,9 +608,14 @@ export class BotBrain {
     const { w, h } = this;
     if (!this.diff.dodge || w.time < (this.dodgeUntil ?? LONG_AGO)) return false;
     let bad = null;
-    for (const z of w.hazards) if (z.team !== h.team && this.distTo(z) < z.r + 30) bad = z;
+    const near = (z, r, more) => {
+      const { x, y } = heart(z, h);
+      if (z.team !== h.team && this.distTo({ x, y }) < r + more) bad = { x, y, r };
+    };
+    for (const z of w.hazards) near(z, z.r, 30);
     if (bad && w.rng() > this.diff.dodge) bad = null;
-    if (!bad) for (const z of w.zones) if (z.hostile && z.team !== h.team && z.type !== 'blizzard' && this.distTo(z) < z.radius && this.mode !== 'fight') bad = { x: z.x, y: z.y, r: z.radius };
+    // nobody stays in a wall of fire, not even in a fight
+    if (!bad) for (const z of w.zones) if (z.hostile && z.type !== 'blizzard' && (this.mode !== 'fight' || z.type === 'macropyre')) near(z, z.radius, 0);
     if (!bad) return false;
     this.dodgeUntil = w.time + 0.5;
     const a = this.distTo(bad) < 5 ? w.rng() * 6.28 : Math.atan2(h.y - bad.y, h.x - bad.x);
@@ -618,6 +639,12 @@ export class BotBrain {
   }
 
   cast(ab, o) { giveOrder(this.w, this.h, { type: 'cast', ab, ...o }); }
+
+  /** What stays on until it is switched off again has to be looked at all the time, not only in a fight. */
+  switches() {
+    const { w, h } = this;
+    for (const ab of h.abilities) if (ab.target === 'toggle' && canCastNow(w, h, ab) && SKILL_AI[ab.id](this, ab, this.target)) this.cast(ab, {});
+  }
 
   /** Try all abilities in priority order. Returns true if one that takes time was ordered. */
   useSkills() {

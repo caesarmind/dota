@@ -78,7 +78,7 @@ every 33 ms, and the browser shows everything at least 45 ms late on purpose, so
 ## Does it play the same?
 
 Yes. Four whole matches, 274,032 steps, sent the same messages in Node and in the Go program, byte for byte. `go test ./...` repeats a
-short version of this with all 22 heroes, and tests connections, files and ports.
+short version of this with all 24 heroes, and tests connections, files and ports.
 
 For this comparison both sides use the same functions for sine, cosine and arctangent. Their last digit is not the same in every
 engine, so without that two matches drift apart after a while, like any two matches do.
@@ -92,7 +92,7 @@ engine, so without that two matches drift apart after a while, like any two matc
 - The engine is about five times slower than Node, so what happens in every step has to stay cheap.
 - After a change of `cmd/lancients/icon.png`, `go generate ./cmd/lancients` puts it into the Windows program.
 - A new version for download: raise the version number in the `go:generate` line of `cmd/lancients/main.go`, run `go generate ./cmd/lancients`,
-  commit, make the zip files and publish them with `gh release create v0.3.0 dist/*.zip`. They do not belong into git, which would keep
+  commit, make the zip files and publish them with `gh release create v0.4.0 dist/*.zip`. They do not belong into git, which would keep
   every version forever.
 
 ## Not settled yet
