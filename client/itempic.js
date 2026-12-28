@@ -9,6 +9,7 @@ const PAINTED = new Set([
   'blink', 'overwhelming_blink', 'swift_blink', 'arcane_blink', 'ward', 'sentry',
   'ring_basilius', 'wizard_hat', 'wind_lace', 'ring_regen', 'haste_gloves', 'belt', 'chainmail', 'attack_blades',
   'reaver', 'eaglesong', 'mystic_staff', 'ring_tarrasque',
+  'gauntlets', 'slippers', 'mantle', 'circlet', 'ring_prot', 'sages_mask', 'band', 'robe',
   'tp',
 ]);
 /** Town Portal is no item here: every hero has it, on its own button. */
