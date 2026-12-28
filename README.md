@@ -166,33 +166,8 @@ match goes on forever.
 
 The server simulates the whole match 30 times per second and sends each team only what it sees. Browsers send orders and draw.
 
-| Folder | Content |
-|---|---|
-| `shared/` | Numbers and rules both sides need: heroes, abilities, items, map. Start here to change the balance |
-| `server/` | Web server, WebSocket, lobby, running match. `server/sim/` is the simulation and the bots |
-| `cmd/lancients/` | The ready-to-run program. Written in Go: it serves the files, holds the connections, and runs the lobby and the match from `server/` as they are, with a JavaScript engine built in. [Why it is done this way](docs/run-without-node.md) |
-| `client/` | Interface and input. `view3d.js` and `magic.js` draw the match and the spells in 3D on top of a small WebGL2 renderer in `client/gl/`; `renderer.js` and `fx.js` are the flat map |
-| `client/sound/` | The finished sounds, voices and music as `.bank` files, and what the heroes say (`lines.js`). `client/audio.js` decides what to play |
-| `test/` | `node --test "test/*.test.js"` runs all tests, `go test ./...` those of the ready-to-run program |
-| `tools/sculpt/` | Describes all 3D models. After a change, `node tools/build-models.js` writes them to `client/models.bin` (about 15 seconds on 16 cores) |
-| `tools/sound/` | Recipes for all sounds, notes of the music, directions for the voices. `node tools/build-sounds.js` makes the `.bank` files from them. This needs recordings and a speech model that are not part of the project: [how to](tools/sound/README.md) |
-| `tools/package/` | `go run ./tools/package` makes the ready-to-run files for all systems, `go run ./tools/package windows-x64` just one |
-| `tools/` | `node tools/simulate.js` plays a bot match in the terminal, `tools/batch.sh 192 hard` plays many on all cores and prints win rates |
-
-Everything about the last ten heroes is in files called `originals`: data in `shared/originals.js`, behaviour in `server/sim/originals.js`, spells in 3D
-in `client/originals3d.js`, on the flat map in `client/originals2d.js`, sounds in `tools/sound/originals.js`. To add a hero, extend these files, write what they say
-into `client/sound/lines.js` and how into `tools/sound/cast.js`, tell bots when to use the abilities in `server/sim/botskills.js`, give the hero a body in `tools/sculpt/heroes/`, add it to `tools/sculpt/index.js` and run
-`node tools/build-models.js <name>`. How heroes stand, strike and cast is in `client/gl/stances.js`. The tests say what is still missing. An ability can have charges instead of a cooldown: see `charges` and `restore` in *Shrapnel*.
-
-In the code the heroes and abilities have names of their own: `korgath` is Axe, `morg` Pudge, `aldric` Sven, `terrok` Earthshaker, `ryuken` Juggernaut, `boltz` Sniper,
-`vesper` Phantom Assassin, `sylara` Drow Ranger, `elsyn` Crystal Maiden, `ignia` Lina, `maleth` Lion, `thalia` Omniknight, `kettle` Techies,
-`mycel` Necrophos, `hulda` Ogre Magi, `straw` Zeus, `tallow` Wraith King, `barnacle` Tidehunter, `zilk` Riki, `bryony` Viper, `grimbrok` Ursa,
-`hopscotch` Luna. What players see is in `shared/heroes.js` and `shared/originals.js`: to rename a hero or an ability, change its `name` there. Items work the same way in `shared/items.js`.
-Roshan (`behemoth`) and the forest creatures have their names in `server/sim/creeps.js`, the teams in `shared/constants.js` (`DAWN` is the Radiant, `DUSK`
-the Dire).
-
-While the server runs, <http://localhost:8080/client/viewer.html> shows every model from all sides, with its movements. [docs/3d-options.md](docs/3d-options.md) explains why the 3D
-view was built this way.
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how it all works, with diagrams: the folders, the two ways to host, all messages, the simulation, the bots, the 3D view and
+the sounds. It also tells how to add a hero, and which name in the code belongs to which hero (`korgath` is Axe).
 
 ## Licence and credits
 
