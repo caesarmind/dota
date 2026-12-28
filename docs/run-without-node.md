@@ -78,7 +78,7 @@ every 33 ms, and the browser shows everything at least 45 ms late on purpose, so
 ## Does it play the same?
 
 Yes. Four whole matches, 274,032 steps, sent the same messages in Node and in the Go program, byte for byte. `go test ./...` repeats a
-short version of this with all 22 heroes, and tests connections, files and ports.
+short version of this with all 24 heroes, and tests connections, files and ports.
 
 For this comparison both sides use the same functions for sine, cosine and arctangent. Their last digit is not the same in every
 engine, so without that two matches drift apart after a while, like any two matches do.

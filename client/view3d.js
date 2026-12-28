@@ -420,6 +420,7 @@ export class Renderer3D extends Renderer {
     // smoke and fire from damaged buildings
     if (hurt > 0.4 && Math.random() < this.dt * 12 * hurt) fx.puff(b.px + (Math.random() - 0.5) * b.radius, b.py + (Math.random() - 0.5) * b.radius, y + b.modelTop * (0.4 + Math.random() * 0.4), { c: '#3a3634', r: 26, vh: 60, life: 1.8, a: 0.5 });
     if (hurt > 0.65 && Math.random() < this.dt * 22 * hurt) fx.flame(b.px + (Math.random() - 0.5) * b.radius * 1.1, b.py + (Math.random() - 0.5) * b.radius * 1.1, y + b.modelTop * (0.15 + Math.random() * 0.5), 16);
+    fx.aroundBuilding(this, b, this.now);
     if (b.has(F.GLYPH)) {
       this.sparks.mark(D.circle, b.px, b.py, b.radius + 60, [0.35, 0.75, 1.3], 0.9, { x: 0.6, add: 0.9 });
       this.sparks.dot(b.px, y + b.modelTop * 0.45, b.py, b.modelTop * 0.62, [0.16, 0.42, 0.8], 0.34 + 0.1 * sin(this.now * 6), P.glow);
@@ -499,7 +500,7 @@ export class Renderer3D extends Renderer {
     const jump = hop(e, now);
     e.air = jump?.h ?? 0;
     if (jump) s.leap = jump.k;
-    let scale = hero ? HERO_SIZE : e.kind === K.BOSS ? 1.12 : e.kind === K.CREEP ? 1 + (max(1, e.level) - 1) * 0.12 : 1.05;
+    let scale = hero ? HERO_SIZE : e.kind === K.BOSS ? 1.12 : e.kind === K.CREEP ? 1 + (max(1, e.level) - 1) * 0.12 : e.type === 'death_ward' ? 1.3 : 1.05;
     if (hex) scale = 1.15;
     const might = e.hasBuff('gods_might');
     e.might = lerp(e.might ?? 0, might ? 1 : 0, min(1, this.dt * 5));
@@ -527,7 +528,7 @@ export class Renderer3D extends Renderer {
       rim = [2.2, 0.62, 0.12, 0.95 + 0.25 * sin(now * 7)];
       tint = [1.5, 0.75, 0.3, 0.1];
     } else if (e.has(F.IMMUNE)) rim = [1.5, 1.05, 0.35, 0.9 + 0.3 * sin(now * 8)];
-    else if (e.has(F.INVULN) && !e.has(F.AIR)) rim = [1.3, 1.3, 1.5, 0.8];
+    else if (e.has(F.INVULN) && !e.has(F.AIR) && e.kind !== K.WARD) rim = [1.3, 1.3, 1.5, 0.8];
     else if (e.has(F.DDAMAGE)) rim = [0.2, 0.55, 1.8, 0.8 + 0.2 * sin(now * 7)];
     else if (e.kind === K.CREEP && e.level > 1) rim = [...(e.team ? [1.4, 0.3, 0.08] : [1.3, 0.95, 0.3]), 0.35 * (e.level - 1)];
     e.flash = max(0, (e.flash ?? 0) - this.dt * 6);
@@ -613,7 +614,7 @@ export class Renderer3D extends Renderer {
         }
         default: { // arrow
           const half = s.r / 2 + 20;
-          sparks.mark(D.arrow, s.x + cos(s.a) * half, s.y + sin(s.a) * half, half, c, 1, { hy: s.w + 34, turn: s.a, x: s.w, y: 62, add: 0.45 });
+          sparks.mark(D.arrow, s.x + cos(s.a) * half, s.y + sin(s.a) * half, half, c, 1, { hy: s.end + 34, turn: s.a, x: s.w, y: 62, z: s.end, add: 0.45 });
         }
       }
     }
@@ -934,5 +935,5 @@ const facing = (x, y, team) => (team === 0 ? 0.35 : team === 1 ? 0.35 : 0);
 const STRIDE = { wagon: 1.33, beast: 0.9, toad: 0.8 };
 const QUICK = 140; // ms, the shortest gesture
 const MODEL_OF = {
-  [K.CREEP]: (e) => `${e.team ? 'dusk' : 'dawn'}_${e.type}`, [K.BOSS]: () => 'behemoth', [K.COURIER]: () => 'courier', [K.WARD]: (e) => (e.type === 'mine' ? 'mine' : 'ward'), [K.SUMMON]: () => 'totem',
+  [K.CREEP]: (e) => `${e.team ? 'dusk' : 'dawn'}_${e.type}`, [K.BOSS]: () => 'behemoth', [K.COURIER]: () => 'courier', [K.WARD]: (e) => (e.type === 'mine' || e.type === 'death_ward' ? e.type : 'ward'), [K.SUMMON]: () => 'totem',
 };

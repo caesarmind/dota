@@ -15,9 +15,11 @@ export function giveOrder(w, u, o, queue = false) {
   if (u.dead) return;
   if (o.type === 'cast' && isInstant(o.ab)) {
     // toggles and instant self-buffs never disturb what the unit is doing
-    if (canCastNow(w, u, o.ab) && !(u.channel && o.ab.target === 'none')) finishCast(w, u, o);
+    if (o.ab.target === 'autocast') o.ab.on = o.ab.level > 0 && !o.ab.on; // only a switch: it works while the ability cools down, too
+    else if (canCastNow(w, u, o.ab) && !(u.channel && o.ab.target === 'none')) finishCast(w, u, o);
     return;
   }
+  if (u.channel?.onOrder?.(o)) return;
   if (queue && (u.order || u.cast || u.channel)) {
     if (u.queue.length < MAX_QUEUE) u.queue.push(o);
     return;
@@ -302,14 +304,11 @@ function finishCast(w, u, o) {
   const impl = w.implOf(ab);
   if (!impl) return;
   if (impl.check && !impl.check(w, u, ab, o)) return;
-  if (ab.target === 'autocast') {
-    ab.on = !ab.on;
-    return;
-  }
   if (ab.target === 'toggle') {
     ab.on = !ab.on;
     ab.cdEnd = w.time + ab.cooldown(u);
     impl.toggle?.(w, u, ab, ab.on);
+    if (ab.on) w.ev(['k', u.id, ab.id], u.x, u.y);
     return;
   }
   if (ab.id !== 'phase_boots') breakStealth(w, u);
@@ -329,7 +328,7 @@ function finishCast(w, u, o) {
     w.chargeSticks(u);
   }
   if (ch && !u.dead && !u.stunned) {
-    u.channel = { ab, left: ch.dur, dur: ch.dur, acc: 0, every: ch.every ?? 0.25, onTick: ch.onTick, onEnd: ch.onEnd };
+    u.channel = { ab, left: ch.dur, dur: ch.dur, acc: 0, every: ch.every ?? 0.25, onTick: ch.onTick, onEnd: ch.onEnd, onOrder: ch.onOrder };
     u.moving = false;
   } else if (ch?.onEnd) ch.onEnd(false);
 }

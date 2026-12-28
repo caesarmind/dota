@@ -1,5 +1,5 @@
-// The ten heroes that came second. They are called and play like in Dota; their figures and voices were made up for this game.
-// The ids in the code come from an earlier set of figures and mean nothing any more.
+// The twelve heroes that came second. They are called and play like in Dota; their figures and voices were made up for this game.
+// The ids of the first ten come from an earlier set of figures and mean nothing any more.
 // Same format as heroes.js; the behaviour is in server/sim/originals.js.
 
 export const ORIGINAL_ABILITIES = {
@@ -250,6 +250,58 @@ export const ORIGINAL_ABILITIES = {
     v: { rings: [7, 10, 13], damage: [120, 170, 220], every: 0.4, max: 5 },
     desc: '{rings} beams of moonlight strike around Luna, each hitting a random enemy nearby for {damage} damage. No more than {max} hit the same one.',
   },
+
+  // --- Witch Doctor
+  paralyzing_cask: {
+    name: 'Paralyzing Cask', icon: 'barrel', color: '#c9a24a', target: 'unit', on: 'enemy', castPoint: 0.2, dmg: 'magic',
+    cd: [20, 18, 16, 14], mana: [80, 100, 120, 140], range: 600, radius: 575, speed: 1000,
+    v: { damage: [55, 70, 85, 100], more: 20, stun: 0.6, bounces: [3, 4, 5, 6] },
+    desc: 'Throws a cask that bursts into paralyzing powder: {damage} damage and a {stun}s stun. It bounces up to {bounces} times between enemies nearby, each time with {more} more damage.',
+  },
+  voodoo_restoration: {
+    name: 'Voodoo Restoration', icon: 'health-increase', color: '#58c86a', target: 'toggle', radius: 650,
+    cd: 0.5, mana: 0,
+    v: { heal: [16, 24, 32, 40], drain: [9, 12, 15, 18] },
+    desc: 'Toggle: heals Witch Doctor and all allies nearby by {heal} health per second. Uses up {drain} mana per second.',
+  },
+  maledict: {
+    name: 'Maledict', icon: 'voodoo-doll', color: '#a45ae0', target: 'point', castPoint: 0.35, dmg: 'magic',
+    cd: [30, 26, 22, 18], mana: [105, 110, 115, 120], range: 600, radius: 200,
+    v: { dps: [7, 14, 21, 28], burst: [16, 24, 32, 40], every: 4, duration: 12 },
+    desc: 'Curses enemy heroes in a small area for {duration}s: {dps} damage per second. Every {every}s they also take {burst}% of all the health they have lost since the curse began. Cannot be dispelled.',
+  },
+  death_ward: {
+    name: 'Death Ward', icon: 'totem-head', color: '#e85a9a', target: 'point', ult: true, castPoint: 0.35, dmg: 'pure', pierce: true, channel: 8,
+    cd: [100, 90, 80], mana: [200, 250, 300], range: 500, radius: [600, 625, 650], speed: 1000,
+    v: { damage: [50, 75, 100], every: 0.22 },
+    desc: 'Channelled for up to {channel}s: a ward shoots at an enemy hero within {radius} every {every}s, {damage} damage each time. An order to attack chooses its target.',
+  },
+
+  // --- Jakiro
+  dual_breath: {
+    name: 'Dual Breath', icon: 'double-dragon', color: '#6fa8e8', target: 'dir', castPoint: 0.35, dmg: 'magic',
+    cd: [12, 11, 10, 9], mana: [135, 150, 165, 180], range: 850, width: 300, widen: 550, speed: 1050,
+    v: { dps: [16, 32, 48, 64], slow: [20, 25, 30, 35], duration: 5, gap: 0.2 },
+    desc: 'One head breathes ice, the other one fire, in a wave that gets wider and wider. For {duration}s enemies burn for {dps} damage per second, are {slow}% slower and have {slow} less attack speed.',
+  },
+  ice_path: {
+    name: 'Ice Path', icon: 'icebergs', color: '#9fdcff', target: 'dir', castPoint: 0.65, dmg: 'magic',
+    cd: [20, 17, 14, 11], mana: 100, range: 1100, width: 300,
+    v: { delay: 0.2, damage: 50, stun: [1.25, 1.5, 1.75, 2], duration: [3, 3.5, 4, 4.5] },
+    desc: 'A path of ice that stays for {duration}s. Enemies who touch it take {damage} damage and are stunned for {stun}s, once each.',
+  },
+  liquid_fire: {
+    name: 'Liquid Fire', icon: 'burning-blobs', color: '#ff8a3a', target: 'autocast', dmg: 'magic', radius: 300,
+    cd: [13, 10, 7, 4], mana: 20,
+    v: { dps: [12, 24, 36, 48], as: [30, 40, 50, 60], duration: 5, building: 75 },
+    desc: 'Toggle: whenever it is ready, an attack sets everything within {radius} on fire: {dps} damage per second and {as} less attack speed for {duration}s. Buildings burn too, for {building}% of the damage.',
+  },
+  macropyre: {
+    name: 'Macropyre', icon: 'wildfires', color: '#ff5a2a', target: 'dir', ult: true, castPoint: 0.4, dmg: 'magic',
+    cd: [90, 80, 70], mana: [225, 325, 425], range: 1400, width: 500,
+    v: { dps: [100, 140, 180], duration: 10, linger: 1 },
+    desc: 'Breathes a wide line of fire that burns for {duration}s. Enemies in it take {dps} damage per second, and still do for {linger}s after they got out.',
+  },
 };
 
 const H = (o) => o;
@@ -354,5 +406,25 @@ export const ORIGINAL_HEROES = {
     build: ['boots', 'wraith_band', 'power_treads', 'storm_edge', 'swift_blade', 'executioner', 'windrider', 'eye_of_winter'],
     blurb: 'Glaives bounce through whole waves, moonlight does the rest.',
     look: { body: '#4a2a86', trim: '#cbb8ff', skin: '#d9b49a', hair: '#dfe4f6', weapon: 'crescents', size: 0.98, mane: 1.1, moon: '#e0cd98', tiara: '#f4e6b4', eyes: '#6a4ad0' },
+  }),
+  witch_doctor: H({
+    name: 'Witch Doctor', title: 'Zharvakko', roles: ['Support', 'Healer', 'Disabler'], attr: 'int', melee: false, complexity: 2,
+    str: [20, 2.1], agi: [13, 1.4], int: [22, 3.1], dmg: [26, 36], armor: 0, regen: 0.25, ms: 300, range: 550, bat: 1.7, atkPoint: 0.4, proj: 'spirit', projSpeed: 1200,
+    abilities: ['paralyzing_cask', 'voodoo_restoration', 'maledict', 'death_ward'],
+    skill: 'QEQWQRQEEERWWWR',
+    start: ['tango', 'clarity', 'clarity', 'mantle', 'branch', 'branch', 'ward'],
+    build: ['boots', 'wand', 'arcane_boots', 'aether_lens', 'force_staff', 'guardian_helm', 'archmage_scepter', 'spellbreaker', 'hex_scythe'],
+    blurb: 'Heals his friends, curses his enemies and holds them down while his ward does the rest.',
+    look: { body: '#6b4a86', trim: '#d8a848', skin: '#5fae3a', hair: '#e0408a', weapon: 'crook', size: 0.98, toadstool: '#e0408a', spots: '#fff0dc', eyes: '#ffd23c' },
+  }),
+  jakiro: H({
+    name: 'Jakiro', title: 'the Twin Head Dragon', roles: ['Support', 'Nuker', 'Disabler'], attr: 'int', melee: false, complexity: 2,
+    str: [25, 2.8], agi: [15, 1.2], int: [26, 3.3], dmg: [27, 35], armor: 1, regen: 0.25, ms: 290, range: 400, bat: 1.7, atkPoint: 0.4, proj: 'twinbreath', projSpeed: 1100,
+    abilities: ['dual_breath', 'ice_path', 'liquid_fire', 'macropyre'],
+    skill: 'QEQWQRQEEERWWWR',
+    start: ['tango', 'clarity', 'clarity', 'mantle', 'branch', 'branch', 'ward'],
+    build: ['boots', 'wand', 'arcane_boots', 'force_staff', 'cyclone_scepter', 'aether_lens', 'archmage_scepter', 'frostguard', 'core_of_echoes'],
+    blurb: 'Two heads, two tempers. One lays down ice to catch the enemy, the other one sets it all on fire.',
+    look: { body: '#4fa8d8', trim: '#e8502a', hair: '#eafaff', drake: true, size: 1.12, eyes: '#ffe08a' },
   }),
 };

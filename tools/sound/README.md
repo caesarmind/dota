@@ -45,7 +45,8 @@ it is mixed, so the numbers in a recipe say how strong one *hears* a layer.
 ## Give a hero a new line
 
 1. Write it into `client/sound/lines.js`. How the hero speaks is in [cast.js](cast.js).
-2. Print the script, record what is missing, and let the computer choose the best take of each line:
+2. Print the script, record what is missing, and let the computer choose the best take of each line. Names after `--cast`, such as `--cast jakiro`, limit
+   the script to these heroes:
 
    ```bash
    node tools/build-sounds.js --cast > ~/.cache/lancients-sound/script.json

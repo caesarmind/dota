@@ -327,6 +327,9 @@ A stun, a silence or a new order during the cast point stops the spell, and noth
 The browser hears of it twice: `c` when the cast point begins, `k` when the spell goes off (`iu` for an item). An attack works alike: `a`, then a
 moment to swing (`atkPoint`), then the hit or a missile.
 
+What is only switched on and off (`toggle`, `autocast`) goes through none of these stages and never disturbs what the hero is doing. An `autocast`
+can also be switched while it cools down.
+
 **Damage** goes through `dealDamage()` in this order: invulnerable or immune, spell amplification, armour or magic resistance, damage taken,
 buildings, block, shields, health, lifesteal and reflection. Then the hooks run, and the unit may die.
 
@@ -377,7 +380,10 @@ flowchart TB
 ```
 
 The difficulty changes how often a bot thinks, how well it aims and how brave it is (`DIFFICULTY` in `bots.js`). Only `brutal` also earns more. When
-to use each ability and item is in `botskills.js`. A bot takes over when a player drops out, and hands the hero back when the player returns.
+to use each ability and item is in `botskills.js`. What stays on until it is switched off again is looked after all the time, not only in a fight
+(`switches()`). Spells that hit a moment later announce the place with `world.hazard()`, a circle or a line, and bots try to get out of it.
+
+A bot takes over when a player drops out, and hands the hero back when the player returns.
 
 ## The browser
 
@@ -479,7 +485,7 @@ Numbers and texts are in `shared/`, behaviour is in `server/sim/`. The id joins 
 | | Data | Behaviour |
 |---|---|---|
 | First twelve heroes | `shared/heroes.js` | `server/sim/skills.js` |
-| Last ten heroes ("originals") | `shared/originals.js` | `server/sim/originals.js` |
+| Last twelve heroes ("originals") | `shared/originals.js` | `server/sim/originals.js` |
 | Items | `shared/items.js` | `server/sim/itemfx.js` |
 
 The comments at the top of `shared/heroes.js` and `server/sim/skills.js` define the format. An ability can have `cast`, `passive`, `toggle` and
@@ -495,7 +501,7 @@ A new hero needs all of this. The tests say what is still missing.
 | What the abilities do | `server/sim/originals.js` |
 | When bots use them, and which lane they take | `server/sim/botskills.js`, `server/sim/bots.js` |
 | Body | `tools/sculpt/heroes/<id>.js`, listed in `tools/sculpt/index.js`, then `node tools/build-models.js <id>` |
-| How the hero stands, strikes and casts | `client/gl/stances.js`. The body names its stance, `GESTURE` has the abilities |
+| How the hero stands, strikes and casts | `client/gl/stances.js`. The body names its stance, `GESTURE` has the abilities. Who is not built like a human needs a rig in `client/gl/figure.js`, such as `serpent` or `drake` |
 | Spells and missiles in 3D | `client/originals3d.js` |
 | Figure, weapon, spells and missiles on the flat map | `look` in the data, `client/originals2d.js` |
 | Colour of the magic, sounds of weapon and missile | `client/magic.js` (`HERO_COLOR`), `client/audio.js` (`HERO`, `IMPACT`) |
@@ -503,7 +509,13 @@ A new hero needs all of this. The tests say what is still missing.
 | What the hero says, and in which voice | `client/sound/lines.js`, `tools/sound/cast.js` |
 | Texts in the other languages | `client/lang/` |
 
-An ability can have charges instead of a cooldown: see `charges` and `restore` in *Shrapnel*.
+Some things have been solved before:
+
+- Charges instead of a cooldown: `charges` and `restore` in *Shrapnel*.
+- A wave that gets wider on its way: `widen` in *Dual Breath*. Its pictures are in `ORIGINAL_LINES` and `ORIGINAL_LINES3`.
+- A channel that takes orders without ending: `onOrder` in *Death Ward*.
+- A hero with two heads: `mouths` in the body of Jakiro says where missiles and breath come from, and `heads` in `tools/sound/cast.js` gives them
+  two voices.
 
 A new item needs its data and its text in `client/lang/`. If it can be used, it also needs behaviour in `itemfx.js` and a rule for bots (`ITEM_AI` in
 `botskills.js`). It gets the general sound of items, unless `tools/sound/effects.js` has one of its own (`item:<id>`).
@@ -531,6 +543,8 @@ Ids in the code differ from what players see. To rename something, change its `n
 | `elsyn` | Crystal Maiden | `bryony` | Viper |
 | `ignia` | Lina | `grimbrok` | Ursa |
 | `maleth` | Lion | `hopscotch` | Luna |
+
+`witch_doctor` and `jakiro` are called what they are.
 
 `DAWN` is the Radiant, `DUSK` the Dire (`shared/constants.js`), `behemoth` is Roshan (`server/sim/creeps.js`).
 

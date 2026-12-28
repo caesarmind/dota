@@ -14,6 +14,7 @@ const mirrored = (blow) => blow.map(flip);
  * grip: the left hand holds the weapon too, at the point `grip` of the model: 'always', or only for the 'blow'.
  * trail: which hands leave a trail in the air, blow by blow. snap: nothing swings, the shot goes off at once (bow, rifle). wide: how far apart the feet are.
  * swing: how much the arms swing while running. lean: how far the runner leans forward. step: length of the step into a blow.
+ * hop: gets about in leaps, with both feet at once.
  */
 export const STANCES = {
   // --- the heroes, one by one ------------------------------------------------------------------------------------
@@ -397,6 +398,25 @@ export const STANCES = {
     ],
   },
 
+  /** Witch Doctor: bent over his staff, knees at his ears. He hops where others run, and shakes the lantern at whoever annoys him. */
+  croak: {
+    wide: 21, low: 15, step: 0.8, hop: 1,
+    idle: { armR: [-34, 0, -54], foreR: [-64, 0, 0], weaponR: [-14, -12, 0], armL: [-24, 0, 34], foreL: [-88, 0, 0], handL: [-26, 0, 0], chest: [16, -8, 0], spine: [12, 0, 0], head: [-26, 8, 0] },
+    run: { armR: [-30, 0, -34], foreR: [-66, 0, 0], weaponR: [10, 8, 0], armL: [14, 0, 40], foreL: [-52, 0, 0], head: [-20, 0, 0] }, swing: 0, lean: 16,
+    blows: [
+      [
+        { armR: [-150, 0, -40], foreR: [-62, 0, 0], weaponR: [14, 0, 0], armL: [-50, 0, 44], foreL: [-70, 0, 0], chest: [-6, -26, -6], spine: [-6, -10, 0], hips: [0, -8, 0] },
+        { armR: [-116, 0, 4], foreR: [-6, 0, 0], weaponR: [50, 0, 0], armL: [22, 0, 50], foreL: [-50, 0, 0], chest: [26, 6, 4], spine: [16, 4, 0], hips: [6, 4, 0] },
+        { armR: [-94, 0, 20], foreR: [-10, 0, 0], weaponR: [46, 0, 0], armL: [34, 0, 56], foreL: [-46, 0, 0], chest: [30, 24, 5], spine: [18, 12, 0], hips: [8, 8, 0] },
+      ],
+      [
+        { armR: [-64, 0, -84], foreR: [-66, 0, 0], weaponR: [30, -30, 0], armL: [-70, 0, 14], foreL: [-60, 0, 0], chest: [8, -46, 0], spine: [8, -16, 0], hips: [0, -12, 0] },
+        { armR: [-108, 0, 4], foreR: [-6, 0, 0], weaponR: [54, 0, 0], armL: [20, 0, 46], foreL: [-50, 0, 0], chest: [20, 6, 0], spine: [14, 4, 0], hips: [4, 4, 0] },
+        { armR: [-102, 0, 44], foreR: [-14, 0, 0], weaponR: [54, 14, 0], armL: [30, 0, 54], foreL: [-46, 0, 0], chest: [18, 46, 0], spine: [12, 18, 0], hips: [4, 12, 0] },
+      ],
+    ],
+  },
+
   // --- creeps, golems and everybody else -----------------------------------------------------------------------------
 
   onehand: {
@@ -569,6 +589,12 @@ export const GESTURES = {
     wind: { armR: [-170, 0, -12], foreR: [-56, 0, 0], weaponR: [-30, 0, 0], chest: [-22, -12, 0], spine: [-16, -6, 0], hips: [-6, 0, 0], head: [16, 12, 0], legL: [-54, 0, 6], shinL: [80, 0, 0], legR: [10, 0, -6], shinR: [70, 0, 0], footL: [20, 0, 0], footR: [30, 0, 0] },
     go: { armR: [-58, 0, 12], foreR: [-6, 0, 0], weaponR: [-25, 0, 0], chest: [36, 18, 0], spine: [28, 8, 0], hips: [12, 6, 0], head: [-40, -18, 0], legL: [-66, 0, 8], shinL: [70, 0, 0], legR: [20, 0, -8], shinR: [40, 0, 0], footR: [30, 0, 0] },
   },
+  /** Arms up and from one leg to the other: what he has planted dances better if he does. */
+  jig: {
+    down: 4, live: 'jig',
+    wind: { armL: [-50, 0, 10], foreL: [-100, 0, 0], armR: [-60, 0, -14], foreR: [-90, 0, 0], weaponR: [30, 0, 0], chest: [34, 0, 0], spine: [22, 0, 0], head: [-14, 0, 0], legL: [-52, 0, 16], shinL: [78, 0, 0], legR: [-52, 0, -16], shinR: [78, 0, 0] },
+    go: { armL: [-150, 0, 40], foreL: [-34, 0, 0], handL: [-20, 0, 0], armR: [-146, 0, -40], foreR: [-30, 0, 0], weaponR: [86, 0, 0], chest: [-4, 0, 0], spine: [2, 0, 0], head: [-16, 0, 0], jaw: [22, 0, 0] },
+  },
   /** A quick hand to the belt and up: potions, wands, boots. */
   use: {
     small: 1,
@@ -577,7 +603,17 @@ export const GESTURES = {
   },
 };
 
-/** Which gesture goes with which ability. 'strike' and 'aim' use the weapon. Items use 'use', everything else 'raise'. */
+/**
+ * The same for somebody with two heads: how much the cold (left) and the hot (right) head do, how high he rears up first, how low the heads go.
+ * What is not listed gets a nod of both.
+ */
+export const TWO_HEADS = {
+  dual_breath: { cold: 1, hot: 1, rear: 0.35, low: 0 },
+  ice_path: { cold: 1.1, hot: -0.35, rear: 0.25, low: 1 },
+  macropyre: { cold: 0.75, hot: 1.15, rear: 1, low: 0.7 },
+};
+
+/** Which gesture goes with which ability. 'strike' and 'aim' use the weapon. Items, and whatever is not listed, get 'use'. */
 export const GESTURE = {
   warlords_taunt: 'shout', blood_hunger: 'point', headsman: 'execute',
   chain_hook: 'throw', devour: 'bite',
@@ -601,5 +637,7 @@ export const GESTURE = {
   nettle_patch: 'spit', deep_thorn: 'spit',
   ground_pound: 'slam', frenzy: 'roar', too_angry: 'roar',
   lucent_beam: 'smite', curtain_call: 'raise',
+  paralyzing_cask: 'throw', voodoo_restoration: 'bless', maledict: 'claw', death_ward: 'jig',
+  dual_breath: 'spit', ice_path: 'spit', macropyre: 'spit',
   tp: 'raise',
 };
