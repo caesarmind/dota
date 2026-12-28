@@ -161,11 +161,14 @@ function classify(x, y, tx, ty) {
   return T.TREE;
 }
 
+/** How high the ground is, for the rules: 0 = river and boss pits, 1 = lanes, jungle and the ramps up to a base, 2 = inside a base. */
+const levelOf = (t) => (t === T.WATER || t === T.PIT ? 0 : t === T.BASE ? 2 : 1);
+
 let cached = null;
 
 /**
- * @returns {{tiles: Uint8Array, vh: Uint8Array, nav: Uint8Array, trees: {x:number,y:number,s:number,v:number}[]}}
- *  tiles: terrain type per tile; vh: vision height per tile; nav: 1 = blocked, per nav cell.
+ * @returns {{tiles: Uint8Array, vh: Uint8Array, level: Uint8Array, nav: Uint8Array, trees: {x:number,y:number,s:number,v:number}[]}}
+ *  tiles: terrain type per tile; vh: vision height per tile; level: ground level per tile (see levelOf); nav: 1 = blocked, per nav cell.
  */
 export function buildMap() {
   if (cached) return cached;
@@ -181,13 +184,16 @@ export function buildMap() {
   }
 
   const vh = new Uint8Array(TILES * TILES);
+  const level = new Uint8Array(TILES * TILES);
   const nav = new Uint8Array(CELLS * CELLS);
   const trees = [];
   for (let i = 0; i <= last; i++) {
     const t = tiles[i];
     const tx = i % TILES;
     const ty = (i / TILES) | 0;
-    vh[i] = t === T.TREE || t === T.CLIFF || t === T.BASE || t === T.RAMP ? 2 : 1;
+    level[i] = levelOf(t);
+    // trees and ramps cannot be looked over from the land below, and the land cannot be looked onto from the river
+    vh[i] = t === T.TREE || t === T.CLIFF || t === T.BASE || t === T.RAMP ? 3 : level[i] + 1;
     if (t === T.TREE || t === T.CLIFF) {
       for (let k = 0; k < 4; k++) nav[(ty * 2 + (k >> 1)) * CELLS + tx * 2 + (k & 1)] = 1;
     }
@@ -200,7 +206,7 @@ export function buildMap() {
       });
     }
   }
-  cached = { tiles, vh, nav, trees };
+  cached = { tiles, vh, level, nav, trees };
   return cached;
 }
 
@@ -210,6 +216,12 @@ export const tileAt = (x, y) => {
   if (tx < 0 || ty < 0 || tx >= TILES || ty >= TILES) return -1;
   return ty * TILES + tx;
 };
+
+/** Ground level at a place: 0 = river, 1 = land, 2 = base. */
+export function levelAt(x, y) {
+  const c = tileAt(x, y);
+  return c < 0 ? 1 : buildMap().level[c];
+}
 
 /** Which navigation cells a round building of the given radius covers. */
 export function footprint(x, y, r) {

@@ -3,12 +3,13 @@
 // Each tick a View compares every visible entity with what it sent last and emits only the changed
 // fields. Units hidden by the fog of war are never sent, so there is nothing for a map hack to find.
 import { F, K, LONG_AGO, TILES } from '../shared/constants.js';
+import { publicItem } from './sim/ability.js';
 import { netWorth } from './sim/economy.js';
 
 export const SPECTATOR = 2;
 
 /** Buffs that only exist for the engine and should not show up as icons. */
-const HIDDEN_BUFFS = new Set(['totem', 'ward', 'mine']);
+const HIDDEN_BUFFS = new Set(['totem', 'ward', 'mine', 'illusion']);
 
 function packBuffs(u) {
   if (u.buffs.length === 0) return '';
@@ -22,6 +23,11 @@ function packBuffs(u) {
   return s;
 }
 
+function items(u) {
+  if (u.illusion) return u.shows;
+  return u.isHero ? u.player.items.map((i) => publicItem(i, u)).join() : '';
+}
+
 function unitState(u) {
   let flags = u.states;
   if (u.moving) flags |= F.MOVING;
@@ -31,7 +37,7 @@ function unitState(u) {
   return [
     Math.round(u.x), Math.round(u.y), Math.round(((u.facing / (Math.PI * 2)) * 256 + 512) % 256) & 255,
     Math.ceil(u.hp), u.maxHp, Math.floor(u.mana), u.maxMana, u.level, flags, packBuffs(u),
-    u.isHero ? u.player.items.map((i) => (i ? i.id : '')).join() : '',
+    items(u),
   ];
 }
 
@@ -61,6 +67,8 @@ export class View {
       return [e.id, e.kind, e.type, e.team, pid, Math.round(e.radius), '', Math.round(e.x2), Math.round(e.y2), Math.round(e.until * 10), e.src?.id ?? 0];
     }
     if (e.kind === K.RUNE) return [e.id, e.kind, e.type, 2, pid, 20, ''];
+    // an illusion is a hero to everyone; only its own team (and spectators) hear the truth, in the last field
+    if (e.illusion) return [e.id, K.HERO, e.type, e.team, e.owner.player.id, e.radius, e.name, '', this.team === 1 - e.team ? 0 : 1];
     return [e.id, e.kind, e.type, e.team, pid, e.radius, e.name, e.lane ?? '', e.tier ?? 0];
   }
 
@@ -195,7 +203,7 @@ export class PrivateView {
       if (a.maxCharges) out.push(a.charges, a.chargeEnd > w.time ? t10(a.chargeEnd) : LONG_AGO, t10(a.chargeTotal));
       return out;
     };
-    const it = (i) => (i ? [i.id, i.charges, i.cdEnd > w.time ? t10(i.cdEnd) : LONG_AGO, t10(i.cdTotal), i.reserved ? 1 : 0, w.time - i.boughtAt < 10 ? 1 : 0] : 0);
+    const it = (i) => (i ? [i.id, i.charges, i.cdEnd > w.time ? t10(i.cdEnd) : LONG_AGO, t10(i.cdTotal), i.reserved ? 1 : 0, w.time - i.boughtAt < 10 ? 1 : 0, i.look(h) ?? 0] : 0);
     return {
       gold: p.gold,
       xp: Math.floor(h.xp),

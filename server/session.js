@@ -3,6 +3,7 @@ import { SPEEDS, TICK_RATE, WORLD, speedRules } from '../shared/constants.js';
 import { HEROES } from '../shared/heroes.js';
 import { ITEMS } from '../shared/items.js';
 import { clamp } from '../shared/util.js';
+import { publicItem } from './sim/ability.js';
 import { addBot, autoShop, autoSkill } from './sim/bots.js';
 import { canAttack } from './sim/combat.js';
 import { buy, buyback, levelAbility, netWorth, sell, sendCourier, swapItems } from './sim/economy.js';
@@ -215,7 +216,7 @@ export class Session {
     const msg = JSON.stringify({
       t: 'end', winner: w.over.winner, time: Math.round(w.over.time), score: w.score,
       players: w.players.map((p) => ({
-        ...p.stats, id: p.id, name: p.name, team: p.team, hero: p.heroId, level: p.hero.level, net: netWorth(p), items: p.items.map((i) => i?.id ?? ''),
+        ...p.stats, id: p.id, name: p.name, team: p.team, hero: p.heroId, level: p.hero.level, net: netWorth(p), items: p.items.map((i) => publicItem(i, p.hero)),
       })),
     });
     for (const c of this.clients) c.send(msg);

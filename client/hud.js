@@ -1,11 +1,12 @@
 // The in-game interface: hero panel, top bar, kill feed, announcements, scoreboard, chat.
 import { BUYBACK_COOLDOWN, F, K, MAX_LEVEL, TEAM_NAMES, XP_TABLE } from '/shared/constants.js';
-import { buffInfo } from '/shared/buffs.js';
+import { buffInfo, RUNES } from '/shared/buffs.js';
 import { ABILITIES, HEROES, abilityMaxLevel } from '/shared/heroes.js';
 import { ITEMS } from '/shared/items.js';
 import { clamp, fmtTime } from '/shared/util.js';
 import { $, cls, css, el, html, text } from './dom.js';
 import { iconSvg } from './draw.js';
+import { itemPic, itemTile, parseItem, setOwnHero, TOWN_PORTAL } from './itempic.js';
 import { inBrackets, keyFor, label, panKeys } from './keys.js';
 import { tr } from './lang.js';
 import { Minimap } from './minimap.js';
@@ -17,7 +18,6 @@ export const PLAYER_COLORS = ['#5aa9ff', '#6af0c0', '#d86aff', '#f5e04a', '#ff9a
 const STREAK = { 3: 'is on a killing spree', 4: 'is dominating', 5: 'has a mega kill streak', 6: 'is unstoppable', 7: 'is wicked sick', 8: 'is monstrous', 9: 'is godlike' };
 const MULTI = { 2: 'Double kill', 3: 'Triple kill', 4: 'Ultra kill', 5: 'Rampage' };
 const BUILDING = { tower: 'tower', barracks: 'barracks' };
-const tile = (d, size = '') => `<span class="tile ${size}" style="--c:${d.color}">${iconSvg(d.icon)}</span>`;
 
 export class Hud {
   /** @param g the game object, see main.js */
@@ -208,6 +208,7 @@ export class Hud {
     cls(this.root, 'spectator', state.you < 0);
     if (this.me) {
       const h = HEROES[this.me.hero];
+      setOwnHero(h.id);
       this.face.src = heroPortrait(h.id, 160);
       text(this.heroName, h.name);
       this.slots.forEach((n) => {
@@ -222,8 +223,8 @@ export class Hud {
         n.pips.replaceChildren(...Array.from({ length: max }, () => el('i')));
       });
       const tp = this.slots.find((n) => n.ref.k === 'tp');
-      html(tp.icon, iconSvg('magic-portal'));
-      css(tp.root, '--c', '#d9b45a');
+      html(tp.icon, itemPic(TOWN_PORTAL));
+      css(tp.root, '--c', TOWN_PORTAL.color);
       tp.root.dataset.tip = 'ability:tp:1';
       this.shop.start(h.id);
     }
@@ -384,12 +385,12 @@ export class Hud {
     text($('.cdt', this.glyphBtn), gl > 0 ? gl : '');
     cls(this.glyphBtn, 'off', gl > 0);
     // stash
-    const stash = (me.stash ?? []).map((it) => it[0]).join();
+    const stash = (me.stash ?? []).map((it) => it[0] + (it[6] || '')).join();
     if (stash !== this.stashKey) {
       this.stashKey = stash;
       this.stashBox.replaceChildren(...(stash ? [el('small', {}, tr`Stash`), ...me.stash.map((it, i) => {
         const n = el('button.mini-item', {
-          html: tile(ITEMS[it[0]]), oncontextmenu: (e) => {
+          html: itemTile(ITEMS[it[0]], '', it[6]), oncontextmenu: (e) => {
             e.preventDefault();
             this.g.net.order('sell', { s: i, stash: 1 });
           },
@@ -418,13 +419,16 @@ export class Hud {
       if (ref.k === 'i') {
         const it = me.inv?.[ref.s];
         const id = it ? it[0] : '';
-        if (n.id !== id) {
+        const look = it?.[6] || null;
+        if (n.id !== id || n.look !== look) {
           n.id = id;
-          html(n.icon, id ? iconSvg(ITEMS[id].icon) : '');
+          n.look = look;
+          html(n.icon, id ? itemPic(ITEMS[id], look) : '');
           css(n.root, '--c', id ? ITEMS[id].color : 'transparent');
           cls(n.root, 'empty', !id);
           cls(n.root, 'passive', !!id && !ITEMS[id].active);
-          if (id) n.root.dataset.tip = `item:${id}:${tr`Right-click to sell, drag to rearrange.`}`;
+          const state = ATTR[look]?.[0] ?? (RUNES[look] && tr(RUNES[look].name));
+          if (id) n.root.dataset.tip = `item:${id}:${state ? `${tr`Now: ${state}`}. ` : ''}${tr`Right-click to sell, drag to rearrange.`}`;
           else delete n.root.dataset.tip;
         }
         if (!it) {
@@ -435,11 +439,11 @@ export class Hud {
           continue;
         }
         const d = ITEMS[id];
-        text(n.count, d.charges || d.stick ? it[1] : '');
+        text(n.count, d.charges || d.stick || d.flask ? it[1] : '');
         cls(n.root, 'reserved', it[4]);
         [, , cdEnd, cdTotal] = it;
         mana = d.active?.mana ?? 0;
-        usable = !(d.charges || d.stick) || it[1] > 0;
+        usable = !(d.charges || d.stick || d.flask) || it[1] > 0;
       } else if (ref.k === 'tp') {
         [, cdEnd, cdTotal] = me.tp;
         mana = 50;
@@ -539,8 +543,9 @@ export class Hud {
           el('div.vital.hp', {}, el('i'), el('b')), e.maxMana ? el('div.vital.mp', {}, el('i'), el('b')) : null),
       ];
       const items = e.items ? e.items.split(',').filter(Boolean) : [];
-      const tiles = items.map((id) => {
-        const n = el('span.mini-item', { html: tile(ITEMS[id]) });
+      const tiles = items.map((s) => {
+        const { id, look } = parseItem(s);
+        const n = el('span.mini-item', { html: itemTile(ITEMS[id], '', look) });
         n.dataset.tip = `item:${id}`;
         return n;
       });
@@ -787,8 +792,9 @@ export class Hud {
           `tr${p.id === state.you ? '.me' : ''}`, {},
           el('td.p', {}, el('img', { src: heroPortrait(p.hero, 48), alt: '' }), el('span', {}, el('b', {}, p.name), el('small', {}, `${HEROES[p.hero].name}${p.bot ? ` · ${tr`bot (${tr(p.bot)})`}` : ''}`))),
           ...[level, k, d, a, `${lh}/${dn}`, net >= 0 ? net : '?'].map((v) => el('td', {}, String(v))),
-          el('td.items', {}, ...items.map((id) => {
-            const n = el('span.mini-item', { html: tile(ITEMS[id]) });
+          el('td.items', {}, ...items.map((s) => {
+            const { id, look } = parseItem(s);
+            const n = el('span.mini-item', { html: itemTile(ITEMS[id], '', look) });
             n.dataset.tip = `item:${id}`;
             return n;
           })),

@@ -124,6 +124,9 @@ export class Terrain {
         const rv = sample(river, x, y) + (n2 - 0.5) * 60;
         const inBase = Math.min(Math.hypot(x - BASE_CENTER[0][0], y - BASE_CENTER[0][1]), Math.hypot(x - BASE_CENTER[1][0], y - BASE_CENTER[1][1]));
         mix(142 + g, 128 + g, 92 + g, (1 - smooth(385, 470, rv)) * 0.9);
+        // the bank: a dark edge below a light rim, because the land is higher ground than the river
+        mix(58 + g, 48 + g, 36 + g, smooth(372, 392, rv) * (1 - smooth(400, 422, rv)) * 0.7);
+        mix(188 + g, 176 + g, 132 + g, smooth(414, 428, rv) * (1 - smooth(436, 456, rv)) * 0.45);
         const water = 1 - smooth(325, 388, rv);
         const deep = 1 - smooth(60, 330, rv);
         mix(46 - 14 * deep + g * 0.3, 112 - 30 * deep + g * 0.3, 122 - 22 * deep + g * 0.4, water * 0.96);

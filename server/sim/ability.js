@@ -77,7 +77,7 @@ export class Item {
   constructor(id, w) {
     this.id = id;
     this.def = ITEMS[id];
-    this.charges = this.def.charges ?? 0;
+    this.charges = this.def.charges ?? this.def.flask ?? 0;
     this.cdEnd = LONG_AGO;
     this.cdTotal = 0;
     this.boughtAt = w ? w.time : 0;
@@ -85,7 +85,16 @@ export class Item {
     this.level = 1;
     this.isItem = true;
     this.on = false;
+    this.attr = null; // Power Treads: the attribute the player switched to, null for the main one of the hero
+    this.rune = null; // Bottle: the rune kept inside
+    this.runeEnd = 0; // ... and when it comes out by itself
   }
+
+  /** The attribute that `props.chosen` counts for. */
+  chosen(u) { return this.def.props?.chosen ? this.attr ?? u.attr.primary : null; }
+
+  /** Which of its pictures the item shows, null if it has only one. */
+  look(u) { return this.def.flask ? this.rune ?? String(this.charges) : this.chosen(u); }
 
   val(key) {
     const v = this.def.v?.[key] ?? this.def.active?.[key];
@@ -106,7 +115,7 @@ export class Item {
   ready(w, u) {
     if (!this.def.active || w.time < this.cdEnd || u.mana < this.manaCost) return false;
     if (this.def.charges && this.charges <= 0) return false;
-    if (this.def.stick && this.charges <= 0) return false;
+    if ((this.def.stick || this.def.flask) && this.charges <= 0) return false;
     return true;
   }
 }
@@ -132,6 +141,13 @@ export class Portal {
   get manaCost() { return 50; }
   get isUlt() { return false; }
   get anywhere() { return true; }
-  cooldown(u) { return TP_COOLDOWN * (u.hasTravel ? 0.5 : 1); }
+  cooldown(u) { return TP_COOLDOWN * (u.travel ? 0.5 : 1); }
   ready(w, u) { return w.time >= this.cdEnd && u.mana >= 50; }
+}
+
+/** An item as everyone who sees the hero may know it: 'boots', 'power_treads:agi' or 'bottle:haste'. */
+export function publicItem(i, u) {
+  if (!i) return '';
+  const look = i.look(u);
+  return look ? `${i.id}:${look}` : i.id;
 }

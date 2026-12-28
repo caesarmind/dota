@@ -3,6 +3,7 @@ import { DAWN, DUSK, K, LANES, NEUTRAL } from '../../shared/constants.js';
 import { ANCIENTS, BARRACKS, BOSS_PITS, CAMPS, FOUNTAINS, LANE_GEO, TOWERS, footprint } from '../../shared/map.js';
 import { addBuff } from './buffs.js';
 import { canAttack, dealDamage, giveMana, heal } from './combat.js';
+import { fillBottles } from './economy.js';
 import { acquire, attackTarget, handleDisabled, steer } from './orders.js';
 import { Unit } from './unit.js';
 
@@ -257,7 +258,7 @@ export function updateTower(w, u, dt) {
       for (const e of w.units) {
         if (e.dead || e.team === u.team || e.team === NEUTRAL || e.kind === K.WARD || e.kind === K.COURIER || !reach(e)) continue;
         // creeps soak tower shots before heroes do
-        const score = Math.hypot(e.x - u.x, e.y - u.y) + (e.isHero ? 5000 : 0);
+        const score = Math.hypot(e.x - u.x, e.y - u.y) + (e.isHero || e.illusion ? 5000 : 0);
         if (score < best && canAttack(w, u, e)) {
           best = score;
           t = e;
@@ -276,6 +277,7 @@ function fountainAura(w, f) {
     if (h.team !== f.team || h.dead || Math.hypot(h.x - f.x, h.y - f.y) > 1150) continue;
     heal(w, f, h, h.maxHp * FOUNTAIN_REGEN * TOWER_THINK, true);
     giveMana(h, h.maxMana * FOUNTAIN_REGEN * TOWER_THINK);
+    if (h.isHero) fillBottles(h.player);
   }
 }
 

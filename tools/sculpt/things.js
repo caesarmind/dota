@@ -47,6 +47,9 @@ export const rune_dd = rune('rune_dd', '#4a8aff', [-2, -9, 2, -9, 2, 3, 6, 3, 0,
 export const rune_regen = rune('rune_regen', '#4ae06a', [-2.4, -8, 2.4, -8, 2.4, -2.4, 8, -2.4, 8, 2.4, 2.4, 2.4, 2.4, 8, -2.4, 8, -2.4, 2.4, -8, 2.4, -8, -2.4, -2.4, -2.4]);
 export const rune_invis = rune('rune_invis', '#b07aff', smoothOutline([-9, 0, 0, 6, 9, 0, 0, -6], 4));
 export const rune_arcane = rune('rune_arcane', '#ff6ad0', around(8, (a, i) => { const r = i % 2 ? 3.4 : 9; return [sin(a) * r, cos(a) * r]; }).flat());
+export const rune_illusion = rune('rune_illusion', '#ffe83a', [-8, -9, 8, -9, 7, -3, 3, 0, 4, 4, 3, 8, 0, 9.5, -3, 8, -4, 4, -3, 0, -7, -3]);
+export const rune_shield = rune('rune_shield', '#4ad0ff', [0, -9.5, 7, -2, 8, 7, 0, 9.5, -8, 7, -7, -2]);
+export const rune_water = rune('rune_water', '#b4e6ff', [0, -9, 5, -7, 7, -3, 5, 2, 0, 10, -5, 2, -7, -3, -5, -7]);
 export const rune_bounty = () => thing('rune_bounty', 80, { gem: ['#ffd34a', { pat: 'crystal', glow: 0.4 }], coin: ['#ffc63a', { pat: 'metal', rough: 0.25, metal: 0.9, glow: 0.22 }], cloth: ['#8a4a2c', { pat: 'leather' }] }, { bob: 4, turn: 50, light: [255, 200, 80], lightY: 40 }, (m) => {
   m.geo({ mat: 'cloth', bone: 'root' }, turned([9, 38, 13, 36, 9, 32, 18, 24, 23, 12, 20, 2, 12, 0], 12, { crease: 60, wave: (a, v) => 1 + sin(a * 6) * 0.05 * v }));
   m.geo({ mat: 'rope', bone: 'root' }, turned([10, 34, 12, 32.6, 10, 31], 12));

@@ -1,5 +1,6 @@
 // Damage, healing, attacks, projectiles and forced movement.
-import { F, K } from '../../shared/constants.js';
+import { F, K, UPHILL_MISS } from '../../shared/constants.js';
+import { levelAt } from '../../shared/map.js';
 import { angleDiff } from '../../shared/util.js';
 import { breakStealth, removeBuff, removeBuffById } from './buffs.js';
 
@@ -84,6 +85,7 @@ export function dealDamage(w, src, t, amount, type, o = {}) {
         t.lastHeroHit = w.time;
         removeBuffById(w, t, 'salve');
         removeBuffById(w, t, 'clarity');
+        removeBuffById(w, t, 'bottle');
       }
       if (by) {
         t.damagers.set(by, w.time);
@@ -95,7 +97,7 @@ export function dealDamage(w, src, t, amount, type, o = {}) {
     } else if (t.isBuilding && by) by.player.stats.buildingDamage += amount;
     else if (t.kind === K.NEUTRAL || t.kind === K.BOSS) w.provokeCamp(t, by ?? src);
   }
-  if ((by || t.isHero) && !(o.soft && amount < 1)) w.ev(['d', t.id, Math.round(amount), DMG_CODE[type], o.crit ? 1 : 0, by ? by.id : 0], t.x, t.y);
+  if ((by || t.heroic) && !(o.soft && amount < 1)) w.ev(['d', t.id, Math.round(amount), DMG_CODE[type], o.crit ? 1 : 0, src?.illusion ? src.id : by ? by.id : 0], t.x, t.y);
 
   if (src && !src.dead) {
     if (!o.attack && src.spellLifesteal && t.isHero && enemy) heal(w, src, src, (amount * src.spellLifesteal) / 100, true);
@@ -137,14 +139,18 @@ export function canAttack(w, u, t) {
   return u.team > 1 || w.vision.canSee(u.team, t);
 }
 
+/** Does `u` have to shoot up to higher ground to hit `t`? Only matters for ranged units; towers stand high enough. */
+export const uphill = (u, t) => !u.melee && !u.isBuilding && !t.isBuilding && !t.hitsToKill && levelAt(t.x, t.y) > levelAt(u.x, u.y);
+
 /** Launch one attack at a target (called when the wind-up finishes, or directly by spells). */
 export function performAttack(w, u, t, o = {}) {
   const atk = {
-    u, t, o, crit: 1, flat: 0, magic: 0, sure: !!o.sure, onHit: null,
+    u, t, o, crit: 1, flat: 0, magic: 0, sure: !!o.sure, uphill: uphill(u, t), onHit: null,
     dmg: u.dmgMin + (u.dmgMax - u.dmgMin) * w.rng() + u.bonusDmg + (o.bonus ?? 0),
   };
   if (u.creepDmg && (t.kind === K.CREEP || t.kind === K.NEUTRAL)) atk.dmg += u.creepDmg;
   if (o.pct !== undefined) atk.dmg *= o.pct;
+  if (u.illusion) atk.dmg *= u.dealt;
   u.forEachMod('onAttack', (m) => m.onAttack(w, u, t, atk, m));
   if (u.crits && !t.isBuilding) {
     for (const [chance, mult] of u.crits) {
@@ -164,10 +170,14 @@ export function performAttack(w, u, t, o = {}) {
 function landAttack(w, atk) {
   const { u, t, o } = atk;
   if (t.dead || (t.states & F.INVULN)) return;
-  const miss = 1 - (1 - t.evasion) * (1 - u.missChance);
-  if (!atk.sure && !t.isBuilding && miss > 0 && w.rng() < miss) {
-    w.ev(['m', t.id, 0], t.x, t.y);
-    return;
+  const evade = 1 - (1 - t.evasion) * (1 - u.missChance);
+  const miss = atk.uphill ? 1 - (1 - evade) * (1 - UPHILL_MISS) : evade;
+  if (!atk.sure && !t.isBuilding && miss > 0) {
+    const roll = w.rng();
+    if (roll < miss) {
+      w.ev(['m', t.id, roll < evade ? 0 : 2], t.x, t.y); // 2: only missed because of the high ground
+      return;
+    }
   }
   const raw = atk.dmg * atk.crit * attackMul(u, t) + atk.flat;
   atk.raw = raw;

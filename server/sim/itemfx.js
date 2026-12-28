@@ -43,6 +43,33 @@ const stickActive = {
   },
 };
 
+function plantWard(w, u, it, o, { type, name, trueSight, vision }) {
+  const [x, y] = w.nav.nearestFree(o.x, o.y);
+  const ward = new Unit(w, { kind: K.WARD, type, name, team: u.team, x, y, radius: 14, trueSight, vision: [vision, vision], owner: u, base: { hp: 3 } });
+  ward.hitsToKill = 3;
+  ward.buffs.push({ id: 'ward', until: w.time + it.val('duration'), stacks: 1, states: F.INVIS, src: u, onEnd: () => w.kill(ward, null) });
+  ward.recalc();
+  w.addUnit(ward);
+}
+
+const blink = {
+  check(w, u, it) {
+    if (w.time - u.lastHeroHit >= it.val('block') && !(u.states & F.ROOT)) return true;
+    if (u.player) w.evTo(u.player, ['err', 'Blink is disabled for 3s after taking damage from a hero']);
+    return false;
+  },
+  cast(w, u, it, o) {
+    const dx = o.x - u.x;
+    const dy = o.y - u.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const k = Math.min(1, it.castRange / d);
+    w.fx('blinkout', u.x, u.y, { c: '#60b0ff' });
+    blinkTo(w, u, u.x + dx * k, u.y + dy * k);
+    u.facing = Math.atan2(dy, dx);
+    w.fx('blinkin', u.x, u.y, { c: '#60b0ff' });
+  },
+};
+
 export const ITEMFX = {
   tango: {
     check: (w, u) => !u.buff('tango'),
@@ -60,15 +87,21 @@ export const ITEMFX = {
       addBuff(w, o.t, { id: 'clarity', dur: it.val('duration'), props: { mpRegen: it.val('mana') / it.val('duration') } }, u);
     },
   },
+  mango: {
+    cast(w, u, it, o) {
+      giveMana(o.t, it.val('mana'));
+      w.fx('sparkle', o.t.x, o.t.y, { u: o.t.id, c: '#60b0ff' });
+    },
+  },
   ward: {
     cast(w, u, it, o) {
-      const [x, y] = w.nav.nearestFree(o.x, o.y);
-      const vision = it.val('vision');
-      const ward = new Unit(w, { kind: K.WARD, type: 'ward', name: 'Observer Ward', team: u.team, x, y, radius: 14, trueSight: 500, vision: [vision, vision], owner: u, base: { hp: 3 } });
-      ward.hitsToKill = 3;
-      ward.buffs.push({ id: 'ward', until: w.time + it.val('duration'), stacks: 1, states: F.INVIS, src: u, onEnd: () => w.kill(ward, null) });
-      ward.recalc();
-      w.addUnit(ward);
+      plantWard(w, u, it, o, { type: 'ward', name: 'Observer Ward', trueSight: 500, vision: it.val('vision') });
+      u.player.stats.wards++;
+    },
+  },
+  sentry: {
+    cast(w, u, it, o) {
+      plantWard(w, u, it, o, { type: 'sentry', name: 'Sentry Ward', trueSight: it.val('radius'), vision: 150 });
       u.player.stats.wards++;
     },
   },
@@ -77,12 +110,30 @@ export const ITEMFX = {
       const r = it.val('radius');
       w.fx('dust', u.x, u.y, { r });
       for (const e of w.enemiesIn(u, u.x, u.y, r)) {
-        if (e.isHero) addBuff(w, e, { id: 'dust', dur: it.val('duration'), debuff: true, revealTo: u.team, props: e.hidden ? { msPct: -it.val('slow') } : NO_MOVE }, u);
+        if (e.heroic) addBuff(w, e, { id: 'dust', dur: it.val('duration'), debuff: true, revealTo: u.team, props: e.hidden ? { msPct: -it.val('slow') } : NO_MOVE }, u);
       }
     },
   },
   magic_stick: stickActive,
   wand: stickActive,
+  bottle: {
+    check: (w, u, it) => it.rune || !u.buff('bottle'),
+    cast(w, u, it) {
+      if (it.rune) {
+        w.releaseRune(u, it);
+        return;
+      }
+      const dur = it.val('duration');
+      it.charges--;
+      addBuff(w, u, { id: 'bottle', dur, props: { hpRegen: it.val('heal') / dur, mpRegen: it.val('mana') / dur } }, u);
+    },
+  },
+  power_treads: {
+    cast(w, u, it) {
+      it.attr = { str: 'int', int: 'agi', agi: 'str' }[it.chosen(u)];
+      u.modsDirty = true;
+    },
+  },
   phase_boots: {
     cast(w, u, it) {
       addBuff(w, u, { id: 'phase_boots', dur: it.val('duration'), states: F.PHASED, props: { msPct: it.val('ms') } }, u);
@@ -127,21 +178,32 @@ export const ITEMFX = {
       t.interrupt();
     },
   },
-  blink: {
-    check(w, u, it) {
-      if (w.time - u.lastHeroHit >= it.val('block') && !(u.states & F.ROOT)) return true;
-      if (u.player) w.evTo(u.player, ['err', 'Blink is disabled for 3s after taking damage from a hero']);
-      return false;
-    },
+  blink,
+  overwhelming_blink: {
+    ...blink,
     cast(w, u, it, o) {
-      const dx = o.x - u.x;
-      const dy = o.y - u.y;
-      const d = Math.hypot(dx, dy) || 1;
-      const k = Math.min(1, it.castRange / d);
-      w.fx('blinkout', u.x, u.y, { c: '#60b0ff' });
-      blinkTo(w, u, u.x + dx * k, u.y + dy * k);
-      u.facing = Math.atan2(dy, dx);
-      w.fx('blinkin', u.x, u.y, { c: '#60b0ff' });
+      blink.cast(w, u, it, o);
+      const r = it.val('radius');
+      const props = { msPct: -it.val('slow'), as: -it.val('as') };
+      w.fx('warcry', u.x, u.y, { r, c: '#ff6a2a' });
+      for (const e of w.enemiesIn(u, u.x, u.y, r)) {
+        dealDamage(w, u, e, it.val('damage'), 'magic', { aggro: true });
+        if (!e.dead) addBuff(w, e, { id: 'overwhelming_blink', dur: it.val('duration'), debuff: true, props }, u);
+      }
+    },
+  },
+  swift_blink: {
+    ...blink,
+    cast(w, u, it, o) {
+      blink.cast(w, u, it, o);
+      addBuff(w, u, { id: 'swift_blink', dur: it.val('duration'), props: { msPct: it.val('ms'), agi: it.val('bonus') } }, u);
+    },
+  },
+  arcane_blink: {
+    ...blink,
+    cast(w, u, it, o) {
+      blink.cast(w, u, it, o);
+      addBuff(w, u, { id: 'arcane_blink', dur: it.val('duration'), props: { cdr: it.val('less'), spellAmp: it.val('amp') } }, u);
     },
   },
   ruin_rod: {
@@ -212,6 +274,29 @@ export const ITEMFX = {
   },
 
   // --- passives ----------------------------------------------------------------------------------
+  wind_lace: {
+    passive: (w, u, it) => ({ props: { ms: it.val('ms') } }),
+  },
+  tranquil_boots: {
+    passive(w, u, it) {
+      const disturb = () => {
+        if (w.time >= it.cdEnd) u.modsDirty = true;
+        it.cdTotal = it.val('rest');
+        it.cdEnd = w.time + it.cdTotal;
+        it.disturbed = true;
+      };
+      return {
+        props: w.time >= it.cdEnd ? { boots: it.val('ms'), hpRegen: it.val('regen') } : null,
+        onAttack: disturb,
+        onDamage: (ww, me, src) => { if (src?.isHero && src.team !== me.team) disturb(); },
+      };
+    },
+    periodic(w, u, it) {
+      if (!it.disturbed || w.time < it.cdEnd) return;
+      it.disturbed = false;
+      u.modsDirty = true;
+    },
+  },
   corruptor: {
     passive: (w, u, it) => {
       const props = { armor: -it.val('armor') };

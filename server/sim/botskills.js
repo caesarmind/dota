@@ -450,6 +450,7 @@ export const ITEM_AI = {
   tango: (b, it) => (b.h.maxHp - b.h.hp > 130 && !b.h.buff('tango') && !b.h.buff('salve') && b.hpPct < 0.86 ? NOW : null),
   salve: (b) => (b.hpPct < 0.55 && b.calm(4) && !b.h.buff('salve') && !b.foes.length ? { t: b.h } : null),
   clarity: (b) => (b.manaPct < 0.5 && b.calm(4) && !b.h.buff('clarity') && !b.foes.length ? { t: b.h } : null),
+  mango: (b, it) => (b.manaPct < 0.4 && b.h.maxMana - b.h.mana >= it.val('mana') ? { t: b.h } : null),
   /** An enemy vanished a moment ago, right here. */
   dust(b) {
     const { w, h } = b;
@@ -460,6 +461,7 @@ export const ITEM_AI = {
   },
   magic_stick: stick,
   wand: stick,
+  bottle: (b, it) => (it.rune ? releaseRune(b, it.rune) : b.calm(3) && !b.foes.length && !b.nearHome() && !b.h.buff('bottle') && (b.h.maxHp - b.h.hp > it.val('heal') * 1.5 || b.manaPct < 0.6) ? NOW : null),
   phase_boots: (b) => (b.h.moving ? NOW : null),
   arcane_boots: (b) => (b.h.maxMana - b.h.mana > 190 ? NOW : null),
   warding_pipe: (b) => (b.foes.length >= 2 && b.mode === 'fight' ? NOW : null),
@@ -512,6 +514,13 @@ export const ITEM_AI = {
   vampire_blade: (b, it, t) => (b.mode === 'fight' && t && b.distTo(t) < 300 && b.hpPct < 0.6 ? NOW : null),
 };
 
+/** Fighting runes wait in the Bottle for a fight, the others for when they are of use. */
+function releaseRune(b, rune) {
+  if (rune === 'bounty') return NOW;
+  if (rune === 'regen') return b.hpPct < 0.6 || b.manaPct < 0.4 ? NOW : null;
+  return b.foes.length || b.mode === 'retreat' ? NOW : null;
+}
+
 function stick(b, it) {
   if (it.charges < 4) return null;
   const missing = b.h.maxHp - b.h.hp;
@@ -522,9 +531,11 @@ function stick(b, it) {
 export function firstInLine(w, h, x0, y0, x1, y1, half, ignore) {
   const dT = Math.hypot(ignore.x - x0, ignore.y - y0);
   for (const u of w.units) {
-    if (u.dead || u === h || u === ignore || u.kind === K.WARD || u.kind === K.COURIER || u.kind === K.SUMMON || u.kind === K.BOSS) continue;
+    if (u.dead || u === h || u === ignore || u.kind === K.WARD || u.kind === K.COURIER || u.summoned || u.kind === K.BOSS) continue;
     const [d, t] = segDist(u.x, u.y, x0, y0, x1, y1);
     if (d < half + u.radius && t > 0 && Math.hypot(u.x - x0, u.y - y0) < dT) return u;
   }
   return null;
 }
+
+for (const id of ['overwhelming_blink', 'swift_blink', 'arcane_blink']) ITEM_AI[id] = ITEM_AI.blink;

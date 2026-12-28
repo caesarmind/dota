@@ -4,7 +4,7 @@ import { clamp } from '../../shared/util.js';
 import { VISION } from './vision.js';
 
 const PROP_KEYS = [
-  'str', 'agi', 'int', 'all', 'primary', 'dmg', 'dmgPct', 'creepDmg', 'as', 'armor', 'ms', 'msPct', 'hp', 'mp',
+  'str', 'agi', 'int', 'all', 'dmg', 'dmgPct', 'creepDmg', 'as', 'armor', 'ms', 'msPct', 'hp', 'mp',
   'hpRegen', 'mpRegen', 'hpRegenPct', 'lifesteal', 'spellLifesteal', 'spellAmp', 'castRange', 'cdr', 'ultCdr', 'ultAmp',
   'statusRes', 'cleave', 'block', 'plate', 'range', 'dmgTaken', 'healTaken', 'reflect', 'mpRegenPct',
 ];
@@ -70,6 +70,10 @@ export class Unit {
     this.mana = this.maxMana;
   }
 
+  /** A hero, or a copy of one that nobody may tell from it. */
+  get heroic() { return this.isHero || !!this.illusion; }
+  /** A summoned thing such as the Healing Ward, but not an illusion. */
+  get summoned() { return this.kind === K.SUMMON && !this.illusion; }
   get hidden() { return (this.states & F.INVIS) !== 0; }
   get melee() { return !this.base.proj; }
   get stunned() { return (this.states & (F.STUN | F.AIR)) !== 0; }
@@ -91,7 +95,7 @@ export class Unit {
     let boots = 0;
     let states = 0;
     this.crits = null;
-    this.hasTravel = false;
+    this.travel = 0; // level of Boots of Travel
     this.physImmune = false;
 
     const add = (src, n) => {
@@ -103,9 +107,9 @@ export class Unit {
           else if (k === 'evasion') ev *= 1 - v / 100;
           else if (k === 'miss') miss *= 1 - v / 100;
           else if (k === 'boots') boots = Math.max(boots, v);
-          else if (k === 'tp') this.hasTravel = true;
+          else if (k === 'tp') this.travel = Math.max(this.travel, v);
           else if (k === 'physImmune') this.physImmune = true;
-          else P[k] += v * n;
+          else if (k !== 'chosen') P[k] += v * n;
         }
       }
       if (src.states) states |= src.states;
@@ -126,10 +130,9 @@ export class Unit {
       const a = this.attr;
       const lv = this.level - 1;
       const bonus = P.all + this.attrLevel * 2;
-      const prim = P.primary;
-      this.str = a.str[0] + a.str[1] * lv + P.str + bonus + (a.primary === 'str' ? prim : 0);
-      this.agi = a.agi[0] + a.agi[1] * lv + P.agi + bonus + (a.primary === 'agi' ? prim : 0);
-      this.int = a.int[0] + a.int[1] * lv + P.int + bonus + (a.primary === 'int' ? prim : 0);
+      this.str = a.str[0] + a.str[1] * lv + P.str + bonus;
+      this.agi = a.agi[0] + a.agi[1] * lv + P.agi + bonus;
+      this.int = a.int[0] + a.int[1] * lv + P.int + bonus;
       hp += this.str * 20;
       mp += this.int * 12;
       hpRegen += this.str * 0.1;

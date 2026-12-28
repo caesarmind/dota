@@ -4,6 +4,7 @@ import { TP_CHANNEL, TP_COOLDOWN } from '/shared/constants.js';
 import { ABILITIES, ATTRIBUTE_BONUS, HEROES, requiredHeroLevel } from '/shared/heroes.js';
 import { BUILDS_INTO, ITEMS, PROP_LABELS } from '/shared/items.js';
 import { iconSvg } from './draw.js';
+import { itemTile, TOWN_PORTAL } from './itempic.js';
 import { esc } from './dom.js';
 import { keyFor } from './keys.js';
 import { tr } from './lang.js';
@@ -35,7 +36,7 @@ export function describe(d, level) {
 function abilityTip(id, level) {
   if (id === 'tp') {
     const key = keyFor(settings, 'tp');
-    return `<header>${badge('magic-portal', '#ffd76a')}<div><h4>Town Portal</h4><small>${TARGET.point}</small></div></header>
+    return `<header>${itemTile(TOWN_PORTAL)}<div><h4>Town Portal</h4><small>${TARGET.point}</small></div></header>
       <p>${tr`Channel for <b>${TP_CHANNEL}</b>s to teleport next to an allied building near the chosen spot. Click the minimap or the ground.`} ${key ? tr`Press <kbd>${esc(key)}</kbd> twice to go home.` : tr`Click this button twice to go home.`}</p>
       <dl><dt>${tr`Cooldown`}</dt><dd><b>${TP_COOLDOWN}</b>${tr`s`}</dd><dt>${tr`Mana`}</dt><dd><b>50</b></dd></dl>`;
   }
@@ -71,7 +72,7 @@ function itemTip(id, extra) {
   const d = ITEMS[id];
   if (!d) return '';
   const into = BUILDS_INTO[id];
-  return `<header>${badge(d.icon, d.color)}<div><h4>${esc(d.name)}</h4><small class="gold">${iconSvg('two-coins')} ${d.cost}</small></div></header>
+  return `<header>${itemTile(d)}<div><h4>${esc(d.name)}</h4><small class="gold">${iconSvg('two-coins')} ${d.cost}</small></div></header>
     ${itemBody(d)}${into && !extra ? `<footer>${tr`Builds into: ${into.map((i) => ITEMS[i].name).join(', ')}`}</footer>` : ''}${extra ? `<footer>${extra}</footer>` : ''}`;
 }
 

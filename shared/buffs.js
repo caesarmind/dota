@@ -8,6 +8,7 @@ export const EXTRA_BUFFS = {
   rune_regen: { name: 'Regeneration', icon: 'heart-plus', color: '#4ad06a', desc: 'Rapidly restores health and mana.' },
   rune_invis: { name: 'Invisibility', icon: 'invisible-face', color: '#b07aff', desc: 'Invisible until you attack or cast.' },
   rune_arcane: { name: 'Arcane', icon: 'aura', color: '#ff6ad0', desc: '30% less cooldown, +12% spell damage.' },
+  rune_shield: { name: 'Shield', icon: 'ice-shield', color: '#6ad8ff', desc: 'Absorbs damage worth half of your maximum health.' },
   aegis: { name: 'Aegis of the Immortal', icon: 'rosa-shield', color: '#ffd04a', desc: 'You return to life where you die.' },
   glyph: { name: 'Fortification', icon: 'shield-echoes', color: '#8ad0ff', desc: 'Invulnerable.' },
   behemoth_slam: { name: 'Slam', icon: 'quake-stomp', color: '#c08a50', desc: 'Slowed.' },
@@ -19,6 +20,9 @@ export const RUNES = {
   regen: { name: 'Regeneration', color: '#4ad06a', icon: 'heart-plus' },
   invis: { name: 'Invisibility', color: '#b07aff', icon: 'invisible-face' },
   arcane: { name: 'Arcane', color: '#ff6ad0', icon: 'aura' },
+  illusion: { name: 'Illusion', color: '#fff04a', icon: 'person' },
+  shield: { name: 'Shield', color: '#6ad8ff', icon: 'ice-shield' },
+  water: { name: 'Water', color: '#c4ecff', icon: 'water-drop' },
   bounty: { name: 'Bounty', color: '#ffc83a', icon: 'two-coins' },
 };
 

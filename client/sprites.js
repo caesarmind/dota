@@ -770,8 +770,8 @@ export function drawUnit(c, kind, type, team, level, a) {
       }
       circle(c, 0, 0, 15);
       fillStroke(c, '#5a4a30');
-      glow(c, 0, 0, 34, '#ffe27a', 0.6 + Math.sin(a.t * 3) * 0.2);
-      drawIcon(c, 'eyeball', 0, 0, 24, '#ffe9a0');
+      glow(c, 0, 0, 34, type === 'sentry' ? '#4ab8ff' : '#ffe27a', 0.6 + Math.sin(a.t * 3) * 0.2);
+      drawIcon(c, 'eyeball', 0, 0, 24, type === 'sentry' ? '#a0dcff' : '#ffe9a0');
       break;
     case K.SUMMON:
       glow(c, 0, 0, 60, '#50ff90', 0.5 + Math.sin(a.t * 4) * 0.15);

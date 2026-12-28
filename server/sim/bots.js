@@ -3,13 +3,13 @@
 // TeamMind looks at the whole map a few times per second and picks a common goal (farm the lanes,
 // group up and push, defend, kill the boss). Every BotBrain then decides what its own hero does:
 // go home, run away, fight, or work towards the team goal - and issues normal player orders.
-import { F, K, LANES, LONG_AGO } from '../../shared/constants.js';
+import { F, K, LANES, LONG_AGO, UPHILL_MISS } from '../../shared/constants.js';
 import { HEROES } from '../../shared/heroes.js';
 import { ITEMS, missingFor } from '../../shared/items.js';
 import { BOSS_PITS, FOUNTAINS, LANE_GEO } from '../../shared/map.js';
 import { clamp, segDist } from '../../shared/util.js';
 import { CAST_ORDER, ITEM_AI, SKILL_AI, firstInLine, trapSpot } from './botskills.js';
-import { armorMul, canAttack } from './combat.js';
+import { armorMul, canAttack, uphill } from './combat.js';
 import { buy, buyback, buybackCost, levelAbility, nearShop, sell } from './economy.js';
 import { canCastNow, giveOrder, validTarget } from './orders.js';
 
@@ -29,8 +29,9 @@ const MID_HEROES = [
 const SUPPORTS = new Set(['elsyn', 'thalia', 'maleth', 'terrok', 'morg', 'hulda', 'kettle', 'mycel', 'witch_doctor', 'jakiro']);
 const LANING_TIME = 480;
 const TOWER_REACH = 650 + 70 + 26;
-const WARD_SPOTS = [[1900, 2300], [2300, 1900], [8100, 7700], [7700, 8100], [4400, 4700], [5600, 5300], [3500, 3700], [6500, 6300]];
-const JUNK = ['tango', 'clarity', 'salve', 'branch', 'gauntlets', 'slippers', 'mantle', 'ring_regen', 'ring_prot', 'sages_mask', 'circlet', 'quelling', 'dust', 'magic_stick', 'bracer', 'wraith_band', 'null_talisman', 'wand', 'ward'];
+/** All on the banks: from the river a ward does not see the land. */
+export const WARD_SPOTS = [[1350, 2250], [2300, 1900], [8650, 7750], [7700, 8100], [4550, 5150], [5450, 4850], [3250, 4150], [6750, 5850]];
+const JUNK = ['tango', 'clarity', 'mango', 'salve', 'branch', 'gauntlets', 'slippers', 'mantle', 'ring_regen', 'ring_prot', 'sages_mask', 'ring_basilius', 'wizard_hat', 'wind_lace', 'circlet', 'quelling', 'dust', 'magic_stick', 'bottle', 'bracer', 'wraith_band', 'null_talisman', 'wand', 'ward', 'sentry'];
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -45,15 +46,18 @@ function heart(z, p) {
 function power(w, u) {
   if (u._pwT === w.tick) return u._pw;
   let burst = 0;
-  for (const ab of u.abilities) {
+  for (const ab of u.abilities ?? []) { // an illusion has none
     if (!ab.level || !ab.def.dmg || ab.def.target === 'passive' || w.time < ab.cdEnd || u.mana < ab.manaCost) continue;
     burst += ab.val('damage') ?? (ab.val('dps') ?? 0) * 3;
   }
-  const dps = u.avgDamage / u.atkInterval;
+  const dps = (u.avgDamage / u.atkInterval) * (u.dealt ?? 1);
   u._pwT = w.tick;
   u._pw = Math.sqrt((u.hp / armorMul(u.armor)) * (dps + burst / 5));
   return u._pw;
 }
+
+/** How much stronger an enemy is because of where the two stand: above 1 if we shoot up at it, below 1 if it shoots up at us. */
+const highGround = (u, e) => (uphill(u, e) ? 1.15 : uphill(e, u) ? 0.87 : 1);
 
 // --- shared helpers (also used for players who enable auto-buy / auto-skill) ---------------------------
 
@@ -375,7 +379,7 @@ export class BotBrain {
     const { w, h } = this;
     this.hpPct = h.hp / h.maxHp;
     this.manaPct = h.maxMana ? h.mana / h.maxMana : 1;
-    this.foes = w.heroes.filter((e) => this.visibleFoe(e) && D(e, h) < 1500).sort((a, b) => D(a, h) - D(b, h));
+    this.foes = w.units.filter((e) => e.heroic && this.visibleFoe(e) && D(e, h) < 1500).sort((a, b) => D(a, h) - D(b, h));
     this.mates = w.heroes.filter((m) => m !== h && m.team === h.team && !m.dead && D(m, h) < 1250);
     this.chaser = this.foes.find((e) => D(e, h) < 1000 && !e.stunned) ?? null;
     this.towerOnMe = w.buildings.some((b) => !b.dead && b.target === h && b.team !== h.team);
@@ -507,7 +511,7 @@ export class BotBrain {
 
     const close = foes.filter((e) => D(e, h) < 1000);
     const mine = power(w, h) + mates.reduce((s, m) => s + (D(m, h) < 950 && m.hp > m.maxHp * 0.25 ? power(w, m) * 0.9 : 0), 0);
-    const theirs = close.reduce((s, e) => s + power(w, e) * (e.stunned || e.has(F.HEX) ? 0.6 : 1), 0);
+    const theirs = close.reduce((s, e) => s + power(w, e) * (e.stunned || e.has(F.HEX) ? 0.6 : 1) * highGround(h, e), 0);
     this.ratio = theirs > 0 ? mine / theirs : 9;
 
     const t = this.pickTarget();
@@ -554,7 +558,7 @@ export class BotBrain {
   /** Damage this hero can deal within a few seconds. */
   burstOn(t, seconds = 3) {
     const { w, h } = this;
-    let dmg = (h.avgDamage / h.atkInterval) * seconds * armorMul(t.armor);
+    let dmg = (h.avgDamage / h.atkInterval) * seconds * armorMul(t.armor) * (uphill(h, t) ? 1 - UPHILL_MISS : 1);
     let { mana } = h;
     for (const ab of h.abilities) {
       if (!ab.level || !ab.def.dmg || ab.def.target === 'passive' || w.time < ab.cdEnd || mana < ab.manaCost) continue;
@@ -679,7 +683,7 @@ export class BotBrain {
   placeWard() {
     const { w, h, p } = this;
     if (w.time < this.nextWard || this.foes.length) return false;
-    const it = p.items.find((i) => i?.id === 'ward');
+    const it = p.items.find((i) => i?.id === 'ward' || i?.id === 'sentry');
     if (!it || !it.ready(w, h)) return false;
     const spot = WARD_SPOTS.find(([x, y]) => Math.hypot(x - h.x, y - h.y) < 1000
       && !w.units.some((u) => u.kind === K.WARD && u.team === h.team && !u.dead && Math.hypot(u.x - x, u.y - y) < 900));
@@ -758,6 +762,10 @@ export class BotBrain {
           return;
         }
       } else if (t.moving && d > h.range * 0.6 && Math.cos(t.facing - Math.atan2(t.y - h.y, t.x - h.x)) > 0.3) {
+        this.go(t.x, t.y);
+        return;
+      } else if (uphill(h, t) && d > 150 && this.hpPct > 0.4 && !this.underTower(t.x, t.y)) {
+        // climb between two shots instead of missing from below
         this.go(t.x, t.y);
         return;
       }

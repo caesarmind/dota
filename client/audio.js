@@ -26,7 +26,7 @@ export const IMPACT = {
   bomb: 'bomb', plague: 'plague', spark: 'spark', venom: 'venom', toxin: 'venom', glaive: 'glaive', spirit: 'spirit', wardshot: 'wardshot', twinbreath: 'twinbreath',
 };
 const USE = {
-  salve: 'potion', clarity: 'potion', tango: 'tango', ward: 'ward', phase_boots: 'boots', arcane_boots: 'potion', warding_pipe: 'horn', guardian_helm: 'horn', magic_stick: 'potion', wand: 'potion',
+  salve: 'potion', clarity: 'potion', bottle: 'potion', tango: 'tango', mango: 'tango', ward: 'ward', sentry: 'ward', overwhelming_blink: 'blink', swift_blink: 'blink', arcane_blink: 'blink', power_treads: 'boots', phase_boots: 'boots', arcane_boots: 'potion', warding_pipe: 'horn', guardian_helm: 'horn', magic_stick: 'potion', wand: 'potion',
 };
 const materialOf = (e) => {
   if (e.isHero) return HERO[e.type]?.[2] ?? 'flesh';

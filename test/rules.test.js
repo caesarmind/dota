@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { F, K, SIEGE_TIME, XP_TABLE } from '../shared/constants.js';
+import { F, K, SIEGE_TIME, UPHILL_MISS, XP_TABLE } from '../shared/constants.js';
+import { levelAt } from '../shared/map.js';
 import { World } from '../server/sim/world.js';
-import { dealDamage } from '../server/sim/combat.js';
+import { dealDamage, performAttack } from '../server/sim/combat.js';
 import { addBot } from '../server/sim/bots.js';
 import { addGold, addXp, buyback, levelAbility, respawnTime } from '../server/sim/economy.js';
 import { spawnNeutrals, spawnWave } from '../server/sim/creeps.js';
@@ -260,6 +261,45 @@ test('fog of war: distance, trees and high ground limit vision', () => {
   giveOrder(w, a, { type: 'attack', t: b });
   run(w, 0.3);
   assert.equal(a.order?.type, 'attack');
+});
+
+test('high ground: nobody looks up from the river, and ranged attacks uphill can miss', () => {
+  const RIVER = [3450, 4150];
+  const LAND = [3150, 4150];
+  const spots = [[RIVER, 0], [LAND, 1], [[1500, 8000], 2], [[6550, 5850], 0], [[6850, 5850], 1], [[8500, 2000], 2]];
+  for (const [[x, y], level] of spots) assert.equal(levelAt(x, y), level, `level at ${x}, ${y}`);
+
+  const w = arena(['boltz', 'aldric'], ['korgath']);
+  const [sniper, sven, axe] = w.heroes;
+  const put = (u, [x, y]) => Object.assign(u, { x, y });
+  put(sven, [9000, 9000]);
+  const sees = (team, from, to) => {
+    put(sniper, team === 0 ? from : to);
+    put(axe, team === 0 ? to : from);
+    w.vision.update(w);
+    return w.vision.canSee(team, team === 0 ? axe : sniper);
+  };
+  assert.ok(!sees(0, RIVER, LAND), 'cannot look up from the river');
+  assert.ok(sees(0, LAND, RIVER), 'but can look down into it');
+
+  const misses = (u, from, to, o) => {
+    put(u, from);
+    put(axe, to);
+    let n = 0;
+    for (let i = 0; i < 2000; i++) {
+      w.events.length = 0;
+      axe.hp = axe.maxHp;
+      performAttack(w, u, axe, { instant: true, noCleave: true, ...o });
+      n += w.events.filter((e) => e.d[0] === 'm' && e.d[2] === 2).length;
+    }
+    return n / 2000;
+  };
+  const up = misses(sniper, RIVER, LAND);
+  assert.ok(Math.abs(up - UPHILL_MISS) < 0.04, `missed ${up}`);
+  assert.equal(misses(sniper, LAND, RIVER), 0, 'downhill');
+  assert.equal(misses(sniper, LAND, LAND), 0, 'same level');
+  assert.equal(misses(sven, RIVER, LAND), 0, 'melee');
+  assert.equal(misses(sniper, RIVER, LAND, { sure: true }), 0, 'attacks that never miss');
 });
 
 test('neutral camps wake up, chase and go home again', () => {

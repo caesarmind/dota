@@ -22,6 +22,7 @@ const STATUS = [
   [F.SILENCE, tr`SILENCED`, '#c9a0ff'], [F.DISARM, tr`DISARMED`, '#d0d0d0'],
 ];
 
+
 export class Renderer {
   constructor(canvas, terrain) {
     this.cv = canvas;
@@ -256,6 +257,7 @@ export class Renderer {
     ellipse(c, 7 + lift * 0.25, 10 + lift * 0.5, (e.radius + 9) * (1 - lift / 300), (e.radius + 4) * (1 - lift / 300));
     c.fill();
     if (hero) this.heroRing(e, rel);
+    if (e.illusion) c.globalAlpha *= 0.6;
     this.auras(e, false);
     if (lift) c.translate(0, -lift);
     c.save();
@@ -376,6 +378,14 @@ export class Renderer {
       glow(c, 0, 0, 72, '#ffcf60', 0.5);
     }
     if (e.has(F.INVULN) && !e.has(F.AIR) && e.kind !== K.WARD) glow(c, 0, 0, 84, '#ffffff', 0.7);
+    if (e.hasBuff('rune_shield')) {
+      c.fillStyle = 'rgba(106,216,255,0.2)';
+      circle(c, 0, 0, e.radius + 21);
+      c.fill();
+      c.strokeStyle = 'rgba(150,230,255,0.85)';
+      c.lineWidth = 3;
+      c.stroke();
+    }
     if (e.hasBuff('dawn_shield')) {
       c.fillStyle = 'rgba(255,226,122,0.2)';
       circle(c, 0, 0, e.radius + 21);
@@ -415,7 +425,7 @@ export class Renderer {
     }
     if (e.has(F.SILENCE) && !e.has(F.STUN)) drawIcon(c, 'silenced', 0, -40, 26, '#d9b8ff');
     if (e.hasBuff('blood_hunger') && Math.random() < 0.12) fx.part(e.px, e.py, { vx: (Math.random() - 0.5) * 60, vy: 30, c: '#c01020', r: 5, life: 0.6, add: false });
-    if (e.hasBuff('salve') || e.hasBuff('tango') || e.hasBuff('rune_regen')) {
+    if (e.hasBuff('salve') || e.hasBuff('bottle') || e.hasBuff('tango') || e.hasBuff('rune_regen')) {
       if (Math.random() < 0.12) fx.part(e.px + (Math.random() - 0.5) * 40, e.py + 16, { vy: -60, c: '#50f080', r: 6, life: 0.8, drag: 0.4 });
     }
   }
@@ -553,7 +563,7 @@ export class Renderer {
 
   wardTimer(u) {
     const p = this.toScreen(u.px, u.py + 26);
-    if (this.g.input.hover === u) this.label(u.name, p.x, p.y, 12, '#ffe9a0');
+    if (this.g.input.hover === u) this.label(u.name, p.x, p.y, 12, u.type === 'sentry' ? '#a0dcff' : '#ffe9a0');
   }
 
   heroBar(u, state) {
@@ -597,7 +607,7 @@ export class Renderer {
     c.fillStyle = '#ffffff';
     c.font = '700 13px "Barlow Condensed", sans-serif';
     c.fillText(u.level, x - 11, y + 10.5);
-    const player = state.players[u.pid];
+    const player = u.illusion ? { name: tr('Illusion') } : state.players[u.pid];
     let ty = y - 6;
     if (player) this.label(player.name, x + w / 2 - 4, ty, 13, mine ? '#e8ffe0' : rel === 'enemy' ? '#ffd8d0' : '#dff4ff');
     ty -= 14;
