@@ -92,7 +92,7 @@ Names and abilities come from Dota. Every figure is modelled in code for this ga
 
 The whole game is one ready-to-run program. There is nothing to install, and once you have it, you need no internet.
 
-| Your computer | Download (38 MB) | How to start it |
+| Your computer | Download (40 MB) | How to start it |
 |---|---|---|
 | Windows 10 or 11 | [LANcients-windows-x64.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-windows-x64.zip) | Double-click `LANcients.exe` |
 | Windows on ARM | [LANcients-windows-arm64.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-windows-arm64.zip) | Double-click `LANcients.exe` |
