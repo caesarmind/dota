@@ -11,6 +11,14 @@ const PAINTED = new Set([
   'reaver', 'eaglesong', 'mystic_staff', 'ring_tarrasque',
   'gauntlets', 'slippers', 'mantle', 'circlet', 'ring_prot', 'sages_mask', 'band', 'robe',
   'tp',
+  // made by tools/build-items.js
+  'ogre_blade', 'swift_blade', 'sange_yasha', 'fury_axe', 'crystal_edge', 'executioner', 'corruptor', 'skullcracker',
+  'storm_edge', 'thunderlord', 'truestrike', 'windrider', 'eye_of_winter', 'sunfire', 'shadow_blade', 'vampire_blade',
+  'sages_focus', 'force_staff', 'cyclone_scepter', 'aether_lens', 'ruin_rod', 'thornbloom', 'hex_scythe', 'core_of_echoes',
+  'archmage_scepter', 'hood', 'bulwark', 'frostguard', 'thorn_mail', 'spellbreaker', 'cuirass', 'titan_heart', 'bracer',
+  'wraith_band', 'null_talisman', 'warding_pipe', 'blood_banner', 'guardian_helm', 'dust', 'ogre_axe', 'alacrity_blade',
+  'wizard_staff', 'ultimate_orb', 'broadsword', 'claymore', 'mithril_hammer', 'hyperstone', 'demon_edge', 'sacred_relic',
+  'morbid_mask', 'platemail', 'cloak', 'ring_health', 'void_stone', 'vitality_booster', 'energy_booster', 'point_booster',
 ]);
 /** Town Portal is no item here: every hero has it, on its own button. */
 export const TOWN_PORTAL = { id: 'tp', color: '#d9b45a' };
@@ -27,7 +35,10 @@ export function itemPic(d, look = null) {
   return `<img class="pic" src="${source(d, look || (d.props?.chosen ? ownAttr : d.flask))}" alt="" draggable="false"${look || !d.props?.chosen ? '' : ` data-own="${d.id}"`}>`;
 }
 
-export const itemTile = (d, size = '', look = null) => `<span class="tile ${size}" style="--c:${d.color}">${itemPic(d, look)}</span>`;
+/** Classes for the box around the picture: the colour of the category, and a golden frame for what is made of others (.ware in style.css). */
+export const itemBox = (d) => (d.cat ? `ware ${d.cat}${d.from ? ' made' : ''}` : '');
+
+export const itemTile = (d, size = '', look = null) => `<span class="tile ${itemBox(d)} ${size}" style="--c:${d.color}">${itemPic(d, look)}</span>`;
 
 /** An item as the server names it for everyone: 'boots', 'power_treads:agi' or 'bottle:haste'. */
 export function parseItem(s) {

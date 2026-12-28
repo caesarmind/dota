@@ -16,6 +16,8 @@ export const NEUTRAL = 2;
 export const TEAM_NAMES = ['Radiant', 'Dire', 'Neutral'];
 export const TEAM_SIZE = 5;
 export const LANES = ['top', 'mid', 'bot'];
+/** What players can tell the bots of their team, in the order of the buttons. See server/sim/commands.js */
+export const COMMANDS = ['tower', 'hero', 'defend', 'retreat', 'gather', 'follow'];
 
 export const DEFAULT_PORT = 8080;
 
@@ -30,9 +32,9 @@ export const SIEGE_TIME = 2400;
 
 /** Match speeds the host can choose. `length` is where about half of all bot matches end (see tools/batch.sh). */
 export const SPEEDS = {
-  classic: { label: 'Classic', goldMul: 1, xpMul: 1, siegeAt: SIEGE_TIME, length: '33-44 min' },
-  quick: { label: 'Quick', goldMul: 1.35, xpMul: 1.45, siegeAt: SIEGE_TIME, length: '29-41 min' },
-  turbo: { label: 'Turbo', goldMul: 2, xpMul: 2.2, siegeAt: 900, length: '21-28 min' },
+  classic: { label: 'Classic', goldMul: 1, xpMul: 1, siegeAt: SIEGE_TIME, length: '39-48 min' },
+  quick: { label: 'Quick', goldMul: 1.35, xpMul: 1.45, siegeAt: SIEGE_TIME, length: '35-48 min' },
+  turbo: { label: 'Turbo', goldMul: 2, xpMul: 2.2, siegeAt: 900, length: '25-31 min' },
 };
 /** The part of a speed that the simulation needs. */
 export const speedRules = ({ goldMul, xpMul, siegeAt }) => ({ goldMul, xpMul, siegeAt });
@@ -61,9 +63,9 @@ export const UPHILL_MISS = 0.25;
 
 export const TP_COOLDOWN = 60;
 export const TP_CHANNEL = 3;
-export const GLYPH_COOLDOWN = 240;
+export const GLYPH_COOLDOWN = 240; // but losing a tower makes it ready at once
 export const GLYPH_DURATION = 6;
-export const BUYBACK_COOLDOWN = 300;
+export const BUYBACK_COOLDOWN = 150;
 
 // Unit state flags as sent over the network ------------------------------------
 export const F = {

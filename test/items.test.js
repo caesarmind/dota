@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { F, K } from '../shared/constants.js';
 import { ITEMS, missingFor } from '../shared/items.js';
 import { HEROES } from '../shared/heroes.js';
+import { Item, publicItem } from '../server/sim/ability.js';
 import { dealDamage } from '../server/sim/combat.js';
-import { buy, buyback, deliver, sell, sendCourier } from '../server/sim/economy.js';
-import { publicItem } from '../server/sim/ability.js';
+import { buy, buyback, deliver, netWorth, sell, sendCourier } from '../server/sim/economy.js';
 import { PrivateView } from '../server/view.js';
 import { arena, giveItem, giveOrder, run } from './helpers.js';
 
@@ -14,6 +14,9 @@ const home = (w, h) => {
   h.y = 9200;
   w.vision.update(w);
 };
+
+const names = (list) => list.filter(Boolean).map((i) => i.id).sort();
+const count = (p, id) => [...p.items, ...p.stash].filter((i) => i?.id === id).length;
 
 test('every active item can be used', () => {
   for (const it of Object.values(ITEMS)) {
@@ -65,6 +68,133 @@ test('items without a recipe cost combine automatically', () => {
   for (const id of ['boots', 'haste_gloves', 'belt']) assert.equal(buy(w, p, id), null);
   assert.deepEqual(p.items.filter(Boolean).map((i) => i.id), ['power_treads']);
   assert.equal(p.gold, 5000 - ITEMS.power_treads.cost);
+});
+
+test('Sange and Yasha become one item, stronger than both together', () => {
+  const w = arena(['boltz']);
+  const p = w.players[0];
+  const u = p.hero;
+  home(w, u);
+  const both = missingFor('sange_yasha', []);
+  assert.equal(ITEMS.sange_yasha.name, 'Sange and Yasha');
+  assert.equal(both.cost, ITEMS.ogre_blade.cost + ITEMS.swift_blade.cost, 'no recipe to pay');
+  p.gold = both.cost;
+  run(w, 0.1);
+  const bare = { str: u.str, agi: u.agi, ms: u.ms, statusRes: u.statusRes };
+  assert.equal(buy(w, p, 'ogre_blade'), null);
+  assert.deepEqual(names(p.items), ['ogre_blade']);
+  assert.equal(buy(w, p, 'swift_blade'), null);
+  assert.deepEqual(names(p.items), ['sange_yasha'], 'put together with the second one');
+  assert.equal(p.gold, 0);
+  run(w, 0.1);
+  assert.equal(Math.round(u.str - bare.str), 16);
+  assert.equal(Math.round(u.agi - bare.agi), 16);
+  assert.ok(u.ms > bare.ms * 1.08 && u.statusRes > 16);
+  for (const [k, v] of Object.entries({ ...ITEMS.ogre_blade.props, ...ITEMS.swift_blade.props })) assert.ok(ITEMS.sange_yasha.props[k] >= v, k);
+});
+
+test('parts that are already in the hands of the hero are put together anywhere, at no cost', () => {
+  const w = arena(['boltz']);
+  const p = w.players[0];
+  p.gold = 7;
+  for (const id of ['ogre_blade', 'blink', 'swift_blade']) giveItem(w, p.hero, id);
+  assert.equal(buy(w, p, 'sange_yasha'), null, 'far away from the base, without a courier');
+  assert.deepEqual(names(p.items), ['blink', 'sange_yasha']);
+  assert.equal(p.stash.length + p.gold, 7);
+});
+
+/** Every way to own the parts of an item: all base items, or some of the upgrades in between. */
+function partLists(id) {
+  const { from } = ITEMS[id];
+  const base = from.flatMap((c) => (ITEMS[c].from ? missingFor(c, []).buy : [c]));
+  return base.length === from.length ? [from] : [from, base];
+}
+
+const OTHER = 'bottle'; // nothing is made of it
+
+test('every recipe works: at the base, on the way, with parts in the inventory and in the stash', () => {
+  for (const it of Object.values(ITEMS)) {
+    if (!it.from) continue;
+    for (const parts of partLists(it.id)) {
+      const price = missingFor(it.id, parts).cost;
+      for (const where of ['at the base', 'on the way']) {
+        // the first `inHand` parts are in the inventory, the others in the stash; the rest of the inventory is empty or full
+        for (let inHand = 0; inHand <= parts.length; inHand++) {
+          for (const full of [false, true]) {
+            const name = `${it.name} ${where} from ${parts.join('+')}, ${inHand} in the inventory${full ? ', which is full' : ''}`;
+            const w = arena(['boltz']);
+            const p = w.players[0];
+            p.autoCourier = false;
+            if (where === 'at the base') home(w, p.hero);
+            p.items = Array.from({ length: 6 }, (_, i) => (i < inHand ? new Item(parts[i], w) : full ? new Item(OTHER, w) : null));
+            p.stash = parts.slice(inHand).map((c) => new Item(c, w));
+            p.gold = price;
+            const before = netWorth(p);
+            const others = p.items.filter((q) => q?.id === OTHER).length;
+
+            assert.equal(buy(w, p, it.id), null, name);
+            assert.equal(p.gold, 0, `${name}: price`);
+            assert.equal(netWorth(p), before, `${name}: nothing lost, nothing gained`);
+            assert.equal(count(p, it.id), 1, `${name}: exactly one`);
+
+            home(w, p.hero);
+            if (full && !inHand) p.items[5] = null; // nothing makes room, so the player has to
+            const left = names(p.items).filter((q) => q === OTHER).length;
+            deliver(w, p);
+            assert.deepEqual(names(p.items).sort(), [...Array(left).fill(OTHER), it.id].sort(), `${name}: at the end`);
+            assert.ok(left >= others - 1);
+            assert.equal(p.stash.length, 0, `${name}: empty stash`);
+            assert.ok(p.items.every((q) => !q?.reserved), `${name}: nothing stays reserved`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('an upgrade in the stash can go into the next one, with the parts it was waiting for', () => {
+  const w = arena(['boltz']);
+  const p = w.players[0];
+  p.autoCourier = false;
+  p.gold = 20000;
+  for (const id of ['ogre_axe', 'alacrity_blade', 'band', 'blink', 'boots']) giveItem(w, p.hero, id);
+  assert.equal(buy(w, p, 'ogre_blade'), null);
+  assert.deepEqual(names(p.stash), ['ogre_blade']);
+  const before = netWorth(p);
+  assert.equal(buy(w, p, 'swift_blade'), null);
+  assert.deepEqual(names(p.stash), ['sange_yasha'], 'both upgrades became one');
+  assert.equal(netWorth(p), before);
+  deliver(w, p);
+  assert.deepEqual(names(p.items), ['blink', 'boots', 'sange_yasha'].sort());
+  assert.ok(p.items.every((q) => !q?.reserved));
+});
+
+test('selling an upgrade before it is delivered gives back only what was paid for it', () => {
+  const w = arena(['boltz']);
+  const p = w.players[0];
+  p.autoCourier = false;
+  p.gold = 3000;
+  const boots = giveItem(w, p.hero, 'boots');
+  const before = netWorth(p);
+  assert.equal(buy(w, p, 'travel_boots'), null);
+  assert.equal(p.gold, 1000);
+  assert.equal(sell(w, p, 'stash', 0), null);
+  assert.equal(p.gold, 3000, 'the boots are still there, so their price is not');
+  assert.ok(p.items.includes(boots) && !boots.reserved);
+  assert.equal(netWorth(p), before);
+});
+
+test('a Magic Wand takes over the charges, also those that came in while it was on its way', () => {
+  const w = arena(['boltz']);
+  const p = w.players[0];
+  p.autoCourier = false;
+  p.gold = 1000;
+  const stick = giveItem(w, p.hero, 'magic_stick');
+  stick.charges = 4;
+  assert.equal(buy(w, p, 'wand'), null);
+  stick.charges = 9;
+  deliver(w, p);
+  assert.deepEqual(p.items.filter(Boolean).map((i) => [i.id, i.charges]), [['wand', 9]]);
 });
 
 test('away from base, items wait in the stash and the courier brings them', () => {

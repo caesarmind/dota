@@ -33,7 +33,7 @@ function needed() {
   const client = readdirSync(new URL('../client/', import.meta.url)).filter((f) => f.endsWith('.js') && f !== 'lang.js').map((f) => read(`client/${f}`)).join('\n');
   const marked = all(client, /\btr`([^`]*)`/g).map(keyOf);
   const called = all(read('client/hud.js'), /^const (?:STREAK|MULTI) = (.*);$/gm).flatMap((table) => all(table, /'([^']+)'/g));
-  const server = ['session', 'lobby', 'sim/economy', 'sim/itemfx', 'sim/creeps', 'sim/world'].map((f) => read(`server/${f}.js`)).join('\n');
+  const server = ['session', 'lobby', 'sim/commands', 'sim/economy', 'sim/itemfx', 'sim/creeps', 'sim/world'].map((f) => read(`server/${f}.js`)).join('\n');
   const said = [...all(server, /'([A-Z]\w*(?: [\w.]+){2,})'/g), ...all(server, /name: '([^']+)', hp/g)];
   assert.ok(marked.length > 300 && called.length > 10 && said.length > 20, 'the texts were found in the source');
   const withNames = all(server, /(?:announce\(|text: |name: |'msg', )`([^`]+)`/g).map(keyOf).filter((s) => !s.endsWith(' Creep')); // creeps are below

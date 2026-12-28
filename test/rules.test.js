@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { F, K, SIEGE_TIME, UPHILL_MISS, XP_TABLE } from '../shared/constants.js';
+import { F, GLYPH_COOLDOWN, GLYPH_DURATION, K, SIEGE_TIME, UPHILL_MISS, XP_TABLE } from '../shared/constants.js';
 import { levelAt } from '../shared/map.js';
 import { World } from '../server/sim/world.js';
 import { dealDamage, performAttack } from '../server/sim/combat.js';
@@ -8,7 +8,7 @@ import { addBot } from '../server/sim/bots.js';
 import { addGold, addXp, buyback, levelAbility, respawnTime } from '../server/sim/economy.js';
 import { spawnNeutrals, spawnWave } from '../server/sim/creeps.js';
 import { Unit } from '../server/sim/unit.js';
-import { arena, giveOrder, run } from './helpers.js';
+import { arena, events, giveOrder, run } from './helpers.js';
 
 test('heroes walk around obstacles and arrive', () => {
   const w = arena(['aldric']);
@@ -195,6 +195,19 @@ test('death, respawn and buyback', () => {
   assert.ok(!a.dead && a.hp > 0);
 });
 
+test('buyback is ready again after two and a half minutes', () => {
+  const w = arena(['aldric'], ['korgath'], { level: 10 });
+  const [a, b] = w.heroes;
+  a.player.gold = 5000;
+  dealDamage(w, b, a, 1e5, 'pure');
+  assert.ok(buyback(w, a.player));
+  w.time += 149;
+  dealDamage(w, b, a, 1e5, 'pure');
+  assert.ok(a.dead && !buyback(w, a.player), 'too early');
+  w.time += 1.1;
+  assert.ok(buyback(w, a.player));
+});
+
 test('Aegis revives on the spot without giving a kill', () => {
   const w = arena(['aldric'], ['korgath']);
   const [a, b] = w.heroes;
@@ -241,6 +254,65 @@ test('towers defend heroes attacked under them', () => {
   run(w, 2.5);
   assert.equal(tower.target, b);
   assert.ok(b.hp < b.maxHp - 80);
+});
+
+/** The outer tower of the Radiant in the middle, and a function that puts a lane creep next to it. */
+function guarded(w) {
+  const tower = w.buildings.find((t) => t.team === 0 && t.kind === K.TOWER && t.lane === 'mid' && t.tier === 1);
+  const creep = (dx, dy, o = {}) => w.addUnit(Object.assign(
+    new Unit(w, { kind: K.CREEP, type: 'melee', team: 1, x: tower.x + dx, y: tower.y + dy, radius: 21, base: { hp: 1e5 }, ...o }), { lane: 'mid', dir: -1, think: Infinity },
+  ));
+  return { tower, creep };
+}
+
+test('a fortified tower shoots at all enemy creeps and heroes in its reach at once', () => {
+  const w = arena(['aldric'], ['korgath', 'elsyn', 'boltz']);
+  const { tower, creep } = guarded(w);
+  const [, near1, near2, far] = w.heroes;
+  for (const h of w.heroes) h.base.hp = 1e5;
+  Object.assign(near1, { x: tower.x + 400, y: tower.y - 100, modsDirty: true });
+  Object.assign(near2, { x: tower.x + 300, y: tower.y + 300, modsDirty: true });
+  Object.assign(far, { x: tower.x + 1100, y: tower.y, modsDirty: true });
+  const inside = [creep(250, 0), creep(350, 60), creep(500, -60, { type: 'ranged' }), near1, near2];
+  const outside = [far, creep(900, 100), creep(0, 300, { kind: K.WARD }), creep(-200, 200, { team: 0 })];
+  /** Who gets shot at in a time, one list for every volley. */
+  const volleys = (seconds) => {
+    const out = new Map();
+    run(w, seconds, () => {
+      for (const { d } of events(w, 'p')) if (d[2] === 'tower' && d[3] === tower.id) out.set(w.tick, [...(out.get(w.tick) ?? []), d[4]]);
+      w.events = [];
+    });
+    return [...out.values()];
+  };
+  const before = volleys(3);
+  assert.ok(before.length >= 2 && before.every((v) => v.length === 1), 'normally one after the other');
+
+  assert.ok(w.glyph(0));
+  const during = volleys(GLYPH_DURATION - 0.2);
+  assert.ok(during.length >= 5, `${during.length} volleys`);
+  for (const v of during) assert.deepEqual(v.toSorted((a, b) => a - b), inside.map((u) => u.id).sort((a, b) => a - b));
+  for (const u of inside) assert.ok(u.hp < u.maxHp, `${u.type} is hurt`);
+  for (const u of outside) assert.ok(u.hp === u.maxHp, `${u.type} is not`);
+
+  volleys(1.5);
+  assert.ok(volleys(3).every((v) => v.length === 1), 'and afterwards one after the other again');
+});
+
+test('losing a tower makes fortification ready again, for that team only', () => {
+  const w = arena(['aldric'], ['korgath']);
+  const { tower } = guarded(w);
+  assert.ok(w.glyph(0) && w.glyph(1));
+  run(w, GLYPH_DURATION + 1);
+  assert.ok(!w.glyph(0) && !w.glyph(1), 'both wait');
+  w.kill(w.buildings.find((b) => b.team === 0 && b.kind === K.BARRACKS), w.heroes[1]);
+  assert.ok(!w.glyph(0), 'only towers count');
+  w.kill(tower, w.heroes[1]);
+  assert.ok(w.glyph(0), 'at once');
+  assert.ok(w.buildings.every((b) => b.team !== 0 || b.dead || b.has(F.GLYPH)), 'the rest is fortified');
+  assert.ok(!w.glyph(1));
+  assert.ok(!w.glyph(0), 'and then the normal wait begins');
+  w.time += GLYPH_COOLDOWN;
+  assert.ok(w.glyph(0) && w.glyph(1));
 });
 
 test('fog of war: distance, trees and high ground limit vision', () => {

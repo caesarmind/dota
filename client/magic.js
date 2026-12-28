@@ -105,12 +105,16 @@ export class Magic extends Effects {
         if (s?.type === 'death_ward') s.atk = { t: st.rt, point: 0, interval: 400, target }; // it has no blow of its own
         const t = this.unit(target);
         const S = SHOT[sprite] ?? SHOT.frost;
-        this.projectiles.set(id, { sprite, target, speed, x: from[0], y: from[2], h: from[1], h0: from[1], full: t ? hypot(t.px - from[0], t.py - from[2]) : 300, crit, age: 0, path: [] });
+        // a fortified tower shoots at everybody at once: many shots in one place would be far too bright
+        const volley = s?.isBuilding && this.volley?.src === src && this.volley.t === st.rt ? this.volley : { src, t: st.rt, n: 0 };
+        this.volley = volley;
+        volley.n++;
+        this.projectiles.set(id, { sprite, target, speed, x: from[0], y: from[2], h: from[1], h0: from[1], full: t ? hypot(t.px - from[0], t.py - from[2]) : 300, crit, age: 0, path: [], volley });
         if (sprite === 'bullet' || sprite === 'snipe') {
           this.flash(...from, sprite === 'snipe' ? 90 : 46, [3, 1.9, 0.8]);
           this.light(from[0], from[2], 260, [2.4, 1.4, 0.6], 0.16);
           this.puff(from[0], from[2], from[1], { c: '#b8b0a4', r: 12, vh: 20, life: 0.8, a: 0.4 });
-        } else if (S.light) this.light(from[0], from[2], S.light * 1.3, col(S.c, 1.6), 0.24);
+        } else if (S.light && volley.n === 1) this.light(from[0], from[2], S.light * 1.3, col(S.c, 1.6), 0.24);
         break;
       }
       case 'h': {
@@ -320,7 +324,7 @@ export class Magic extends Effects {
     const c = col(S.c, (S.k ?? 1) * 1.1);
     if (S.trail !== 'air') {
       this.flash(...at, p.crit ? 90 : (S.r ?? 9) * 4.4, c, 0.2);
-      this.light(at[0], at[2], (S.light ?? 90) * 1.25, c, 0.26);
+      this.light(at[0], at[2], (S.light ?? 90) * 1.25, c.map((v) => v / sqrt(p.volley.n)), 0.26);
     }
     if (S.trail === 'fire') { this.embers(...at, 12, 260, S.c); for (let i = 0; i < 5; i++) this.flame(at[0] + rnd(-14, 14), at[2] + rnd(-14, 14), at[1], 16); } else if (S.trail === 'frost') this.spray(...at, 12, 200, { kind: P.chip, c: [0.7, 1.3, 1.7], r: 4, life: 0.5, g: 500, spin: 9, add: 0.5 });
     else if (S.trail === 'bolt') { this.embers(...at, 18, 330, '#8fc0ff'); this.wave(at[0], at[2], 120, c, 0.35); } else if (p.sprite === 'boulder') { this.chips(...at, 10, 260, '#8a8074', 5); this.dust(at[0], at[2], 5, 20, 90); } else this.spray(...at, 7, 160, { kind: P.spark, stretch: 4, c, r: 2.6, life: 0.3 });
@@ -377,11 +381,12 @@ export class Magic extends Effects {
     if (S.trail === 'streak') s.ribbon([[p.x, p.h, p.y], ...p.path.slice(1, 7)], (u) => (S.r ?? 5) * (1 - u * 0.8), c, (u) => 1 - u, R.beam);
     else if (S.trail === 'air') s.ribbon(p.path, (u) => 5 * (1 - u), c, (u) => (1 - u) * 0.35, R.trail);
     else if (S.r) {
-      s.dot(p.x, p.h, p.y, S.r * 2.3, c, 0.9, P.glow);
-      s.dot(p.x, p.h, p.y, S.r * 0.75, [3, 3, 3], 0.9, P.glow);
-      s.ribbon(p.path, (u) => S.r * 0.9 * (1 - u), c, (u) => (1 - u) * 0.75, R.beam);
+      const a = lerp(1 / p.volley.n, 1, min(1, p.age * 5)); // until they are apart
+      s.dot(p.x, p.h, p.y, S.r * 2.3, c, 0.9 * a, P.glow);
+      s.dot(p.x, p.h, p.y, S.r * 0.75, [3, 3, 3], 0.9 * a, P.glow);
+      s.ribbon(p.path, (u) => S.r * 0.9 * (1 - u), c, (u) => (1 - u) * 0.75 * a, R.beam);
     }
-    if (S.light) s.lamp(p.x, p.y, S.light, c, 0.8);
+    if (S.light) s.lamp(p.x, p.y, S.light, c, 0.8 / sqrt(p.volley.n));
   }
 
   line(s, l, now) {
@@ -478,7 +483,7 @@ export class Magic extends Effects {
     if (e.isHero && e.moveBlend > 0.6 && often(7) && y < -22) this.spray(e.px, -20, e.py, 3, 90, { kind: P.flake, c: [0.7, 0.9, 0.95], a: 0.6, r: 3, life: 0.4, g: 300, add: 0.4 }, 1);
 
     // spells that stay
-    if (e.isHero || e.kind === K.WARD) AURAS3.body[e.type]?.(this, s, e, fig, { y, mid, top, often, now });
+    if ((e.isHero && !e.has(F.HEX)) || e.kind === K.WARD) AURAS3.body[e.type]?.(this, s, e, fig, { y, mid, top, often, now }); // a toad has nothing of the hero
     for (const b of e.buffList) AURAS3.buff[b.id]?.(this, s, e, b, { y, mid, top, often, now });
     if (e.hasBuff('rot_cloud')) {
       s.mark(D.fumes, e.px, e.py, 260, [0.34, 0.5, 0.07], 0.95, { add: 0 });

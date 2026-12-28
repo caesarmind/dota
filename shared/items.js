@@ -146,6 +146,7 @@ export const ITEMS = {
   },
   ogre_blade: { name: 'Sange', from: ['ogre_axe', 'belt'], recipe: 600, icon: 'croc-sword', color: '#d0503a', cat: 'weapon', props: { str: 16, statusRes: 16, dmg: 8 } },
   swift_blade: { name: 'Yasha', from: ['alacrity_blade', 'band'], recipe: 600, icon: 'saber-slash', color: '#5fc06a', cat: 'weapon', props: { agi: 16, as: 15, msPct: 8 } },
+  sange_yasha: { name: 'Sange and Yasha', from: ['ogre_blade', 'swift_blade'], recipe: 0, icon: 'crossed-sabres', color: '#e0a84a', cat: 'weapon', props: { str: 16, agi: 16, statusRes: 20, dmg: 10, as: 20, msPct: 10 } },
   sages_focus: { name: 'Kaya', from: ['wizard_staff', 'robe'], recipe: 600, icon: 'crescent-staff', color: '#5f8ff0', cat: 'caster', props: { int: 16, spellAmp: 12, mpRegen: 1.2 } },
 
   // --- support & utility --------------------------------------------------------------------------------
@@ -341,6 +342,11 @@ export function missingFor(id, owned) {
   visit(id, true);
   return { cost, buy, use };
 }
+
+/** Everything that can be put together from what is owned, with nothing left to pay but recipes: [{ id, cost, use }]. */
+export const upgradesFrom = (owned) => Object.values(ITEMS).filter((it) => it.from)
+  .map((it) => ({ id: it.id, ...missingFor(it.id, owned) }))
+  .filter((q) => q.buy.length === 0);
 
 /** Human-readable stat lines for tooltips. */
 export const PROP_LABELS = {

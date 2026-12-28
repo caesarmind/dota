@@ -222,6 +222,7 @@ class Game {
       const hero = [home && tr`${home} goes back to your hero.`, follow && tr`${follow} follows it.`].filter(Boolean).join(' ');
       const edges = pan.length ? tr`${pan.join(', ')} or the edges of the screen move the camera.` : tr`The edges of the screen move the camera.`;
       this.hud.chat.add({ sys: 1, text: `${edges} ${m.you >= 0 ? hero : tr`Click a portrait at the top to follow a hero.`}` });
+      if (this.state.players.some((p) => p.bot && p.team === m.team)) this.hud.chat.add({ sys: 1, text: tr`Your bots listen to you: use the buttons above the map, or hold Alt and click an enemy tower.` });
     }
     if (m.you >= 0) for (const k of Object.keys(SERVER_OPTIONS)) this.sendOption(k);
   }
@@ -294,8 +295,7 @@ class Game {
     const instant = state.instant.splice(0);
     if (!skipped) { // otherwise the tab was in the background, and what happened meanwhile is old news
       for (const ev of due) {
-        if (ev[0] === 'ping') this.ping(ev);
-        else if (GLOBAL.has(ev[0])) hud.event(ev);
+        if (GLOBAL.has(ev[0])) hud.event(ev);
         else {
           this.sound.hear(ev);
           fx.handle(ev);
@@ -323,10 +323,8 @@ class Game {
     this.sound.update(dt, 'lobby');
   }
 
-  ping([, pid, x, y]) {
-    this.markers.push({ kind: 'ping', x, y, color: PLAYER_COLORS[pid] ?? '#fff', name: this.state.players[pid]?.name ?? '', t: performance.now() / 1000, dur: 2.6 });
-    this.sound.play('ping');
-  }
+  /** A player shows the team something on the map. */
+  mark(pid, name, x, y) { this.markers.push({ kind: 'ping', x, y, color: PLAYER_COLORS[pid] ?? '#fff', name, t: performance.now() / 1000, dur: 2.6 }); }
 
   // --- popups --------------------------------------------------------------------------------------------------------
 
@@ -429,7 +427,7 @@ class Game {
       el('div.cols', {},
         el('section', {}, el('h4', {}, tr`Moving and fighting`), keys(
           [[tr`Right-click`], tr`Move, or attack an enemy`], [[k('attack'), '+', tr`click`], tr`Walk there and attack everything on the way`], [[k('stop')], tr`Stop`], [[k('hold')], tr`Hold position`],
-          [['Shift', '+', tr`click`], tr`Queue the order`], [['Alt', '+', tr`click`], tr`Ping the map, bots come to help`])),
+          [['Shift', '+', tr`click`], tr`Queue the order`], [['Alt', '+', tr`click`], tr`Point at something: bots attack the tower or hero there, defend your building or come to the place`])),
         el('section', {}, el('h4', {}, tr`Camera`), keys(
           ...panKeys(s).map((list, i) => [list, i ? tr`The same, use whichever you like` : tr`Move over the map (or screen edges, minimap)`]),
           [[k('home')], tr`Back to your hero. Hold to stay with it`], [[k('follow')], tr`Always follow your hero, or stop following`],
@@ -438,7 +436,8 @@ class Game {
           [ab.filter(Boolean), tr`Abilities, then click the target`], [['Shift', '+', ab[0]], tr`Learn or improve an ability (or click +)`], [[ab[0], ab[0]], tr`Twice: cast on yourself, if possible`],
           [items.join('') === '123456' ? ['1', 'to', '6'] : items.filter(Boolean), tr`Use the items in your slots`], [[k('tp')], tr`Town Portal: teleport to an allied building; twice = home`])),
         el('section', {}, el('h4', {}, tr`Shop and team`), keys(
-          [[k('shop')], tr`Shop. Right-click an item to buy it`], [[k('courier')], tr`Send the courier with your stash`], [[k('glyph')], tr`Fortify all buildings`], [[k('scoreboard')], tr`Scoreboard`],
+          [[k('shop')], tr`Shop. Right-click an item to buy it`], [[k('courier')], tr`Send the courier with your stash`], [[k('glyph')], tr`Fortify all buildings: your towers shoot at everybody in reach. Ready again whenever you lose a tower`],
+          [[k('command'), '1', 'to', '6'], tr`Tell the bots what to do, as with the buttons above the map`], [[k('scoreboard')], tr`Scoreboard`],
           [[k('chat')], tr`Team chat (Shift + ${k('chat')}: everyone)`], [[k('pause')], tr`Pause`], [['Esc'], tr`Cancel, menu`]))),
       el('div.buttons', {}, el('small.credits', {}, tr`Icons by Lorc, Delapouite and contributors, game-icons.net, CC BY 3.0`), el('button', { onclick: () => this.controls.open() }, tr`Change keys`), el('button.main', { onclick: close }, tr`Got it`))));
     box.hidden = false;
@@ -475,7 +474,7 @@ class Game {
   }
 }
 
-const GLOBAL = new Set(['kill', 'ann', 'bk', 'boss', 'bb', 'glyph', 'msg', 'siege', 'over']);
+const GLOBAL = new Set(['kill', 'ann', 'bk', 'boss', 'bb', 'glyph', 'msg', 'siege', 'over', 'cmd', 'say']);
 const score = (p) => p.kills * 2 + p.assists - p.deaths * 1.2 + p.heroDamage / 3000 + p.buildingDamage / 1500 + p.healing / 1800;
 const short = (v) => (v >= 10000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v)));
 

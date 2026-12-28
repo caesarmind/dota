@@ -72,8 +72,9 @@ function itemTip(id, extra) {
   const d = ITEMS[id];
   if (!d) return '';
   const into = BUILDS_INTO[id];
+  const names = (list) => list.map((i) => ITEMS[i].name).join(', ');
   return `<header>${itemTile(d)}<div><h4>${esc(d.name)}</h4><small class="gold">${iconSvg('two-coins')} ${d.cost}</small></div></header>
-    ${itemBody(d)}${into && !extra ? `<footer>${tr`Builds into: ${into.map((i) => ITEMS[i].name).join(', ')}`}</footer>` : ''}${extra ? `<footer>${extra}</footer>` : ''}`;
+    ${itemBody(d)}${d.from && !extra ? `<footer>${tr`Made of: ${names(d.from)}`}</footer>` : ''}${into && !extra ? `<footer>${tr`Builds into: ${names(into)}`}</footer>` : ''}${extra ? `<footer>${extra}</footer>` : ''}`;
 }
 
 function buffTip(id) {

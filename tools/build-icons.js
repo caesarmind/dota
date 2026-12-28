@@ -13,6 +13,7 @@ const UI = [
   'hourglass', 'chat-bubble', 'sound-on', 'sound-off', 'expand', 'padlock', 'padlock-open', 'upgrade', 'stone-tower', 'barracks', 'crystal-growth',
   'eyeball', 'heart-plus', 'targeting', 'crossed-swords', 'return-arrow', 'star-swirl', 'minotaur', 'castle', 'laurels-trophy', 'broken-skull', 'plain-arrow', 'archery-target', 'help',
   'silenced', 'raven', 'mesh-network', 'keyboard', 'open-chest', 'allied-star', 'cross-mark', 'check-mark', 'play-button', 'swap-bag', 'death-skull', 'knocked-out-stars', 'mouse',
+  'human-target', 'arrows-shield', 'run', 'meeple-group', 'shadow-follower',
 ];
 const source = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const names = new Set([

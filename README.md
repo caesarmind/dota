@@ -30,14 +30,14 @@ player as well as for ten.
 ## What is in the game
 
 - **24 heroes** with four abilities each, up to level 25
-- **98 items** from Dota, 48 of them built from others, with a suggested plan for every hero
+- **99 items** from Dota, 49 of them built from others, with a suggested plan for every hero
 - **One large map** with three lanes, towers and barracks, 16 jungle camps, runes and Roshan
 - **3D in the browser:** two forests that look and sound different, sun and moon with shadows, and spells that light up their surroundings
 - **High ground:** from the river nobody sees up onto the land, and from the land nobody sees into a base. Ranged attacks uphill miss 25% of the time
 - **Fog of war,** wards, invisibility and detection. The server never sends you what your team cannot see
 - **Everything that belongs to a match:** day and night, couriers, town portals, denying, buyback, super and mega creeps
-- **Bots in four levels,** from *Easy* to *Brutal*. They last-hit, deny, fight, push, defend, hunt Roshan, shop and place wards. Only *Brutal* gets a
-  bonus: 30% more gold and experience
+- **Bots in four levels,** from *Easy* to *Brutal*. They last-hit, deny, fight, push, defend, hunt Roshan, shop and place wards. Those of your team
+  [listen to you](#lead-your-bots). Only *Brutal* gets a bonus: 30% more gold and experience
 - **Music that follows the match,** over 240 sounds made from real recordings, and 25 voices with almost 500 lines
 
 **Not in it:** draft modes and bans, talents, neutral items, replays, saved statistics and touch controls. One
@@ -93,7 +93,7 @@ Names and abilities come from Dota. Every figure is modelled in code for this ga
 
 The whole game is one ready-to-run program. There is nothing to install, and once you have it, you need no internet.
 
-| Your computer | Download (40 MB) | How to start it |
+| Your computer | Download (44 MB) | How to start it |
 |---|---|---|
 | Windows 10 or 11 | [LANcients-windows-x64.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-windows-x64.zip) | Double-click `LANcients.exe` |
 | Windows on ARM | [LANcients-windows-arm64.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-windows-arm64.zip) | Double-click `LANcients.exe` |
@@ -144,7 +144,34 @@ Each team has a base with an Ancient in it. Destroy the Ancient of the other tea
 - **Towers** can only be destroyed from the outside in. Behind the last one of a lane stand the barracks. When they fall, your creeps in that lane
   become stronger.
 - **High ground** helps you. Do not shoot up from the river or at a base from below: a quarter of ranged attacks miss, and you cannot see who is there.
+- **Fortify** your buildings with <kbd>G</kbd> or the button next to your gold when a tower is about to fall. For 6 seconds nothing can hurt them, and
+  your towers shoot at all enemies in their reach at once. If you lose a tower all the same, you can fortify again right away.
 - **Roshan** waits in a pit at the river. Whoever kills him gets a second life, valid for five minutes.
+
+### Lead your bots
+
+Bots play by themselves, but they listen to you. Point at something with <kbd>Alt</kbd> + click, on the battlefield or on the minimap:
+
+| You point at | What the bots do |
+|---|---|
+| An enemy tower or another building | Attack it together |
+| An enemy hero | Go after him |
+| A building of yours | Defend it |
+| Any other place | Come there and wait |
+
+The six buttons above the minimap do the same without pointing: *Attack tower*, *Attack hero*, *Defend*, *Retreat*, *Gather* and *Follow me*. Bots that
+follow you also attack the tower, the monster or Roshan that you attack. Click the lit button again, and they do as they think best.
+
+Your bots answer in the chat, and they stay careful. Whoever is badly hurt heals first. If too many enemies are waiting, or if the tower is fortified,
+they keep away and tell you when it is possible.
+
+![Four bots attack the tower that the player told them to attack](docs/bots.jpg)
+
+### Items
+
+The colour around an item tells what it is good for, the same as the headings in the shop. **Upgraded** items, which are made of other ones, have a
+golden frame. As soon as you own the parts, for example Sange and Yasha, the game offers to combine them next to your inventory. That works anywhere
+on the map.
 
 ### Keys
 
@@ -167,12 +194,13 @@ You can switch to *DOTA keys* in the menu (<kbd>Esc</kbd>). Everything else is t
 | <kbd>T</kbd> | Town Portal: teleport to an allied building. Press twice to go home |
 | <kbd>B</kbd> | Shop. Right-click an item to buy it |
 | <kbd>C</kbd> | Send the courier with the items from your stash. Usually it goes by itself |
-| <kbd>G</kbd> | Fortify all buildings for 6 seconds |
+| <kbd>G</kbd> | Fortify all buildings for 6 seconds. Your towers then shoot at everybody in reach |
+| <kbd>V</kbd>, then <kbd>1</kbd> to <kbd>6</kbd> | Tell the bots what to do, in the order of the buttons above the minimap |
 | <kbd>H</kbd> | Hold position |
 | <kbd>Space</kbd> / <kbd>Y</kbd> | Back to your hero / let the camera follow your hero all the time |
 | Mouse wheel | Zoom. Press it and drag to pull the map |
 | <kbd>Shift</kbd> + click | Queue an order |
-| <kbd>Alt</kbd> + click | Ping the map. Bots come to help |
+| <kbd>Alt</kbd> + click | Point at something, and your bots attack it, defend it or come there |
 | <kbd>Tab</kbd> / <kbd>Enter</kbd> | Scoreboard / team chat (<kbd>Shift</kbd> + <kbd>Enter</kbd>: everyone) |
 | <kbd>P</kbd> / <kbd>Esc</kbd> | Pause / menu |
 
@@ -189,9 +217,9 @@ The host chooses the speed in the lobby. *Quick* is the default.
 
 | Speed | Gold | Experience | Usual length | Buildings crumble from |
 |---|---|---|---|---|
-| Classic | ×1 | ×1 | 33-44 minutes | minute 40 |
-| Quick | ×1.35 | ×1.45 | 29-41 minutes | minute 40 |
-| Turbo | ×2 | ×2.2 | 21-28 minutes | minute 15 |
+| Classic | ×1 | ×1 | 39-48 minutes | minute 40 |
+| Quick | ×1.35 | ×1.45 | 35-48 minutes | minute 40 |
+| Turbo | ×2 | ×2.2 | 25-31 minutes | minute 15 |
 
 Half of all test matches between normal bots ended within these times. Once buildings crumble, they take more damage every minute, so no match goes on
 forever.
