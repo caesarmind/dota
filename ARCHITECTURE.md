@@ -1,0 +1,549 @@
+# Architecture
+
+How LANcients is built, for everybody who wants to change it. [README.md](README.md) explains how to play and to host it.
+
+- [The big picture](#the-big-picture) · [Folders](#folders) · [Two ways to host, one game](#two-ways-to-host-one-game)
+- [From the lobby to the end of a match](#from-the-lobby-to-the-end-of-a-match) · [Messages](#messages)
+- [One step of the match](#one-step-of-the-match) · [The simulation](#the-simulation) · [Fog of war](#fog-of-war) · [Bots](#bots)
+- [The browser](#the-browser) · [Models, sounds and icons](#models-sounds-and-icons)
+- [Adding heroes and items](#adding-heroes-and-items) · [Names in the code](#names-in-the-code) · [Tests and tools](#tests-and-tools)
+
+## The big picture
+
+One computer simulates the whole match. The browsers of the players only send orders and show what they are told.
+
+```mermaid
+flowchart TB
+  subgraph browser["The browser of every player"]
+    direction LR
+    input["Keys and mouse"]
+    state["What the server<br/>has told so far"]
+    show["Picture, sound,<br/>interface"]
+    state --> show
+  end
+  subgraph host["The computer that hosts"]
+    direction LR
+    files["Game files<br/>client/, shared/"]
+    lobby["Lobby<br/>seats, heroes"]
+    match["Match<br/>30 steps/second"]
+    lobby -->|starts| match
+  end
+  browser -->|"orders"| host
+  host -->|"what this team can see"| browser
+```
+
+The browser loads the game as ordinary files over HTTP. After that everything goes through one WebSocket.
+
+Five rules hold everywhere:
+
+- **The server decides everything.** Hits, gold, cooldowns and positions are only computed there.
+- **Hidden things never leave the server.** A unit in the fog of war is not sent at all, and an order that names a unit is checked against the fog
+  too.
+- **No packages, no build step.** Everything is plain JavaScript modules and starts with nothing but `node`. Models and sounds lie finished in the
+  repository; the tools that make them are only needed to change them.
+- **Same seed, same match.** The simulation uses `world.rng()`, never `Math.random()`, and `world.time`, never the clock. A test checks this.
+- **One copy of the numbers.** `shared/` holds all data of heroes, items and the map. The server plays by it, the browser explains it to the player.
+
+## Folders
+
+| Folder | Content |
+|---|---|
+| `shared/` | Numbers and rules both sides need: heroes, abilities, items, map. Start here to change the balance |
+| `server/` | Web server, WebSocket, lobby, running match |
+| `server/sim/` | The simulation and the bots. Knows nothing about networks or files |
+| `cmd/lancients/` | The ready-to-run program in Go |
+| `client/` | Interface, input, sound, and the match drawn in 3D or as a flat map |
+| `client/gl/` | The small WebGL2 renderer under the 3D view |
+| `client/sound/` | Finished sounds, voices and music (`.bank`), and what the heroes say (`lines.js`) |
+| `tools/` | Bot matches in the terminal, and everything that makes models, sounds, icons and packages |
+| `test/` | Tests of the rules, the network, the bots and the client |
+| `docs/` | Why things are the way they are: [3D](docs/3d-options.md), [hosting without Node](docs/run-without-node.md) |
+
+## Two ways to host, one game
+
+The game runs with Node or as one ready-to-run program written in Go. Only the outer layer differs. Lobby, match and rules are the same files.
+
+```mermaid
+flowchart TB
+  node["Node<br/>server/index.js"]
+  go["Go program<br/>cmd/lancients/"]
+  subgraph same["The same JavaScript in both"]
+    lobby["lobby.js<br/>waiting room"]
+    session["session.js<br/>the match"]
+    view["view.js<br/>who sees what"]
+    sim["sim/, shared/<br/>the rules"]
+    lobby --> session
+    session --> view
+    session --> sim
+  end
+  node --> same
+  go -->|"embedded.js"| same
+```
+
+| | Node, in `server/` | Go, in `cmd/lancients/` |
+|---|---|---|
+| Start, port, addresses | `index.js` | `main.go`, `lan.go` |
+| Files for the browser | `static.js`, from the disk | `static.go`, from inside the program |
+| WebSocket | `ws.js` | `ws.go` |
+| Runs the JavaScript | Node itself | `game.go`, with the engine Ekuma ([why this one](docs/run-without-node.md#which-javascript-engine)) |
+
+What `server/embedded.js` imports, directly or not, must therefore not use anything that only Node has. `test/embedded.test.js` checks this.
+
+JavaScript can only do one thing at a time. In the Go program, one goroutine owns the engine, and everybody else hands work to it:
+
+```mermaid
+flowchart TB
+  reader["Reader<br/>ws.go, read"]
+  timers["Timers<br/>setTimeout"]
+  loop["game.run<br/>owns the<br/>JavaScript"]
+  writer["Writer<br/>ws.go, write"]
+  reader -->|"opened, received, closed"| loop
+  timers --> loop
+  loop -->|"queue, never waits"| writer
+```
+
+Every connection has a reader and a writer of its own. Sending never holds up the match: messages wait in a queue, and a browser with more than 4 MB
+waiting is disconnected. Both hosts accept at most 64 KB per message and only serve files from `client/` and `shared/`.
+
+## From the lobby to the end of a match
+
+A server hosts one match at a time. Whoever came first is the host of the lobby.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Lobby
+  Lobby --> Match : the host starts
+  Match --> Paused : a player pauses
+  Paused --> Match : a player goes on
+  Match --> Lobby : it is over
+```
+
+A match is over when an Ancient falls, when the host ends it, or when nobody has been there for three minutes.
+
+The server gives every browser a token, which the browser keeps. It brings a player back to the same seat and hero after a reload or a lost
+connection.
+
+| After | What happens | Where |
+|---|---|---|
+| 4 seconds without an answer | The browser gives up on the connection and dials again | `client/net.js` |
+| 6 seconds | In the lobby, the seat of somebody who left is free again | `server/lobby.js` |
+| 11 seconds without a sign of life | The server closes the connection | `server/ws.js`, `cmd/lancients/ws.go` |
+| 12 seconds | A bot plays the hero of somebody who dropped out | `server/session.js` |
+| 60 seconds | Somebody else may take over that hero | `server/session.js` |
+| 3 minutes | A match without any visitors ends | `server/session.js` |
+
+## Messages
+
+All messages are JSON over one WebSocket (`/ws`). `t` tells the kind.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant S as Server
+  B->>S: hello (name, token, page)
+  S->>B: welcome (id, token, name)
+  S->>B: lobby (seats, who is online, addresses)
+  B->>S: sit, hero, fill, speed
+  S->>B: lobby, to everybody after every change
+  B->>S: start (host only)
+  S->>B: start (the whole match, as this player sees it)
+  loop 30 times per second
+    S->>B: s (only what has changed)
+  end
+  B->>S: o (an order, whenever the player gives one)
+  B->>S: rtt (once per second)
+  S->>B: rtt (answered at once, with the load of the server)
+  S->>B: end (result and statistics)
+  S->>B: lobby
+```
+
+**From the browser**
+
+| `t` | Fields | Meaning |
+|---|---|---|
+| `hello` | `name`, `token`, `page` | The first message. `page` tells a reconnect from a second tab |
+| `name` | `name` | Change the name |
+| `sit` | `team`, `slot` | Take a seat. `team: -1` leaves it |
+| `hero` | `id` | Pick a hero. `null` is a random one |
+| `chat` | `text`, `team` | Say something. `team: 1` is only for the own team |
+| `pause` | | Pause the match, or go on |
+| `take` | `pid` | A spectator takes over the hero of a bot |
+| `rtt` | `n` | Measures the delay |
+| `o` | `k` and more | An order for the own hero, see below |
+| `bot` | `team`, `slot`, `diff` | Host only: a bot for this seat. `diff: null` removes it |
+| `fill`, `clear` | `diff` for `fill` | Host only: bots for all free seats, or no bots |
+| `speed` | `v` | Host only: `classic`, `quick` or `turbo` |
+| `start`, `abort` | | Host only: begin or end the match |
+
+| Order `k` | Fields | Meaning |
+|---|---|---|
+| `move`, `amove` | `x`, `y`, `q` | Walk there, or attack on the way. `q: 1` puts the order into the queue |
+| `attack` | `id`, `q` | Attack a unit. An ally is followed instead |
+| `cast` | `s`, `i`, `id` or `x`, `y`, `q` | Slot `s` is an ability, with `i: 1` an item, and `'tp'` the Town Portal |
+| `stop`, `hold` | | Stop, or hold the position |
+| `level` | `s` | Learn the ability in this slot. 4 is for attributes |
+| `buy` | `id` | Buy an item |
+| `sell` | `s`, `stash` | Sell what is in this slot of the inventory or the stash |
+| `swap` | `a`, `b` | Swap two slots |
+| `courier`, `glyph`, `buyback` | | Send the courier, fortify the buildings, return at once for gold |
+| `opt` | `o`, `v` | Switch help on or off: `attack`, `buy`, `skill`, `courier` |
+| `ping` | `x`, `y` | Show the team a place. Its bots come and help |
+
+**From the server**
+
+| `t` | Fields | Meaning |
+|---|---|---|
+| `welcome` | `id`, `token`, `name` | Answer to `hello` |
+| `lobby` | `seats`, `online`, `host`, `speed`, `playing`, `urls` | The waiting room, and the addresses for other computers |
+| `players` | `players` | Who plays which hero now |
+| `chat` | `from`, `text` and more | Somebody said something. `sys: 1` comes from the server |
+| `pause` | `on`, `by` | The match stands still, or goes on |
+| `rtt` | `n`, `load` | Answer to `rtt`, with the milliseconds a step takes |
+| `aborted` | `text` | The match has ended without a winner |
+| `start` | `you`, `team`, `players`, `speed`, `paused`, and all fields of `s` | The complete match, also after a reconnect |
+| `s` | see below | One step |
+| `end` | `winner`, `time`, `score`, `players` | Statistics for the last screen |
+
+A step (`s`) holds only what has changed since the last one for this team:
+
+| Field | Content |
+|---|---|
+| `T` | Time of the match in milliseconds. It starts at -20000 |
+| `n` | New units: `[[id, kind, type, team, player, radius, name, …], [values]]` |
+| `u` | Changed units: `[id, mask, values…]`. Every bit of the mask is one of `UNIT_FIELDS` in `shared/constants.js` |
+| `r` | Ids that died or went out of sight |
+| `e` | Events: things that happen and need a picture or a sound |
+| `v` | The visible tiles, one bit each, as Base64. At most five times per second |
+| `g` | Scoreboard, day or night. At most three times per second |
+| `m`, `p` | Only for this player: gold, cooldowns, items and stats, and private events |
+
+A shortened example: unit 41 has walked to `y` = 3348 (mask 2), unit 55 has 411 health left (mask 8), because hero 44 dealt 80 magic damage to it.
+
+```json
+{"t":"s","T":14367,"u":[[41,2,3348],[55,8,411]],"e":[["d",55,80,1,0,44]]}
+```
+
+Half of these messages are shorter than about 400 characters. Over a whole match a player needs about 20 kB per second.
+
+| Events | Meaning |
+|---|---|
+| `a` `c` `k` | A unit begins to strike, begins to cast, has cast |
+| `p` `l` `pe` | A missile that follows its target, one that flies straight, the end of a missile |
+| `d` `h` `m` `x` `dn` | Damage, healing, miss, death, denied creep |
+| `lv` `iu` `rune` | New level, item used, rune picked up |
+| `fx` | A spell effect by name, with its own details |
+| `kill` `ann` `bk` `boss` `bb` `glyph` `siege` `over` | News for everybody: kills, streaks, buildings, Roshan, buybacks, fortification, crumbling buildings, the end |
+| `ping` `msg` | Only for the own team |
+| `g` `buy` `sell` `dl` `err` | Only for one player: gold, bought, sold, delivered, not possible |
+
+## One step of the match
+
+30 times per second, `session.js` calls `world.step()`. Then `view.js` works out what is new for each team, and every player gets one message. Orders of
+the players arrive in between and count from the next step on.
+
+This is what `world.step()` does, in this order:
+
+1. Time passes: delayed effects, new waves, camps, Roshan, runes, income.
+2. Bots think and give orders.
+3. Dead heroes return, effects end, health and mana grow, stats are added up.
+4. Everybody acts: walk, turn, strike, cast.
+5. Units that overlap move apart.
+6. Missiles and zones go on and hit.
+7. Fog of war: what does each team see now?
+8. The dead are taken away.
+
+A server that falls behind catches up with up to six steps at once. After more than half a second, for example when a laptop slept, it lets the lost
+time go.
+
+| Every | What |
+|---|---|
+| Step (33 ms) | Movement, attacks, spells, missiles, messages |
+| 4 steps | Runes are picked up |
+| 6 steps (0.2 s) | Fog of war |
+| 8 steps | `periodic` of abilities and items |
+| 10 steps (0.33 s) | Scoreboard |
+| 15 steps (0.5 s) | Auras |
+| 30 steps (1 s) | Income, courier |
+| 45 steps (1.5 s) | Shopping and learning for players who asked for it |
+| 30 / 60 / 120 / 180 s | Waves of creeps / camps / power runes / bounty runes |
+
+A step has 33 ms. On average it needs 0.4 ms with Node and 1.7 ms in the Go program ([measured on a PC](docs/run-without-node.md#what-it-costs)).
+
+## The simulation
+
+`world.js` holds everything there is and calls the other modules. It is driven the same way by the server, the tests and `tools/simulate.js`: orders
+in with `giveOrder()`, then `step()`, then read `world.units` and `world.events`.
+
+```mermaid
+flowchart TB
+  outside["session.js,<br/>the tests or<br/>simulate.js"] -->|"step, giveOrder"| world
+  world["world.js<br/>step, all units"]
+  bots["bots.js,<br/>botskills.js<br/>the bots"]
+  creeps["creeps.js<br/>lanes, towers,<br/>camps"]
+  other["economy.js,<br/>vision.js<br/>gold, shop, fog"]
+  orders["orders.js<br/>walk, attack,<br/>cast"]
+  nav["nav.js, avoid.js<br/>finding the way"]
+  skills["skills.js,<br/>originals.js,<br/>itemfx.js<br/>abilities, items"]
+  combat["combat.js<br/>damage,<br/>missiles"]
+  buffs["buffs.js, unit.js<br/>effects, stats"]
+  world --> bots
+  world --> creeps
+  world --> other
+  bots --> orders
+  creeps --> orders
+  orders --> nav
+  orders --> skills
+  orders --> combat
+  skills --> combat
+  combat --> buffs
+```
+
+**Map.** The map has 10,000 x 10,000 units, 100 x 100 tiles for terrain and sight, and 200 x 200 cells for walking. Server and browser build it from
+`shared/map.js`, so it is never sent. One half is the other one turned around, which makes it fair. It is flat; hills in the 3D view are decoration.
+
+**Walking.** `nav.js` finds the way around trees, cliffs and buildings (A* on the cells). `avoid.js` then plans a short detour around units that
+stand in the way.
+
+**Units.** Everything with health is a `Unit`: heroes, creeps, towers, wards. Its stats come from its base values, `mods` (abilities and items,
+permanent) and `buffs` (effects with an end). All three use the same `props`, listed at the top of `unit.js`. States such as stunned or invisible
+are the flags `F` in `shared/constants.js`.
+
+**Casting.** Items work the same way as abilities. An order goes through these stages:
+
+```mermaid
+stateDiagram-v2
+  [*] --> Walk : giveOrder
+  Walk --> Turn : in range
+  Turn --> CastPoint : faces the target
+  CastPoint --> Effect : nothing came between
+  Effect --> Channel : if cast() returns one
+  Effect --> [*] : otherwise
+  Channel --> [*] : finished or interrupted
+```
+
+A stun, a silence or a new order during the cast point stops the spell, and nothing is paid. Mana and cooldown are only taken when it goes off.
+
+The browser hears of it twice: `c` when the cast point begins, `k` when the spell goes off (`iu` for an item). An attack works alike: `a`, then a
+moment to swing (`atkPoint`), then the hit or a missile.
+
+**Damage** goes through `dealDamage()` in this order: invulnerable or immune, spell amplification, armour or magic resistance, damage taken,
+buildings, block, shields, health, lifesteal and reflection. Then the hooks run, and the unit may die.
+
+## Fog of war
+
+```mermaid
+flowchart TB
+  world["World<br/>units, events"]
+  radiant["View of the<br/>Radiant"]
+  dire["View of<br/>the Dire"]
+  all["View of the<br/>spectators"]
+  p1["Players<br/>+ their own gold,<br/>cooldowns, items"]
+  p2["Players<br/>+ their own gold,<br/>cooldowns, items"]
+  p3["Spectators"]
+  world -->|"visible tiles"| radiant
+  world -->|"visible tiles"| dire
+  world -->|"everything"| all
+  radiant --> p1
+  dire --> p2
+  all --> p3
+```
+
+`view.js` compares each view with what was sent last, and sends the difference. That is worked out once per team, not once per player.
+
+Trees and cliffs block sight, and nobody looks up into a base. `vision.js` remembers what can be seen from a tile, because the map never changes. An
+event belongs to a place and only reaches teams that see it. `ev` in `world.js` does that; `evAll`, `evTeam` and `evTo` are for news that everybody,
+one team or one player gets.
+
+## Bots
+
+Bots give the same orders as players. A `BotBrain` plays one hero and only fights enemy heroes its team can see. The `TeamMind` plans for the team
+and knows a little more than players do: where the creeps of both sides are, and how strong all living enemies are.
+
+```mermaid
+flowchart TB
+  mind["TeamMind<br/>every 0.4 s"] --> task["Team task<br/>lane, push,<br/>defend, Roshan"]
+  subgraph brain["BotBrain, every 0.17 to 0.45 s"]
+    see["What do I see?"] --> dodge["Get out of<br/>dangerous areas"]
+    dodge --> decide{"Fight, run<br/>or work?"}
+    decide --> fight["fight"]
+    decide --> away["retreat,<br/>backoff,<br/>recover"]
+    decide --> work["objective"]
+  end
+  task --> work
+  fight --> order["giveOrder,<br/>as for a player"]
+  away --> order
+  work --> order
+```
+
+The difficulty changes how often a bot thinks, how well it aims and how brave it is (`DIFFICULTY` in `bots.js`). Only `brutal` also earns more. When
+to use each ability and item is in `botskills.js`. A bot takes over when a player drops out, and hands the hero back when the player returns.
+
+## The browser
+
+`main.js` connects everything and runs once per picture.
+
+```mermaid
+flowchart TB
+  net["net.js<br/>connection"] --> state["state.js<br/>what the server<br/>has told"]
+  state --> view["view3d.js or<br/>renderer.js<br/>3D or flat map"]
+  state --> hud["hud.js, shop.js,<br/>minimap.js<br/>interface"]
+  state -->|"events that are due"| fx["magic.js, fx.js<br/>spells, missiles"]
+  state -->|"events that are due"| audio["audio.js<br/>sounds, voices,<br/>music"]
+  fx --> view
+  input["input.js, keys.js<br/>keys and mouse"] -->|orders| net
+  lobby["lobby.js<br/>waiting room"] --> net
+```
+
+**From a click to the picture**
+
+```mermaid
+sequenceDiagram
+  actor P as Player
+  participant I as input.js
+  participant S as Server
+  participant C as state.js
+  participant R as view3d.js
+  P->>I: right-click
+  I->>S: o, move, x, y
+  Note over S: next step, up to 33 ms later
+  S->>C: s, only the changes
+  Note over C: waits 45 to 150 ms
+  C->>R: where it is now
+  R->>P: the hero walks
+```
+
+`state.js` shows the match a little late on purpose, so that movement stays smooth between two messages. The delay grows when messages come late and
+shrinks again afterwards. Events wait until the picture has caught up with them.
+
+**Two pictures.** The 3D view and the flat map show the same state and the same events. The flat map takes over where WebGL2 is missing or 3D is too
+slow. So everything new that the server shows (`w.fx('name')`, the `sprite` of a missile, the `type` of a zone) needs a picture in both. A test
+checks this.
+
+| | 3D | Flat |
+|---|---|---|
+| Battlefield | `view3d.js` | `renderer.js` |
+| Missiles and spells | `magic.js`, `originals3d.js` | `fx.js`, `originals2d.js` |
+| Figures | `gl/figure.js`, `gl/stances.js`, `models.bin` | `sprites.js`, `originals2d.js` |
+| Ground | `gl/land.js`, `gl/soil.js`, `gl/furnish.js` | `terrain.js` |
+
+**One 3D picture** is drawn in this order: shadows, the light that spells throw on the ground, buildings and trees, the ground, figures, water,
+marks and particles. Then come glow and colours (`gl/post.js`), and at last bars, names and numbers on a second canvas on top.
+
+If the computer is too slow, the view draws less by itself (`LEVELS` and `adapt` in `view3d.js`).
+
+**Keys** can be changed by the player. Texts on screen take their names from `keys.js` and never contain a fixed letter.
+
+**Sound.** `audio.js` decides what to play for which event. A `.bank` is one file with many MP3s and a list in front (`client/sound/bank.js`).
+Browsers allow sound only after the first click or key.
+
+## Models, sounds and icons
+
+These files are made by tools. Do not edit them by hand.
+
+```mermaid
+flowchart LR
+  sculpt["tools/sculpt/<br/>shapes, joints"] -->|"build-models.js"| models["client/models.bin"]
+  recipes["tools/sound/<br/>recipes, notes"] -->|"build-sounds.js"| banks["client/sound/<br/>.bank files"]
+  rec["Recordings, voices<br/>(not in git)"] -->|"build-sounds.js"| banks
+  collection["game-icons.net<br/>(not in git)"] -->|"build-icons.js"| icons["client/icons.js"]
+  models --> package["tools/package/<br/>six zip files"]
+  banks --> package
+  icons --> package
+  code["The rest of<br/>client/, server/,<br/>shared/"] --> package
+```
+
+| Command | When |
+|---|---|
+| `node tools/build-models.js [name …]` | After a change in `tools/sculpt/`. All models take about 15 seconds on 16 cores |
+| `node tools/build-sounds.js [effects places music/day voices/korgath …]` | After a change in `tools/sound/` or `client/sound/lines.js`. Needs recordings and a speech model: [how to](tools/sound/README.md) |
+| `node tools/build-icons.js <icons.json>` | After using a new icon name. The head of the file tells where to get the collection |
+| `go run ./tools/package [windows-x64 …]` | For the ready-to-run program, into `dist/`. [How to publish a new version](docs/run-without-node.md#what-changes-for-work-on-the-game) |
+
+While the server runs, <http://localhost:8080/client/viewer.html> shows every model with its movements, and
+<http://localhost:8080/client/sounds.html> plays every sound, voice and piece of music.
+
+Sounds are layers of real recordings, and voices only get a little echo. Computed sounds and changed voices made the game sound like a robot, so do
+not go back to them.
+
+## Adding heroes and items
+
+Numbers and texts are in `shared/`, behaviour is in `server/sim/`. The id joins them.
+
+| | Data | Behaviour |
+|---|---|---|
+| First twelve heroes | `shared/heroes.js` | `server/sim/skills.js` |
+| Last ten heroes ("originals") | `shared/originals.js` | `server/sim/originals.js` |
+| Items | `shared/items.js` | `server/sim/itemfx.js` |
+
+The comments at the top of `shared/heroes.js` and `server/sim/skills.js` define the format. An ability can have `cast`, `passive`, `toggle` and
+`periodic`. What `passive` returns, and every buff, can also carry the hooks `onAttack`, `onAttacked`, `onHit`, `onDamage`, `onCast`, `onKill` and
+`onHeroKill`. Small helpers are in `skillkit.js`.
+
+A new hero needs all of this. The tests say what is still missing.
+
+| What | Where |
+|---|---|
+| Data, texts, order in which bots learn and buy | `shared/originals.js` |
+| Icons of the abilities | Names from [game-icons.net](https://game-icons.net) in the data, then `tools/build-icons.js` |
+| What the abilities do | `server/sim/originals.js` |
+| When bots use them, and which lane they take | `server/sim/botskills.js`, `server/sim/bots.js` |
+| Body | `tools/sculpt/heroes/<id>.js`, listed in `tools/sculpt/index.js`, then `node tools/build-models.js <id>` |
+| How the hero stands, strikes and casts | `client/gl/stances.js`. The body names its stance, `GESTURE` has the abilities |
+| Spells and missiles in 3D | `client/originals3d.js` |
+| Figure, weapon, spells and missiles on the flat map | `look` in the data, `client/originals2d.js` |
+| Colour of the magic, sounds of weapon and missile | `client/magic.js` (`HERO_COLOR`), `client/audio.js` (`HERO`, `IMPACT`) |
+| Sounds of the abilities | `tools/sound/originals.js`, then `node tools/build-sounds.js effects` |
+| What the hero says, and in which voice | `client/sound/lines.js`, `tools/sound/cast.js` |
+
+An ability can have charges instead of a cooldown: see `charges` and `restore` in *Shrapnel*.
+
+A new item needs its data. If it can be used, it also needs behaviour in `itemfx.js` and a rule for bots (`ITEM_AI` in `botskills.js`). It gets the
+general sound of items, unless `tools/sound/effects.js` has one of its own (`item:<id>`).
+
+After a change of numbers, let bots play: `tools/batch.sh 192 hard` prints how often each hero wins. With 480 matches the result is still off by
+about 3.5 points per hero, so do not chase smaller differences.
+
+If the fields of a unit change, change `unitState()` in `server/view.js` and `UNIT_FIELDS` in `shared/constants.js` together. They are matched by
+position.
+
+## Names in the code
+
+Ids in the code differ from what players see. To rename something, change its `name`, not its id.
+
+| In the code | Players see | In the code | Players see |
+|---|---|---|---|
+| `korgath` | Axe | `thalia` | Omniknight |
+| `morg` | Pudge | `kettle` | Techies |
+| `aldric` | Sven | `mycel` | Necrophos |
+| `terrok` | Earthshaker | `hulda` | Ogre Magi |
+| `ryuken` | Juggernaut | `straw` | Zeus |
+| `boltz` | Sniper | `tallow` | Wraith King |
+| `vesper` | Phantom Assassin | `barnacle` | Tidehunter |
+| `sylara` | Drow Ranger | `zilk` | Riki |
+| `elsyn` | Crystal Maiden | `bryony` | Viper |
+| `ignia` | Lina | `grimbrok` | Ursa |
+| `maleth` | Lion | `hopscotch` | Luna |
+
+`DAWN` is the Radiant, `DUSK` the Dire (`shared/constants.js`), `behemoth` is Roshan (`server/sim/creeps.js`).
+
+## Tests and tools
+
+```bash
+node --test "test/*.test.js"                                          # all tests, a few seconds
+node --test --test-name-pattern="Aegis revives" test/rules.test.js    # one test
+go test ./...                                                         # the ready-to-run program
+node tools/simulate.js 1 --seed=1 --difficulty=hard --speed=quick     # one bot match in the terminal
+tools/batch.sh 192 hard                                               # many on all cores, how often each hero wins
+```
+
+| Tests | What they check |
+|---|---|
+| `rules` | Walking, orders, gold, buildings, fog, runes, bots, same seed gives the same match |
+| `abilities`, `originals`, `items` | Every ability and item, all hero builds |
+| `network` | Files, WebSocket, lobby, a match over the network, reconnecting, dropping out |
+| `client` | Models, movements, sounds; a picture and a sound for everything the server shows |
+| `controls` | Keys, mouse buttons and the wheel |
+| `embedded`, `cmd/lancients` | The ready-to-run program. The Go tests also compare whole fights with Node, message by message |
+
+`test/helpers.js` has `arena()`, a quiet world without creeps or runes and with all abilities learned, and `run()`, `cast()` and `giveItem()` for
+tests of the rules.
