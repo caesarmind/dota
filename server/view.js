@@ -148,9 +148,11 @@ export class View {
   packVision() {
     if (this.team === SPECTATOR) return '*';
     const grid = this.w.vision.grid[this.team];
-    const bytes = Buffer.alloc((TILES * TILES) / 8);
-    for (let i = 0; i < grid.length; i++) if (grid[i]) bytes[i >> 3] |= 1 << (i & 7);
-    return bytes.toString('base64');
+    const bytes = new Uint8Array((TILES * TILES) / 8);
+    for (let k = 0, i = 0; k < bytes.length; k++, i += 8) {
+      bytes[k] = grid[i] | (grid[i + 1] << 1) | (grid[i + 2] << 2) | (grid[i + 3] << 3) | (grid[i + 4] << 4) | (grid[i + 5] << 5) | (grid[i + 6] << 6) | (grid[i + 7] << 7);
+    }
+    return btoa(String.fromCharCode(...bytes));
   }
 
   /** Scoreboard and team-wide state. */

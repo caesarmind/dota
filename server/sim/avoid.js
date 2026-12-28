@@ -19,6 +19,8 @@ const total = new Float32Array(N);
 const from = new Int16Array(N);
 const done = new Uint8Array(N);
 const heap = new Int16Array(N * 8);
+const xs = new Float64Array(SIDE); // where the columns and rows are on the map
+const ys = new Float64Array(SIDE);
 
 /** Units that others cannot walk through. */
 export const isSolid = (u) => !u.dead && !u.flying && !u.motion && !u.omni && u.kind !== K.WARD && u.kind !== K.SUMMON && !(u.states & (F.PHASED | F.AIR));
@@ -59,19 +61,33 @@ export function detour(w, u, gx, gy, giveWay = false) {
   // the goal, or the last point towards it that lies on the grid
   const reach = Math.min(1, ((HALF - 1) * STEP) / Math.max(Math.abs(gx - u.x), Math.abs(gy - u.y)));
   const cell = (v, at) => Math.round((v - at) / STEP) + HALF;
-  const [tx, ty] = [cell(u.x + (gx - u.x) * reach, u.x), cell(u.y + (gy - u.y) * reach, u.y)];
-  const at = (c) => [u.x + ((c % SIDE) - HALF) * STEP, u.y + (Math.floor(c / SIDE) - HALF) * STEP];
+  const tx = cell(u.x + (gx - u.x) * reach, u.x);
+  const ty = cell(u.y + (gy - u.y) * reach, u.y);
+  for (let i = 0; i < SIDE; i++) {
+    xs[i] = u.x + (i - HALF) * STEP;
+    ys[i] = u.y + (i - HALF) * STEP;
+  }
   free.fill(0);
-  const isFree = (c) => {
-    if (!free[c]) {
-      const [x, y] = at(c);
-      free[c] = w.nav.blockedAt(x, y) || list.some(([a, b, r]) => Math.hypot(a - x, b - y) < r) ? -1 : 1;
+  for (const [a, b, r] of list) {
+    // the cells that this unit takes up
+    const x1 = Math.min(SIDE - 1, Math.floor((a + r - xs[0]) / STEP) + 1);
+    const y1 = Math.min(SIDE - 1, Math.floor((b + r - ys[0]) / STEP) + 1);
+    for (let j = Math.max(0, Math.floor((b - r - ys[0]) / STEP)); j <= y1; j++) {
+      for (let i = Math.max(0, Math.floor((a - r - xs[0]) / STEP)); i <= x1; i++) {
+        if (Math.hypot(a - xs[i], b - ys[j]) < r) free[j * SIDE + i] = -1;
+      }
     }
+  }
+  const isFree = (i, j) => {
+    const c = j * SIDE + i;
+    if (!free[c]) free[c] = w.nav.blockedAt(xs[i], ys[j]) ? -1 : 1;
     return free[c] > 0;
   };
-  const left = (c) => {
-    const [a, b] = [Math.abs((c % SIDE) - tx), Math.abs(Math.floor(c / SIDE) - ty)];
-    return Math.max(a, b) + (SQ2 - 1) * Math.min(a, b);
+  /** Shortest possible way from a cell to the goal. */
+  const left = (i, j) => {
+    const a = Math.abs(i - tx);
+    const b = Math.abs(j - ty);
+    return a > b ? a + (SQ2 - 1) * b : b + (SQ2 - 1) * a;
   };
   const start = HALF * SIDE + HALF;
   cost.fill(Infinity);
@@ -104,32 +120,40 @@ export function detour(w, u, gx, gy, giveWay = false) {
     return top;
   };
   cost[start] = 0;
-  total[start] = left(start);
+  total[start] = left(HALF, HALF);
   push(start);
   let best = start;
+  let least = left(HALF, HALF);
   while (size > 0) {
     const c = pop();
     if (done[c]) continue;
     done[c] = 1;
-    if (left(c) < left(best)) best = c;
-    if (left(c) === 0) break;
-    const [cx, cy] = [c % SIDE, Math.floor(c / SIDE)];
+    const cx = c % SIDE;
+    const cy = (c - cx) / SIDE;
+    const l = left(cx, cy);
+    if (l < least) {
+      least = l;
+      best = c;
+    }
+    if (l === 0) break;
     for (let q = 0; q < 8; q++) {
-      const [nx, ny] = [cx + DX[q], cy + DY[q]];
+      const nx = cx + DX[q];
+      const ny = cy + DY[q];
       if (nx < 0 || ny < 0 || nx >= SIDE || ny >= SIDE) continue;
       const n = ny * SIDE + nx;
-      if (done[n] || !isFree(n) || (q > 3 && (!isFree(cy * SIDE + nx) || !isFree(ny * SIDE + cx)))) continue;
+      if (done[n] || !isFree(nx, ny) || (q > 3 && (!isFree(nx, cy) || !isFree(cx, ny)))) continue;
       const g = cost[c] + (q > 3 ? SQ2 : 1);
       if (g >= cost[n]) continue;
       cost[n] = g;
-      total[n] = g + left(n);
+      total[n] = g + left(nx, ny);
       from[n] = c;
       push(n);
     }
   }
   // the furthest point of the way that can be reached in a straight line
   for (let c = best; c !== start && c >= 0; c = from[c]) {
-    const [x, y] = at(c);
+    const x = xs[c % SIDE];
+    const y = ys[Math.floor(c / SIDE)];
     if (from[c] === start || (!inTheWay(list, u.x, u.y, x, y) && w.nav.lineClear(u.x, u.y, x, y))) return [x, y];
   }
   return nextTo(STEP) || [u.x, u.y]; // as close as the grid allows, or surrounded: wait
