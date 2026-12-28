@@ -23,7 +23,7 @@ const xs = new Float64Array(SIDE); // where the columns and rows are on the map
 const ys = new Float64Array(SIDE);
 
 /** Units that others cannot walk through. */
-export const isSolid = (u) => !u.dead && !u.flying && !u.motion && !u.omni && u.kind !== K.WARD && u.kind !== K.SUMMON && !(u.states & (F.PHASED | F.AIR));
+export const isSolid = (u) => !u.dead && !u.flying && !u.motion && !u.omni && u.kind !== K.WARD && (u.kind !== K.SUMMON || u.illusion) && !(u.states & (F.PHASED | F.AIR));
 /** How close the centres of two units may get. */
 export const elbowRoom = (a, b) => (a.radius + b.radius) * 0.95;
 

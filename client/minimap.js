@@ -88,7 +88,7 @@ export class Minimap {
       else if (e.kind === K.NEUTRAL) this.dot(x, y, 2, '#c9a35a');
       else if (e.kind === K.BOSS) this.dot(x, y, 6, '#d08cff');
       else if (e.kind === K.RUNE) this.dot(x, y, 5, RUNES[e.type].color);
-      else if (e.kind === K.WARD) this.dot(x, y, 4, '#ffe27a');
+      else if (e.kind === K.WARD) this.dot(x, y, 4, e.type === 'sentry' ? '#4ab8ff' : '#ffe27a');
       else if (e.kind === K.COURIER) this.dot(x, y, 3, '#ffffff');
       else if (e.kind === K.ZONE && e.type === 'tp') {
         c.strokeStyle = e.team === 0 ? '#ffd76a' : '#ff7a5a';

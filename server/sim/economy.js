@@ -295,6 +295,15 @@ function placeInInventory(p, item) {
   return true;
 }
 
+/** Fill the Bottles that `p` carries, as the fountain does. */
+export function fillBottles(p) {
+  for (const it of p.items) {
+    if (!it?.def.flask || it.charges >= it.def.flask) continue;
+    it.charges = it.def.flask;
+    p.itemsRev++;
+  }
+}
+
 /** Buy an item (components already owned are used up). Returns an error string or null. */
 export function buy(w, p, id) {
   const def = ITEMS[id];

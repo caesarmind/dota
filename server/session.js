@@ -8,7 +8,7 @@ import { canAttack } from './sim/combat.js';
 import { buy, buyback, levelAbility, netWorth, sell, sendCourier, swapItems } from './sim/economy.js';
 import { giveOrder } from './sim/orders.js';
 import { World } from './sim/world.js';
-import { PrivateView, SPECTATOR, View } from './view.js';
+import { PrivateView, SPECTATOR, View, publicItem } from './view.js';
 
 const STEP_MS = 1000 / TICK_RATE;
 const ABANDON_MS = 12000; // a bot takes over this long after a player disconnects
@@ -215,7 +215,7 @@ export class Session {
     const msg = JSON.stringify({
       t: 'end', winner: w.over.winner, time: Math.round(w.over.time), score: w.score,
       players: w.players.map((p) => ({
-        ...p.stats, id: p.id, name: p.name, team: p.team, hero: p.heroId, level: p.hero.level, net: netWorth(p), items: p.items.map((i) => i?.id ?? ''),
+        ...p.stats, id: p.id, name: p.name, team: p.team, hero: p.heroId, level: p.hero.level, net: netWorth(p), items: p.items.map((i) => publicItem(i, p.hero)),
       })),
     });
     for (const c of this.clients) c.send(msg);

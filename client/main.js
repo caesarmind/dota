@@ -7,6 +7,7 @@ import { Sound } from './audio.js';
 import { Controls } from './controls.js';
 import { $, el, text } from './dom.js';
 import { iconSvg } from './draw.js';
+import { itemTile, parseItem } from './itempic.js';
 import { Hud, PLAYER_COLORS } from './hud.js';
 import { Input } from './input.js';
 import { LAYOUTS, cleanBinds, keyFor, keysOf, label, panKeys } from './keys.js';
@@ -456,8 +457,9 @@ class Game {
       el('tbody', {}, ...m.players.filter((p) => p.team === t).map((p) => el(`tr${p.id === this.state.you ? '.me' : ''}`, {},
         el('td.p', {}, el('img', { src: heroPortrait(p.hero, 48), alt: '' }), el('span', {}, el('b', {}, p.name, p === best ? el('span.mvp', { title: tr`Most valuable player`, html: iconSvg('laurels-trophy') }) : null), el('small', {}, HEROES[p.hero].name))),
         ...[p.level, p.kills, p.deaths, p.assists, `${p.lastHits}/${p.denies}`, short(p.net), short(p.heroDamage), short(p.buildingDamage), short(p.healing)].map((v) => el('td', {}, String(v))),
-        el('td.items', {}, ...p.items.filter(Boolean).map((id) => {
-          const n = el('span.mini-item', { html: `<span class="tile" style="--c:${ITEMS[id].color}">${iconSvg(ITEMS[id].icon)}</span>` });
+        el('td.items', {}, ...p.items.filter(Boolean).map((s) => {
+          const { id, look } = parseItem(s);
+          const n = el('span.mini-item', { html: itemTile(ITEMS[id], '', look) });
           n.dataset.tip = `item:${id}`;
           return n;
         }))))));

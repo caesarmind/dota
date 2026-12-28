@@ -4,17 +4,19 @@ import {
   BOUNTY_RUNE_INTERVAL, DAY_LENGTH, DT, F, GLYPH_COOLDOWN, GLYPH_DURATION, INVENTORY_SLOTS, K, LONG_AGO, NEUTRAL_INTERVAL,
   POWER_RUNE_INTERVAL, PREGAME_TIME, SPEEDS, START_GOLD, WAVE_INTERVAL, speedRules,
 } from '../../shared/constants.js';
+import { RUNES } from '../../shared/buffs.js';
 import { HEROES, HERO_BASE } from '../../shared/heroes.js';
 import { HERO_SPAWNS, RUNE_SPOTS } from '../../shared/map.js';
 import { mulberry32 } from '../../shared/util.js';
 import { Ability, Portal } from './ability.js';
 import { elbowRoom, isSolid } from './avoid.js';
 import { addBuff, removeBuff, updateBuffs } from './buffs.js';
-import { blinkTo, updateProjectiles } from './combat.js';
+import { blinkTo, giveMana, heal, updateProjectiles } from './combat.js';
 import {
   initCamps, noteAggression, spawnBoss, spawnBuildings, spawnNeutrals, spawnWave, updateCreep, updateLocks, updateNeutral, updateTower, wakeCamp,
 } from './creeps.js';
 import { addGold, economyTick, onKill, respawn, updateCourier } from './economy.js';
+import { spawnIllusions } from './illusions.js';
 import { ITEMFX } from './itemfx.js';
 import { Nav } from './nav.js';
 import { steer, updateOrders } from './orders.js';
@@ -27,7 +29,11 @@ export const DEFAULT_SETTINGS = {
   passiveGold: 1.7, // per second, before goldMul
 };
 
-export const POWER_RUNES = ['haste', 'dd', 'regen', 'invis', 'arcane'];
+export const POWER_RUNES = ['haste', 'dd', 'regen', 'invis', 'arcane', 'illusion', 'shield'];
+const WATER_UNTIL = 300; // the first runes in the river, at 2:00 and 4:00, are water
+const WATER = { heal: 130, mana: 80 };
+const SHIELD = { part: 0.5, dur: 75 };
+const ILLUSIONS = { count: 2, duration: 75, damage: 35 };
 const RUNE_BUFFS = {
   haste: { id: 'rune_haste', dur: 22, states: F.HASTE },
   dd: { id: 'rune_dd', dur: 40, states: F.DDAMAGE, props: { dmgPct: 100 } },
@@ -41,7 +47,7 @@ const emptyStats = () => ({
   heroDamage: 0, damageTaken: 0, buildingDamage: 0, healing: 0, towers: 0, wards: 0,
 });
 
-/** Town Portal: channel, then appear next to an allied building. */
+/** Town Portal: channel, then appear next to an allied building; with Boots of Travel also next to a creep or hero. */
 const TOWN_PORTAL = {
   cast(w, u, ab, o) {
     let best = null;
@@ -54,15 +60,23 @@ const TOWN_PORTAL = {
       }
     };
     for (const b of w.buildings) if (!b.dead && b.team === u.team) consider(b);
-    if (u.hasTravel) for (const c of w.units) if (!c.dead && c.team === u.team && c.kind === K.CREEP) consider(c);
+    if (u.travel) for (const c of w.units) if (!c.dead && c.team === u.team && c.kind === K.CREEP) consider(c);
+    if (u.travel > 1) for (const h of w.heroes) if (!h.dead && h.team === u.team && h !== u) consider(h);
     const a = Math.atan2(o.y - best.y, o.x - best.x);
     const reach = Math.min(bestD, 420);
-    const [x, y] = w.nav.nearestFree(best.x + Math.cos(a) * Math.max(reach, best.radius + 50), best.y + Math.sin(a) * Math.max(reach, best.radius + 50));
+    const gap = Math.max(reach, best.radius + 50);
+    const spot = () => w.nav.nearestFree(best.x + Math.cos(a) * gap, best.y + Math.sin(a) * gap);
+    let [x, y] = spot();
     const dur = ab.def.channel;
     const from = w.addZone({ type: 'tp', x: u.x, y: u.y, radius: 90, team: u.team, src: u, dur });
     const to = w.addZone({ type: 'tp', x, y, radius: 90, team: u.team, src: u, dur, reveal: false });
     return {
-      dur, every: 1,
+      dur, every: 0.1,
+      onTick() {
+        if (!best.isHero || best.dead) return;
+        [x, y] = spot();
+        Object.assign(to, { x, y });
+      },
       onEnd(done) {
         from.until = 0;
         to.until = 0;
@@ -248,6 +262,7 @@ export class World {
       if (!it) continue;
       const { def } = it;
       if (def.props) h.mods.push({ props: def.props });
+      if (def.props?.chosen) h.mods.push({ props: { [it.chosen(h)]: def.props.chosen } });
       if (seen.has(it.id)) continue; // unique effects do not stack
       seen.add(it.id);
       if (def.crit) h.mods.push({ crit: def.crit });
@@ -277,7 +292,7 @@ export class World {
 
   itemUsed(u, it) {
     const p = u.player;
-    for (const o of p.items) if (o && o.id === it.id) Object.assign(o, { cdEnd: it.cdEnd, cdTotal: it.cdTotal });
+    for (const o of p.items) if (o && (o.id === it.id || (it.def.shared && o.def.shared === it.def.shared))) Object.assign(o, { cdEnd: it.cdEnd, cdTotal: it.cdTotal });
     if (it.def.charges) {
       it.charges--;
       if (it.charges <= 0) p.items[p.items.indexOf(it)] = null;
@@ -332,6 +347,10 @@ export class World {
       t.modsDirty = true;
     }
     t.recalc();
+    if (t.illusion) { // it bursts like a bubble: no corpse, no news, no reward
+      this.fx('blinkout', t.x, t.y, { c: '#8ad0ff' });
+      return;
+    }
     this.ev(['x', t.id, src ? src.id : 0], t.x, t.y);
     if (again) {
       t.reviveAt = this.time + again;
@@ -367,11 +386,20 @@ export class World {
       this.nextPower += POWER_RUNE_INTERVAL;
       if (this.time > 60) {
         this.runes = this.runes.filter((r) => r.type === 'bounty');
+        if (this.time < WATER_UNTIL) {
+          for (const pos of RUNE_SPOTS.power) this.addRune('water', pos);
+          this.spawnBounty();
+          return;
+        }
         const i = this.rng() < 0.5 ? 0 : 1;
         this.addRune(POWER_RUNES[Math.floor(this.rng() * POWER_RUNES.length)], RUNE_SPOTS.power[i]);
         if (this.time > 600) this.addRune(POWER_RUNES[Math.floor(this.rng() * POWER_RUNES.length)], RUNE_SPOTS.power[1 - i]);
       }
     }
+    this.spawnBounty();
+  }
+
+  spawnBounty() {
     if (this.time >= this.nextBounty) {
       this.nextBounty += BOUNTY_RUNE_INTERVAL;
       this.runes = this.runes.filter((r) => r.type !== 'bounty');
@@ -390,16 +418,48 @@ export class World {
         if (h.dead || h.omni || Math.hypot(h.x - r.x, h.y - r.y) > 105) continue;
         this.runes.splice(this.runes.indexOf(r), 1);
         this.ev(['rune', h.id, r.type], h.x, h.y);
-        if (r.type === 'bounty') {
-          const g = 34 + Math.max(0, this.time / 60) * 3;
-          for (const p of this.players) if (p.team === h.team) addGold(this, p, p === h.player ? g * 1.5 : g, 4);
-        } else {
-          addBuff(this, h, RUNE_BUFFS[r.type], h);
-          this.evTeam(h.team, ['msg', `${h.name} picked up a ${{ haste: 'Haste', dd: 'Double Damage', regen: 'Regeneration', invis: 'Invisibility', arcane: 'Arcane' }[r.type]} rune`, h.player.id]);
+        const bottle = h.player.items.find((it) => it?.def.flask && !it.rune);
+        if (bottle) {
+          bottle.rune = r.type;
+          bottle.runeEnd = this.time + bottle.val('store');
+          bottle.charges = Math.max(bottle.charges, r.type === 'bounty' || r.type === 'water' ? 2 : bottle.def.flask);
+          h.player.itemsRev++;
+        } else this.applyRune(h, r.type);
+        if (r.type !== 'bounty') {
+          this.evTeam(h.team, ['msg', `${h.name} picked up a ${RUNES[r.type].name} rune`, h.player.id]);
         }
         break;
       }
     }
+  }
+
+  applyRune(h, type) {
+    if (type === 'bounty') {
+      const g = 34 + Math.max(0, this.time / 60) * 3;
+      for (const p of this.players) if (p.team === h.team) addGold(this, p, p === h.player ? g * 1.5 : g, 4);
+    } else if (type === 'water') {
+      heal(this, h, h, WATER.heal);
+      giveMana(h, WATER.mana);
+    } else if (type === 'shield') {
+      const shield = Math.round(h.maxHp * SHIELD.part);
+      const b = addBuff(this, h, { id: 'rune_shield', dur: SHIELD.dur, shield }, h);
+      if (b) b.shieldMax = shield;
+    } else if (type === 'illusion') spawnIllusions(this, h, { ...ILLUSIONS, taken: h.melee ? 200 : 300 });
+    else addBuff(this, h, RUNE_BUFFS[type], h);
+  }
+
+  /** Let the rune out of a Bottle. */
+  releaseRune(h, it) {
+    const { rune } = it;
+    it.rune = null;
+    h.player.itemsRev++;
+    this.ev(['rune', h.id, rune], h.x, h.y);
+    this.applyRune(h, rune);
+  }
+
+  /** Runes do not stay in a Bottle for ever. */
+  checkBottles() {
+    for (const h of this.heroes) if (!h.dead) for (const it of h.player.items) if (it?.rune && this.time >= it.runeEnd) this.releaseRune(h, it);
   }
 
   // --- main loop ------------------------------------------------------------------------------------------------
@@ -438,7 +498,10 @@ export class World {
     if (!this.boss && time >= this.bossAt) spawnBoss(this);
     for (const h of this.heroes) for (const ab of h.abilities) if (ab.def.charges) ab.refill(this, h);
     this.spawnRunes();
-    if (tick % 4 === 0) this.pickRunes();
+    if (tick % 4 === 0) {
+      this.pickRunes();
+      this.checkBottles();
+    }
     if (tick % 30 === 0) economyTick(this);
     if (this.hazards.length) this.hazards = this.hazards.filter((h) => h.until > time);
 

@@ -231,7 +231,7 @@ export function canCastNow(w, u, ab) {
 
 /** Is `t` a legal target for the ability? */
 export function validTarget(w, u, ab, t) {
-  if (!t || t.dead || t.isBuilding || t.untargetable || t.kind === K.WARD || t.kind === K.SUMMON) return false;
+  if (!t || t.dead || t.isBuilding || t.untargetable || t.kind === K.WARD || (t.kind === K.SUMMON && !t.illusion)) return false;
   const on = ab.def.on ?? ab.def.active?.on;
   const ally = t.team === u.team;
   if (on === 'enemy' && ally) return false;
@@ -312,7 +312,7 @@ function finishCast(w, u, o) {
     impl.toggle?.(w, u, ab, ab.on);
     return;
   }
-  if (ab.id !== 'phase_boots') breakStealth(w, u);
+  if (ab.id !== 'phase_boots' && ab.id !== 'power_treads') breakStealth(w, u);
   u.mana -= ab.manaCost;
   const cd = ab.cooldown(u);
   ab.cdTotal = cd;

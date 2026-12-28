@@ -266,7 +266,7 @@ time go.
 | 15 steps (0.5 s) | Auras |
 | 30 steps (1 s) | Income, courier |
 | 45 steps (1.5 s) | Shopping and learning for players who asked for it |
-| 30 / 60 / 120 / 180 s | Waves of creeps / camps / power runes / bounty runes |
+| 30 / 60 / 120 / 180 s | Waves of creeps / camps / power runes (water at 2:00 and 4:00) / bounty runes |
 
 A step has 33 ms. On average it needs 0.4 ms with Node and 1.7 ms in the Go program ([measured on a PC](docs/run-without-node.md#what-it-costs)).
 
@@ -300,7 +300,11 @@ flowchart TB
 ```
 
 **Map.** The map has 10,000 x 10,000 units, 100 x 100 tiles for terrain and sight, and 200 x 200 cells for walking. Server and browser build it from
-`shared/map.js`, so it is never sent. One half is the other one turned around, which makes it fair. It is flat; hills in the 3D view are decoration.
+`shared/map.js`, so it is never sent. One half is the other one turned around, which makes it fair. The ground
+has three levels: the river and the boss pits (0), lanes, jungle and base ramps (1), and the bases (2). Smaller hills in the 3D view are decoration.
+
+**Illusions.** `illusions.js` makes the copies of the Illusion rune. On the server they are summoned units (`K.SUMMON` with `illusion: true`), so no rule
+mistakes them for a hero. `View.head()` sends them as heroes, and only their own team learns that they are not real.
 
 **Walking.** `nav.js` finds the way around trees, cliffs and buildings (A* on the cells). `avoid.js` then plans a short detour around units that
 stand in the way.
@@ -351,7 +355,9 @@ flowchart TB
 
 `view.js` compares each view with what was sent last, and sends the difference. That is worked out once per team, not once per player.
 
-Trees and cliffs block sight, and nobody looks up into a base. `vision.js` remembers what can be seen from a tile, because the map never changes. An
+Trees and cliffs block sight, and nobody looks up: not from the river onto the land, and not from the land into a base. Ranged attacks at a target on
+higher ground miss with a chance of `UPHILL_MISS`; attacks that never miss, towers and melee units are not affected. Bots count this when they judge a
+fight, and climb between two shots. `vision.js` remembers what can be seen from a tile, because the map never changes. An
 event belongs to a place and only reaches teams that see it. `ev` in `world.js` does that; `evAll`, `evTeam` and `evTo` are for news that everybody,
 one team or one player gets.
 

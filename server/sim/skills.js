@@ -76,7 +76,7 @@ export const SKILLS = {
       const speed = ab.def.speed;
       launchLinear(w, {
         src: u, x: u.x, y: u.y, angle: angleTo(u, o), speed, range: ab.val('range') + u.castRangeBonus, width: ab.def.width, sprite: 'hook',
-        filter: (t) => t.kind !== K.WARD && t.kind !== K.COURIER && t.kind !== K.SUMMON && t.kind !== K.BOSS,
+        filter: (t) => t.kind !== K.WARD && t.kind !== K.COURIER && (t.kind !== K.SUMMON || t.illusion) && t.kind !== K.BOSS,
         onUnit(t) {
           if (t.team !== u.team) dealDamage(w, u, t, ab.val('damage'), 'pure', { pierce: true, aggro: true });
           if (t.dead) return true;

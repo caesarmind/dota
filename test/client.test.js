@@ -64,7 +64,7 @@ test('models.bin has every hero, creep, building and rune, and all indices are v
   const { buf, data, models } = readModels();
   const ids = new Set(models.map((m) => m.id));
   const sides = ['dawn', 'dusk'].flatMap((t) => ['melee', 'ranged', 'siege', 'tower1', 'tower2', 'tower3', 'tower4', 'barracks_melee', 'barracks_ranged', 'ancient', 'fountain', 'ruin'].map((n) => `${t}_${n}`));
-  for (const id of [...HERO_IDS, ...sides, 'behemoth', 'courier', 'ward', 'totem', ...['arcane', 'bounty', 'dd', 'haste', 'invis', 'regen'].map((r) => `rune_${r}`)]) assert.ok(ids.has(id), `${id} is missing`);
+  for (const id of [...HERO_IDS, ...sides, 'behemoth', 'courier', 'ward', 'totem', ...['arcane', 'bounty', 'dd', 'haste', 'invis', 'regen', 'illusion', 'shield', 'water'].map((r) => `rune_${r}`)]) assert.ok(ids.has(id), `${id} is missing`);
   for (const m of models) {
     const at = data + m.tAt;
     const size = m.wide ? 4 : 2;

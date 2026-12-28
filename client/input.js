@@ -123,7 +123,7 @@ export class Input {
       const a = d.active;
       return {
         id: d.id, name: d.name, target: a?.target ?? 'passive', on: a?.on, range: a?.range ?? 0, radius: a?.radius ?? 0, mana: a?.mana ?? 0,
-        anywhere: !!a?.anywhere, cdEnd: it[2], level: 1, color: d.color, empty: (d.charges || d.stick) && it[1] <= 0,
+        anywhere: !!a?.anywhere, cdEnd: it[2], level: 1, color: d.color, empty: (d.charges || d.stick || d.flask) && it[1] <= 0,
       };
     }
     const id = this.heroData()?.abilities[slot.s];

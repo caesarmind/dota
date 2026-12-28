@@ -56,6 +56,9 @@ export const SELL_RATIO = 0.5;
 export const FULL_REFUND_TIME = 10;
 export const SHOP_RADIUS = 1500; // distance from the fountain in which the shop delivers directly
 
+/** Chance that a ranged attack misses a target on higher ground. */
+export const UPHILL_MISS = 0.25;
+
 export const TP_COOLDOWN = 60;
 export const TP_CHANNEL = 3;
 export const GLYPH_COOLDOWN = 240;

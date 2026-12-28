@@ -5,11 +5,11 @@ import { SHOP_RADIUS } from '/shared/constants.js';
 import { BUILDS_INTO, ITEMS, ITEM_CATEGORIES, missingFor } from '/shared/items.js';
 import { $, cls, el, html, text } from './dom.js';
 import { iconSvg } from './draw.js';
+import { itemTile } from './itempic.js';
 import { inBrackets } from './keys.js';
 import { tr } from './lang.js';
 import { itemBody } from './tooltip.js';
 
-const tile = (d, size = '') => `<span class="tile ${size}" style="--c:${d.color}">${iconSvg(d.icon)}</span>`;
 /** Is `id` part of the finished item `big`? */
 const contains = (big, id) => big === id || (ITEMS[big].from ?? []).some((c) => contains(c, id));
 
@@ -51,7 +51,7 @@ export class Shop {
   item(id, cat = false) {
     const d = ITEMS[id];
     const price = el('small', {}, d.cost);
-    const root = el('button.item', { html: tile(d), ariaLabel: d.name }, price);
+    const root = el('button.item', { html: itemTile(d), ariaLabel: d.name }, price);
     root.onclick = () => this.select(id);
     root.ondblclick = () => this.buy(id);
     root.oncontextmenu = (e) => {
@@ -166,7 +166,7 @@ export class Shop {
     const part = (c) => {
       const i = pool.indexOf(c);
       if (i >= 0) pool.splice(i, 1);
-      const n = el(`button.item${i >= 0 ? '.have' : ''}`, { html: tile(ITEMS[c]), ariaLabel: ITEMS[c].name, onclick: () => this.select(c), oncontextmenu: (e) => {
+      const n = el(`button.item${i >= 0 ? '.have' : ''}`, { html: itemTile(ITEMS[c]), ariaLabel: ITEMS[c].name, onclick: () => this.select(c), oncontextmenu: (e) => {
         e.preventDefault();
         this.buy(c);
       } }, el('small', {}, i >= 0 ? tr`owned` : ITEMS[c].cost));
@@ -177,14 +177,14 @@ export class Shop {
     const into = BUILDS_INTO[id];
     if (into) {
       nodes.push(el('div.into', {}, el('small', {}, tr`Builds into`), ...into.map((c) => {
-        const n = el('button.mini-item', { html: tile(ITEMS[c]), ariaLabel: ITEMS[c].name, onclick: () => this.select(c) });
+        const n = el('button.mini-item', { html: itemTile(ITEMS[c]), ariaLabel: ITEMS[c].name, onclick: () => this.select(c) });
         n.dataset.tip = `item:${c}`;
         return n;
       })));
     }
     const pinned = this.pinned === id;
     this.detail.replaceChildren(
-      el('div.top', {}, el('span', { html: tile(d, 'big') }), el('div', {}, el('h3', {}, d.name), el('small', {}, plan.cost < d.cost ? tr`${plan.cost} gold missing of ${d.cost}` : tr`${d.cost} gold`)),
+      el('div.top', {}, el('span', { html: itemTile(d, 'big') }), el('div', {}, el('h3', {}, d.name), el('small', {}, plan.cost < d.cost ? tr`${plan.cost} gold missing of ${d.cost}` : tr`${d.cost} gold`)),
         el('div.do', {},
           el(`button.main${gold >= plan.cost ? '' : '.poor'}`, { onclick: () => this.buy(id) }, gold >= plan.cost ? tr`Buy` : tr`Buy part`),
           el('button.pin', { title: tr`Show this item as your next goal`, onclick: () => {
@@ -232,7 +232,7 @@ export class Shop {
     const d = ITEMS[n.id];
     const gold = this.g.state.me.gold ?? 0;
     const ready = gold >= n.cost;
-    html(box, `${tile(d)}<span><small>${this.pinned ? tr`Goal` : tr`Next item`}</small><b></b></span><em></em><u></u>`);
+    html(box, `${itemTile(d)}<span><small>${this.pinned ? tr`Goal` : tr`Next item`}</small><b></b></span><em></em><u></u>`);
     text($('b', box), d.name);
     text($('em', box), ready ? tr`Buy` : n.cost - gold);
     $('u', box).style.width = `${Math.min(100, (gold / Math.max(1, n.cost)) * 100)}%`;

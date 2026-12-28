@@ -129,7 +129,7 @@ export class Effects {
       }
       case 'm': {
         const u = this.unit(ev[1]);
-        if (u) this.text(u.px, u.py, ev[2] ? tr`immune` : tr`miss`, '#c8ccd8', 17);
+        if (u) this.text(u.px, u.py, ev[2] === 1 ? tr`immune` : ev[2] === 2 ? tr`uphill miss` : tr`miss`, '#c8ccd8', 17);
         break;
       }
       case 'x': this.death(ev); break;

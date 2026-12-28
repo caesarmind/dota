@@ -530,6 +530,8 @@ export class Renderer3D extends Renderer {
     else if (e.has(F.INVULN) && !e.has(F.AIR)) rim = [1.3, 1.3, 1.5, 0.8];
     else if (e.has(F.DDAMAGE)) rim = [0.2, 0.55, 1.8, 0.8 + 0.2 * sin(now * 7)];
     else if (e.kind === K.CREEP && e.level > 1) rim = [...(e.team ? [1.4, 0.3, 0.08] : [1.3, 0.95, 0.3]), 0.35 * (e.level - 1)];
+    if (e.illusion) tint = [0.2, 0.55, 1.6, 0.45];
+    if (e.type === 'sentry') tint = [0.15, 0.6, 1.6, 0.45];
     e.flash = max(0, (e.flash ?? 0) - this.dt * 6);
     const flash = e.flash * (e.kind === K.BOSS ? 0.12 : 0.5); // five heroes at once would keep Roshan white all the time
     this.crowd.add(f, { group: hero ? G.hero : G.unit, team: TEAMS[e.team] ?? NEUTRAL_TEAM, alpha: e.fade * (invis ? 0.45 + sin(now * 3) * 0.06 : 1), tint, rim, flash, seed: (e.id % 97) / 97 });

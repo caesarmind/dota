@@ -30,16 +30,17 @@ player as well as for ten.
 ## What is in the game
 
 - **22 heroes** with four abilities each, up to level 25
-- **86 items** from Dota, 42 of them built from others, with a suggested plan for every hero
+- **98 items** from Dota, 48 of them built from others, with a suggested plan for every hero
 - **One large map** with three lanes, towers and barracks, 16 jungle camps, runes and Roshan
 - **3D in the browser:** two forests that look and sound different, sun and moon with shadows, and spells that light up their surroundings
+- **High ground:** from the river nobody sees up onto the land, and from the land nobody sees into a base. Ranged attacks uphill miss 25% of the time
 - **Fog of war,** wards, invisibility and detection. The server never sends you what your team cannot see
 - **Everything that belongs to a match:** day and night, couriers, town portals, denying, buyback, super and mega creeps
 - **Bots in four levels,** from *Easy* to *Brutal*. They last-hit, deny, fight, push, defend, hunt Roshan, shop and place wards. Only *Brutal* gets a
   bonus: 30% more gold and experience
 - **Music that follows the match,** over 200 sounds made from real recordings, and 23 voices with more than 450 lines
 
-**Not in it:** high ground (hills are only decoration), draft modes and bans, talents, neutral items, replays, saved statistics and touch controls. One
+**Not in it:** draft modes and bans, talents, neutral items, replays, saved statistics and touch controls. One
 program hosts one match at a time.
 
 ## Heroes
@@ -140,6 +141,7 @@ Each team has a base with an Ancient in it. Destroy the Ancient of the other tea
 - **Badly hurt?** Press <kbd>T</kbd> twice to teleport home, where the fountain heals you.
 - **Towers** can only be destroyed from the outside in. Behind the last one of a lane stand the barracks. When they fall, your creeps in that lane
   become stronger.
+- **High ground** helps you. Do not shoot up from the river or at a base from below: a quarter of ranged attacks miss, and you cannot see who is there.
 - **Roshan** waits in a pit at the river. Whoever kills him gets a second life, valid for five minutes.
 
 ### Keys

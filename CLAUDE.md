@@ -48,7 +48,7 @@ go run ./tools/package [windows-x64 ...]                                 # packs
 
 **Bots** (`server/sim/bots.js`) issue the same orders as players. A `TeamMind` chooses the goal of the team, a `BotBrain` plays one hero. When to use each ability or item is in `server/sim/botskills.js`.
 
-**Two complete renderers** show the same state and events: 3D (`view3d.js`, `magic.js`, on the WebGL2 layer in `client/gl/`) and the flat map (`renderer.js`, `fx.js`, `sprites.js`). Anything new that the server shows (`w.fx('name')`, a missile `sprite`, a zone `type`) needs a picture in both. Hills and scenery in 3D are only decoration; the rules know a flat map.
+**Two complete renderers** show the same state and events: 3D (`view3d.js`, `magic.js`, on the WebGL2 layer in `client/gl/`) and the flat map (`renderer.js`, `fx.js`, `sprites.js`). Anything new that the server shows (`w.fx('name')`, a missile `sprite`, a zone `type`) needs a picture in both. The rules know three levels of ground (`levelAt` in `shared/map.js`): river, land and base. Other hills and scenery in 3D are only decoration.
 
 **Sound** comes as finished recordings in `client/sound/**/*.bank` (many MP3s in one file: one for the effects, one for the surroundings, one per piece of music and per voice). `client/sound/bank.js` loads them, `client/audio.js` decides what to play. They are made in `tools/sound/`:
 
@@ -68,6 +68,8 @@ Numbers and descriptions are in `shared/`, behaviour is in `server/sim/`, joined
 | First twelve heroes | `shared/heroes.js` | `server/sim/skills.js` |
 | Last ten heroes ("originals") | `shared/originals.js` | `server/sim/originals.js` |
 | Items | `shared/items.js` | `server/sim/itemfx.js` |
+
+Painted item pictures are 128x128 PNGs in `client/items/`, named by item id and listed in `PAINTED` in `client/itempic.js`. Items with several pictures (Power Treads, Bottle) add `_` and what `Item.look()` returns. Items without one show their icon from `client/icons.js`.
 
 The comments at the top of `shared/heroes.js` and `server/sim/skills.js` define the data format and the hooks (`cast`, `passive`, `toggle`, `periodic`). Client parts of the ten originals are in `client/originals2d.js` and `client/originals3d.js`, their sounds in `tools/sound/originals.js`; the general modules merge these tables into their own.
 

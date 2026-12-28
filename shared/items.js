@@ -2,6 +2,9 @@
 // Items with `from` are assembled from components; `recipe` is the extra combine cost.
 // cost is filled in automatically for assembled items.
 
+/** Shared by the ring and the boots made from it: one id, so that carrying both gives it once. */
+const BASILIUS = { id: 'ring_basilius', radius: 1200, team: 'ally', props: { mpRegen: 1 } };
+
 export const ITEMS = {
   // --- consumables ---------------------------------------------------------------------------
   tango: {
@@ -19,10 +22,20 @@ export const ITEMS = {
     active: { target: 'unit', on: 'ally', range: 350, cd: 0.5 }, v: { mana: 180, duration: 20 },
     desc: 'Active: restores {mana} mana over {duration}s to you or an ally. Ends when hit by a hero or tower.',
   },
+  mango: {
+    name: 'Enchanted Mango', cost: 65, icon: 'shiny-apple', color: '#e8902a', cat: 'consumable', charges: 1, stack: true,
+    active: { target: 'unit', on: 'ally', range: 400, cd: 0.5 }, v: { mana: 100 },
+    desc: 'Active: instantly restores {mana} mana to you or an ally.',
+  },
   ward: {
     name: 'Observer Ward', cost: 60, icon: 'eyeball', color: '#e8c84a', cat: 'consumable', charges: 1, stack: true,
     active: { target: 'point', range: 500, cd: 1 }, v: { vision: 1300, duration: 300 },
     desc: 'Active: plants an invisible ward that grants vision ({vision} radius) for {duration}s. Also reveals invisible units and enemy wards within 500.',
+  },
+  sentry: {
+    name: 'Sentry Ward', cost: 50, icon: 'eyeball', color: '#4aa8f0', cat: 'consumable', charges: 1, stack: true,
+    active: { target: 'point', range: 500, cd: 1 }, v: { radius: 1000, duration: 420 },
+    desc: 'Active: plants an invisible ward that reveals invisible units and enemy wards within {radius} for {duration}s. It hardly sees anything else by itself.',
   },
   dust: {
     name: 'Dust of Appearance', cost: 80, icon: 'powder', color: '#c9b0e0', cat: 'consumable', charges: 2, stack: true,
@@ -65,17 +78,26 @@ export const ITEMS = {
   sages_mask: { name: "Sage's Mask", cost: 175, icon: 'tribal-mask', color: '#6a8fe0', cat: 'basic', props: { mpRegen: 0.8 } },
   chainmail: { name: 'Chainmail', cost: 550, icon: 'chain-mail', color: '#a0b0c0', cat: 'basic', props: { armor: 4 } },
   platemail: { name: 'Platemail', cost: 1400, icon: 'breastplate', color: '#b8c4d0', cat: 'basic', props: { armor: 10 } },
+  ring_tarrasque: { name: 'Ring of Tarrasque', cost: 1700, icon: 'fire-ring', color: '#e0503a', cat: 'basic', props: { hpRegen: 12 } },
   cloak: { name: 'Cloak', cost: 800, icon: 'cloak', color: '#7f5fc0', cat: 'basic', props: { mr: 20 } },
   ring_health: { name: 'Ring of Health', cost: 825, icon: 'fire-ring', color: '#5fbf6a', cat: 'basic', props: { hpRegen: 6 } },
   void_stone: { name: 'Void Stone', cost: 825, icon: 'crystal-ball', color: '#5a5fc0', cat: 'basic', props: { mpRegen: 2.2 } },
   vitality_booster: { name: 'Vitality Booster', cost: 1000, icon: 'heart-drop', color: '#d0404a', cat: 'basic', props: { hp: 250 } },
+  wizard_hat: { name: 'Wizard Hat', cost: 250, icon: 'hood', color: '#e0d0a0', cat: 'basic', props: { mp: 125 } },
   energy_booster: { name: 'Energy Booster', cost: 800, icon: 'water-drop', color: '#4a7fe0', cat: 'basic', props: { mp: 250 } },
   point_booster: { name: 'Point Booster', cost: 1200, icon: 'star-swirl', color: '#a05fd0', cat: 'basic', props: { hp: 175, mp: 175 } },
+  wind_lace: { name: 'Wind Lace', cost: 225, icon: 'headband-knot', color: '#60d0d0', cat: 'basic', v: { ms: 15 }, desc: 'Passive: +{ms} movement speed. Several Wind Laces do not stack.' },
   boots: { name: 'Boots of Speed', cost: 500, icon: 'boots', color: '#a0703f', cat: 'basic', props: { boots: 45 } },
   magic_stick: {
     name: 'Magic Stick', cost: 200, icon: 'fairy-wand', color: '#50c0b0', cat: 'basic', stick: 10,
     active: { target: 'none', cd: 13 }, v: { per: 15, max: 10 },
     desc: 'Gains a charge when a visible enemy casts a spell nearby (max {max}). Active: restores {per} health and mana per charge.',
+  },
+
+  bottle: {
+    name: 'Bottle', cost: 675, icon: 'round-potion', color: '#3fc0d8', cat: 'support', flask: 3,
+    active: { target: 'none', cd: 0.5 }, v: { heal: 110, mana: 60, duration: 2.7, store: 90 },
+    desc: 'Active: restores {heal} health and {mana} mana over {duration}s. Ends when hit by a hero or tower. Your fountain refills its 3 charges. A rune you pick up refills it too and is kept inside for up to {store}s: use the Bottle to release it.',
   },
 
   // --- early upgrades --------------------------------------------------------------------------------
@@ -87,21 +109,40 @@ export const ITEMS = {
   bracer: { name: 'Bracer', from: ['circlet', 'gauntlets'], recipe: 210, icon: 'bracer', color: '#c0503a', cat: 'support', props: { str: 5, agi: 2, int: 2, dmg: 3, hpRegen: 1 } },
   wraith_band: { name: 'Wraith Band', from: ['circlet', 'slippers'], recipe: 210, icon: 'bracers', color: '#4fae5a', cat: 'support', props: { agi: 5, str: 2, int: 2, as: 5, armor: 1.5 } },
   null_talisman: { name: 'Null Talisman', from: ['circlet', 'mantle'], recipe: 210, icon: 'gem-pendant', color: '#4f7fd0', cat: 'support', props: { int: 5, str: 2, agi: 2, spellAmp: 3, mpRegen: 0.6 } },
-  power_treads: { name: 'Power Treads', from: ['boots', 'haste_gloves', 'belt'], recipe: 0, icon: 'metal-boot', color: '#d0a04a', cat: 'support', props: { boots: 45, as: 25, primary: 10 } },
+  ring_basilius: {
+    name: 'Ring of Basilius', from: ['sages_mask'], recipe: 250, icon: 'ring', color: '#9080f0', cat: 'support',
+    props: { mpRegen: 0.25 }, aura: BASILIUS,
+    desc: 'Aura: allies within 1200 gain +1 mana regeneration.',
+  },
+  power_treads: {
+    name: 'Power Treads', from: ['boots', 'haste_gloves', 'belt'], recipe: 0, icon: 'metal-boot', color: '#d0a04a', cat: 'support',
+    props: { boots: 45, as: 25, chosen: 10 }, active: { target: 'none', cd: 0.5 },
+    desc: 'Active: switches the chosen attribute from strength to intelligence to agility. Starts with the main attribute of your hero.',
+  },
   phase_boots: {
     name: 'Phase Boots', from: ['boots', 'attack_blades', 'chainmail'], recipe: 0, icon: 'wingfoot', color: '#c0c8d0', cat: 'support',
     props: { boots: 45, dmg: 18, armor: 4 }, active: { target: 'none', cd: 8 }, v: { ms: 20, duration: 3 },
     desc: 'Active: +{ms}% movement speed and walk through units for {duration}s.',
   },
+  tranquil_boots: {
+    name: 'Tranquil Boots', from: ['boots', 'wind_lace', 'ring_regen'], recipe: 0, icon: 'leather-boot', color: '#5fbf6a', cat: 'support',
+    props: { boots: 45 }, v: { ms: 65, regen: 14, rest: 13 },
+    desc: 'Passive: +{ms} movement speed instead of +45, and {regen} health per second. Attacking or being hurt by an enemy hero turns this off for {rest}s.',
+  },
   arcane_boots: {
-    name: 'Arcane Boots', from: ['boots', 'energy_booster'], recipe: 100, icon: 'boot-prints', color: '#5f8ff0', cat: 'support',
-    props: { boots: 45, mp: 250 }, active: { target: 'none', cd: 50 }, v: { mana: 175, radius: 1200 },
-    desc: 'Active: restores {mana} mana to all allied heroes within {radius}.',
+    name: 'Arcane Boots', from: ['boots', 'ring_basilius', 'wizard_hat'], recipe: 325, icon: 'boot-prints', color: '#5f8ff0', cat: 'support',
+    props: { boots: 45, mp: 150, mpRegen: 0.25 }, aura: BASILIUS, active: { target: 'none', cd: 50 }, v: { mana: 150, radius: 1200 },
+    desc: 'Active: restores {mana} mana to all allied heroes within {radius}. Aura: +1 mana regeneration.',
   },
   travel_boots: {
     name: 'Boots of Travel', from: ['boots'], recipe: 2000, icon: 'winged-leg', color: '#7fd0f0', cat: 'support',
     props: { boots: 95, tp: 1 },
     desc: 'Town Portal cooldown is halved and it can also target allied lane creeps.',
+  },
+  travel_boots_2: {
+    name: 'Boots of Travel 2', from: ['travel_boots'], recipe: 2000, icon: 'winged-leg', color: '#e0b040', cat: 'support',
+    props: { boots: 120, tp: 2 },
+    desc: 'Town Portal cooldown is halved and it can also target allied lane creeps and heroes. It follows a hero who moves.',
   },
   ogre_blade: { name: 'Sange', from: ['ogre_axe', 'belt'], recipe: 600, icon: 'croc-sword', color: '#d0503a', cat: 'weapon', props: { str: 16, statusRes: 16, dmg: 8 } },
   swift_blade: { name: 'Yasha', from: ['alacrity_blade', 'band'], recipe: 600, icon: 'saber-slash', color: '#5fc06a', cat: 'weapon', props: { agi: 16, as: 15, msPct: 8 } },
@@ -143,8 +184,26 @@ export const ITEMS = {
   aether_lens: { name: 'Aether Lens', from: ['energy_booster', 'void_stone'], recipe: 650, icon: 'magnifying-glass', color: '#70a0f0', cat: 'caster', props: { mp: 350, mpRegen: 2.5, castRange: 200 }, desc: '+200 cast range.' },
   blink: {
     name: 'Blink Dagger', cost: 2250, icon: 'plain-dagger', color: '#50a0f0', cat: 'support',
-    active: { target: 'point', range: 1200, cd: 14, anywhere: true }, v: { block: 3 },
+    active: { target: 'point', range: 1200, cd: 14, anywhere: true }, shared: 'blink', v: { block: 3 },
     desc: 'Active: teleport up to 1200 units. Cannot be used within {block}s of taking damage from a hero.',
+  },
+  overwhelming_blink: {
+    name: 'Overwhelming Blink', from: ['blink', 'reaver'], recipe: 1500, icon: 'plain-dagger', color: '#e0502a', cat: 'support',
+    props: { str: 25 }, active: { target: 'point', range: 1200, cd: 14, anywhere: true }, shared: 'blink',
+    v: { block: 3, radius: 800, damage: 200, slow: 50, as: 50, duration: 6 },
+    desc: 'Active: teleport up to 1200 units. Cannot be used within {block}s of taking damage from a hero. Where you land, enemies within {radius} take {damage} damage and lose {slow}% movement speed and {as} attack speed for {duration}s.',
+  },
+  swift_blink: {
+    name: 'Swift Blink', from: ['blink', 'eaglesong'], recipe: 1500, icon: 'plain-dagger', color: '#6fd03a', cat: 'support',
+    props: { agi: 25 }, active: { target: 'point', range: 1200, cd: 14, anywhere: true }, shared: 'blink',
+    v: { block: 3, ms: 40, bonus: 35, duration: 6 },
+    desc: 'Active: teleport up to 1200 units. Cannot be used within {block}s of taking damage from a hero. Then +{ms}% movement speed and +{bonus} agility for {duration}s.',
+  },
+  arcane_blink: {
+    name: 'Arcane Blink', from: ['blink', 'mystic_staff'], recipe: 1500, icon: 'plain-dagger', color: '#a05af0', cat: 'support',
+    props: { int: 25 }, active: { target: 'point', range: 1200, cd: 14, anywhere: true }, shared: 'blink',
+    v: { block: 3, less: 30, amp: 15, duration: 6 },
+    desc: 'Active: teleport up to 1200 units. Cannot be used within {block}s of taking damage from a hero. Then {less}% less cooldown and +{amp}% spell damage for {duration}s.',
   },
 
   // --- caster artifacts -------------------------------------------------------------------------------------
@@ -193,7 +252,7 @@ export const ITEMS = {
     auras: [{ radius: 1200, team: 'ally', props: { as: 25, armor: 5 }, buildings: true }, { radius: 1200, team: 'enemy', props: { armor: -5 }, buildings: true }],
     desc: 'Aura: allies gain +25 attack speed and +5 armor; enemies lose 5 armor.',
   },
-  titan_heart: { name: 'Heart of Tarrasque', from: ['reaver', 'vitality_booster'], recipe: 1200, icon: 'heart-organ', color: '#e03a3a', cat: 'armor', props: { str: 40, hp: 250, hpRegenPct: 1.2 }, desc: 'Regenerates 1.2% of maximum health per second.' },
+  titan_heart: { name: 'Heart of Tarrasque', from: ['reaver', 'ring_tarrasque'], recipe: 500, icon: 'heart-organ', color: '#e03a3a', cat: 'armor', props: { str: 40, hp: 250, hpRegenPct: 1.2 }, desc: 'Regenerates 1.2% of maximum health per second.' },
 
   // --- weapons --------------------------------------------------------------------------------------------------------
   fury_axe: {
@@ -285,7 +344,7 @@ export function missingFor(id, owned) {
 
 /** Human-readable stat lines for tooltips. */
 export const PROP_LABELS = {
-  str: ['Strength', ''], agi: ['Agility', ''], int: ['Intelligence', ''], all: ['All attributes', ''], primary: ['Primary attribute', ''],
+  str: ['Strength', ''], agi: ['Agility', ''], int: ['Intelligence', ''], all: ['All attributes', ''], chosen: ['Chosen attribute', ''],
   dmg: ['Damage', ''], dmgPct: ['Damage', '%'], creepDmg: ['Damage vs creeps', ''], as: ['Attack speed', ''], armor: ['Armor', ''], mr: ['Magic resistance', '%'],
   ms: ['Movement speed', ''], boots: ['Movement speed', ''], msPct: ['Movement speed', '%'], hp: ['Health', ''], mp: ['Mana', ''],
   hpRegen: ['Health regeneration', ''], mpRegen: ['Mana regeneration', ''], hpRegenPct: ['Max health regeneration', '%'],

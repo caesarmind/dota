@@ -1,5 +1,6 @@
-// The land in three dimensions. The rules of the game only know a flat map (shared/map.js); hills, river bed and
-// everything that stands around are made here, the same for every player, and change nothing about where one can walk.
+// The land in three dimensions. The rules of the game only know three levels of ground (river, land, base; see levelOf in
+// shared/map.js), and the river bed and the bases made here match them. Small hills and everything that stands around are
+// decoration, the same for every player, and change nothing about where one can walk.
 import { TILES, WORLD } from '/shared/constants.js';
 import { ANCIENTS, BASE_CENTER, BOSS_PITS, CAMPS, FOUNTAINS, PATHS, T, buildMap, laneDist, riverDist } from '/shared/map.js';
 import { noise2, polyDist } from '/shared/util.js';

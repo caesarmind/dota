@@ -501,6 +501,7 @@ export class Magic extends Effects {
       if (often(26)) { const a = random() * TAU; this.dust(e.px + cos(a) * 170, e.py + sin(a) * 170, 1, 10, 80, '#b8a888'); }
     }
     if (e.has(F.IMMUNE)) { s.lamp(e.px, e.py, 240, [1.6, 1.1, 0.35], 1); if (often(14)) this.bit(e.px + rnd(-34, 34), y + rnd(0, top), e.py + rnd(-34, 34), { kind: P.star, c: [2, 1.4, 0.4], r: 8, vy: 60, life: 0.6 }); }
+    if (e.hasBuff('rune_shield')) this.bubble(s, mid, top * 0.62, [0.35, 1.1, 1.6], now);
     if (e.hasBuff('dawn_shield')) this.bubble(s, mid, top * 0.62, [1.5, 1.1, 0.4], now);
     if (e.has(F.INVULN) && !e.has(F.AIR) && !e.isBuilding) this.bubble(s, mid, top * 0.62, [1, 1.1, 1.4], now);
     if (e.hasBuff('guardian_angel')) {
@@ -525,7 +526,7 @@ export class Magic extends Effects {
     if (e.has(F.STUN) && !e.has(F.AIR)) for (let i = 0; i < 4; i++) { const a = now * 4.6 + (i / 4) * TAU; s.dot(e.px + cos(a) * 26, y + top + 8 + sin(now * 7 + i) * 3, e.py + sin(a) * 26, 13, [2.4, 1.8, 0.5], 1, P.star, { turn: now * 3 }); }
     if (e.has(F.SILENCE)) s.mark(D.ring, e.px, e.py, 44, [0.9, 0.4, 1.7], 0.7, { x: 9, y: 2.5, add: 0.7 });
     if (e.hasBuff('blood_hunger') && often(9)) this.bit(e.px + rnd(-18, 18), y + rnd(20, 80), e.py + rnd(-18, 18), { kind: P.flake, c: [0.4, 0.01, 0.015], r: 3.4, vy: 20, g: 400, life: 0.5, add: 0 });
-    if ((e.hasBuff('salve') || e.hasBuff('tango') || e.hasBuff('rune_regen')) && often(8)) this.bit(e.px + rnd(-26, 26), y + rnd(0, 40), e.py + rnd(-26, 26), { kind: P.star, c: [0.35, 1.8, 0.6], r: 8, vy: 70, life: 0.9, drag: 0.4 });
+    if ((e.hasBuff('salve') || e.hasBuff('bottle') || e.hasBuff('tango') || e.hasBuff('rune_regen')) && often(8)) this.bit(e.px + rnd(-26, 26), y + rnd(0, 40), e.py + rnd(-26, 26), { kind: P.star, c: [0.35, 1.8, 0.6], r: 8, vy: 70, life: 0.9, drag: 0.4 });
     if (e.has(F.HASTE) && e.moveBlend > 0.4) { if (often(40)) this.bit(e.px + rnd(-14, 14), y + rnd(10, top), e.py + rnd(-14, 14), { kind: P.spark, stretch: 7, c: [2.4, 0.6, 0.3], r: 3, vx: -cos(e.angle) * 170, vz: -sin(e.angle) * 170, life: 0.3 }); }
     if (e.has(F.DDAMAGE) && often(22)) this.bit(mid[0] + rnd(-26, 26), mid[1] + rnd(-30, 30), mid[2] + rnd(-26, 26), { kind: P.spark, stretch: 5, c: [0.4, 1, 3], r: 3, vx: rnd(-90, 90), vy: rnd(-30, 140), vz: rnd(-90, 90), life: 0.25 });
   }
