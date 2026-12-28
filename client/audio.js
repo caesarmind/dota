@@ -18,11 +18,12 @@ const HERO = {
   boltz: [0, 0, 'flesh'], sylara: [0, 0, 'flesh'], elsyn: [0, 0, 'flesh'], ignia: [0, 0, 'flesh'], maleth: [0, 0, 'flesh'], thalia: ['heavy', 'blunt', 'metal'],
   kettle: [0, 0, 'flesh'], mycel: [0, 0, 'flesh'], hulda: ['heavy', 'blunt', 'flesh'], straw: [0, 0, 'stone'], tallow: ['heavy', 'blade', 'metal'],
   barnacle: ['heavy', 'blunt', 'flesh'], zilk: ['blade', 'dagger', 'flesh'], bryony: [0, 0, 'flesh'], grimbrok: ['claw', 'claw', 'flesh'], hopscotch: [0, 0, 'flesh'],
+  witch_doctor: [0, 0, 'flesh'], jakiro: [0, 0, 'flesh'],
 };
 /** What a missile sounds like when it arrives. */
 export const IMPACT = {
   bullet: 'bullet', snipe: 'bullet', arrow: 'arrow', frostarrow: 'frost', frost: 'frost', fire: 'fire', shadow: 'shadow', creepbolt: 'spark', boulder: 'boulder', tower: 'tower', fountain: 'frost', dagger: 'dagger', feather: 'claw', hammer: 'storm',
-  bomb: 'bomb', plague: 'plague', spark: 'spark', venom: 'venom', toxin: 'venom', glaive: 'glaive',
+  bomb: 'bomb', plague: 'plague', spark: 'spark', venom: 'venom', toxin: 'venom', glaive: 'glaive', spirit: 'spirit', wardshot: 'wardshot', twinbreath: 'twinbreath',
 };
 const USE = {
   salve: 'potion', clarity: 'potion', tango: 'tango', ward: 'ward', phase_boots: 'boots', arcane_boots: 'potion', warding_pipe: 'horn', guardian_helm: 'horn', magic_stick: 'potion', wand: 'potion',

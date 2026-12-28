@@ -1,5 +1,6 @@
-// Spells of the ten heroes of shared/originals.js in three dimensions. The flat pictures are in originals2d.js.
+// Spells of the heroes of shared/originals.js in three dimensions. The flat pictures are in originals2d.js.
 // Same rules as magic.js, which puts these tables next to its own: x and z lie on the ground, y is the height.
+import { F } from '/shared/constants.js';
 import { hash2 } from '/shared/util.js';
 import { linear } from './gl/mat.js';
 import { D, P, R } from './gl/sparks.js';
@@ -20,6 +21,12 @@ const PINK = [2.2, 0.35, 1.2];
 const VENOM = [0.75, 1.5, 0.14];
 const INK = [0.05, 0.035, 0.11];
 const FOAM = [0.75, 1, 1.1];
+const WISP = [0.85, 2.2, 0.32]; // the light in the lanterns of the Witch Doctor
+const CURSE = [1.5, 0.36, 1.9];
+const HEAL = [0.35, 1.6, 0.5];
+const FROST = [0.55, 1.25, 2.1];
+const PALE = [0.62, 0.86, 1.05]; // breath in cold air
+const LAVA = [2.3, 0.75, 0.13];
 
 const spot = (r) => { const a = random() * TAU; const d = sqrt(random()) * r; return [cos(a) * d, sin(a) * d]; };
 const play = (e, name, x, z) => e.g.sound.play(name, { px: x, py: z });
@@ -45,6 +52,23 @@ const miasma = (e, at, c, often) => {
   if (often(20)) e.bit(...at, { kind: P.glow, c: random() < 0.4 ? TEAL : c, r: rnd(3, 6), vx: rnd(-26, 26), vy: rnd(-20, 30), vz: rnd(-26, 26), life: 0.5 });
 };
 
+/** Small green flames that stay behind and look for the way back. */
+const wisps = (e, at, c, often) => {
+  for (let i = often(52); i > 0; i--) e.bit(at[0] + rnd(-4, 4), at[1] + rnd(-4, 4), at[2] + rnd(-4, 4), { kind: P.flame, turn: 0, c: WISP, r: rnd(8, 15), vx: rnd(-16, 16), vy: rnd(0, 46), vz: rnd(-16, 16), life: 0.34, grow: -14 });
+  if (often(12)) e.bit(...at, { kind: P.star, c: WISP, r: rnd(4, 8), vx: rnd(-40, 40), vy: rnd(-10, 50), vz: rnd(-40, 40), life: 0.5, drag: 1.2 });
+};
+/** What trickles out of the cask on its way: medicine, or the opposite. */
+const POWDER = [[1, 0.7, 0.18], [1, 0.3, 0.62], [0.9, 0.82, 0.5]];
+const powder = (e, at, _, often) => {
+  for (let i = often(34); i > 0; i--) e.bit(at[0] + rnd(-6, 6), at[1] + rnd(-6, 6), at[2] + rnd(-6, 6), { kind: P.smoke, c: POWDER[Math.floor(random() * 3)], a: 0.5, r: rnd(5, 9), vx: rnd(-14, 14), vy: rnd(-40, 4), vz: rnd(-14, 14), life: 0.6, grow: 14, add: 0.25 });
+  if (often(16)) e.bit(...at, { kind: P.star, c: [2.2, 0.6, 1.4], r: rnd(4, 7), vx: rnd(-50, 50), vy: rnd(-20, 50), vz: rnd(-50, 50), life: 0.45 });
+};
+/** Fire so hot that it drips. */
+const lava = (e, at, _, often) => {
+  for (let i = often(80); i > 0; i--) e.bit(at[0] + rnd(-6, 6), at[1] + rnd(-6, 6), at[2] + rnd(-6, 6), { kind: P.flame, c: random() < 0.4 ? EMBER : FIRE, r: rnd(12, 22), vx: rnd(-24, 24), vy: rnd(-10, 44), vz: rnd(-24, 24), life: 0.36, grow: -16 });
+  for (let i = often(40); i > 0; i--) e.bit(...at, { kind: P.flake, c: LAVA, r: rnd(3, 6), vx: rnd(-40, 40), vy: rnd(-20, 40), vz: rnd(-40, 40), life: 0.6, g: 560, add: 0.5 });
+};
+
 export const ORIGINAL_SHOTS3 = {
   bomb: { c: '#ffb040', model: 'fx_bomb', size: 1.05, arc: 80, spin: 7, trail: fuse, k: 1.6, light: 110 },
   plague: { c: '#b083ff', r: 10, trail: miasma, k: 2, light: 140 },
@@ -57,6 +81,85 @@ export const ORIGINAL_SHOTS3 = {
   ghostfire: { c: '#9fc8ff', r: 17, trail: coldTrail, k: 2.2, light: 230 },
   brine: { c: '#6fd0f0', r: 13, trail: drops([0.6, 0.95, 1.15], 90, 6), k: 1.3, light: 120 },
   viper: { c: '#b4ff3a', model: 'fx_viper', size: 1.45, trail: drops([0.7, 1.6, 0.1], 90, 5), k: 1.8, light: 230 },
+  spirit: { c: '#a4ff4a', r: 9, trail: wisps, k: 1.8, light: 130 },
+  cask: { c: '#ff8ad0', model: 'fx_cask', size: 1.25, arc: 70, spin: 11, trail: powder, k: 1.3, light: 140 },
+  wardshot: { c: '#9cff3a', r: 12, trail: wisps, k: 2.2, light: 190 },
+  // the heads take turns: which picture it is depends on the one that spat it
+  twinbreath: { c: '#bfe6ff', r: 11, trail: 'frost', k: 2, light: 150, heads: ['icebolt', 'firebolt'] },
+  icebolt: { c: '#9fe0ff', r: 12, trail: 'frost', k: 2.2, light: 170 },
+  firebolt: { c: '#ff7a24', r: 13, trail: 'fire', k: 2.5, light: 200 },
+  liquidfire: { c: '#ff8420', r: 18, trail: lava, k: 2.8, light: 290, head: 1, hit: (e, at) => e.embers(...at, 14, 300) },
+};
+
+// --- what runs along a line: trail while it moves, show for as long as it can be seen ------------------------------------------
+
+/** How wide it is where it is now. */
+const wideAt = (l) => l.width + (l.widen - l.width) * (l.d / l.range);
+/** Where a breath is, o: sideways from -1 to 1. It leaves the mouth and comes down to the ground on its first steps. */
+function front(e, l, o, back = 0) {
+  const [c, n] = [cos(l.a), sin(l.a)];
+  const [d, w] = [l.d - back, (o * wideAt(l)) / 2];
+  const [x, z] = [l.x + c * d - n * w, l.y + n * d + c * w];
+  return [x, e.ground(x, z) + 86 * (1 - clamp(l.d / 240)), z];
+}
+/** Its edge: a bow that everybody can see coming. */
+function crest(e, s, l, h, w, c, a) {
+  s.ribbon(Array.from({ length: 11 }, (_, i) => { const o = i / 5 - 1; const p = front(e, l, o, 70 * o * o); p[1] += h; return p; }), (q) => w * (0.35 + 0.65 * sin(q * PI)), c, (q) => a * (0.3 + 0.7 * sin(q * PI)), R.beam);
+}
+/** Marks that stay on the ground behind it, one for every step of its way. */
+function behind(e, l, step, draw) {
+  const i = Math.floor(l.d / step);
+  if (i === l.marks) return;
+  l.marks = i;
+  const [x, , z] = front(e, l, 0);
+  draw(x, z, wideAt(l) * 0.62, i);
+}
+
+export const ORIGINAL_LINES3 = {
+  icebreath: {
+    trail(e, l, many) {
+      const [c, n] = [cos(l.a), sin(l.a)];
+      for (let i = many(6); i > 0; i--) {
+        const p = front(e, l, rnd(-1, 1), rnd(0, 50));
+        const v = rnd(160, 520);
+        e.bit(p[0], p[1] + rnd(6, 64), p[2], { kind: P.smoke, c: PALE, a: 0.42, r: rnd(16, 32), vx: c * v, vz: n * v, vy: rnd(-6, 50), life: rnd(0.35, 0.75), drag: 2, grow: 42, add: 0.3 });
+      }
+      for (let i = many(4); i > 0; i--) {
+        const p = front(e, l, rnd(-1, 1), rnd(0, 40));
+        const v = rnd(280, 640);
+        e.bit(p[0], p[1] + rnd(4, 70), p[2], { kind: random() < 0.3 ? P.star : P.flake, c: [0.9, 1.4, 1.9], r: rnd(2.5, 6), vx: c * v, vz: n * v, vy: rnd(-40, 60), life: rnd(0.4, 0.8), drag: 1.8 });
+      }
+      behind(e, l, 105, (x, z, r, i) => e.show3(2.6, (s, k) => s.mark(D.frost, x, z, r, [0.46, 0.7, 0.92], 0.8 * min(1, (1 - k) * 2.2), { seed: hash2(i, l.id, 1), add: 0.08 })));
+    },
+    show(e, s, l) {
+      if (l.done) return;
+      crest(e, s, l, 34, 62, FROST, 0.8);
+      crest(e, s, l, 22, 24, [1.9, 2.4, 2.9], 0.8);
+      const [x, , z] = front(e, l, 0);
+      s.lamp(x, z, 460, [0.4, 0.95, 1.7], 1.1);
+    },
+  },
+  firebreath: {
+    trail(e, l, many) {
+      const [c, n] = [cos(l.a), sin(l.a)];
+      for (let i = many(9); i > 0; i--) {
+        const p = front(e, l, rnd(-1, 1), rnd(0, 60));
+        const v = rnd(60, 330);
+        e.bit(p[0], p[1] + rnd(4, 44), p[2], { kind: P.flame, turn: 0, c: random() < 0.35 ? EMBER : FIRE, r: rnd(18, 44), vx: c * v, vz: n * v, vy: rnd(40, 180), life: rnd(0.3, 0.75), drag: 1.6 });
+      }
+      if (many(1.4)) { const p = front(e, l, rnd(-0.9, 0.9)); e.bit(p[0], p[1] + 40, p[2], { kind: P.spark, stretch: 5, c: [3, 1.7, 0.5], r: 3, vx: c * 300, vz: n * 300, vy: rnd(80, 280), g: 420, life: 0.7 }); }
+      behind(e, l, 105, (x, z, r, i) => e.show3(3.4, (s, k) => {
+        s.mark(D.scorch, x, z, r, [0.02, 0.012, 0.01], 0.7 * min(1, (1 - k) * 2.6), { seed: hash2(i, l.id, 2), add: 0 });
+        if (k < 0.5 && random() < 0.16) { const [px, pz] = spot(r * 0.8); e.flame(x + px, z + pz, e.ground(x + px, z + pz) + 6, 13); }
+      }));
+    },
+    show(e, s, l) {
+      if (l.done) return;
+      crest(e, s, l, 30, 74, [2.6, 0.7, 0.1], 0.8);
+      const [x, , z] = front(e, l, 0);
+      s.lamp(x, z, 520, [2.6, 0.9, 0.2], 1.2);
+    },
+  },
 };
 
 // --- areas that stay --------------------------------------------------------------------------------------------
@@ -124,7 +227,93 @@ export const ORIGINAL_ZONES3 = {
     if (random() < dt * 13) { const [px, pz] = spot(z.radius * 0.85); const y = e.ground(z.x + px, z.y + pz); e.bit(z.x + px, y + 12, z.y + pz, { kind: P.smoke, c: [0.24, 0.5, 0.06], a: 0.3, r: rnd(18, 34), vy: rnd(16, 40), life: 1.4, grow: 26, drag: 0.3, add: 0.25 }); }
     if (random() < dt * 16) { const [px, pz] = spot(z.radius * 0.9); e.bit(z.x + px, e.ground(z.x + px, z.y + pz) + rnd(6, 30), z.y + pz, { kind: P.glow, c: random() < 0.25 ? PINK : VENOM, a: 0.8, r: rnd(3, 6), vy: rnd(20, 60), life: 1, drag: 0.4 }); }
   },
+  /** Ice Path: ice runs out along the ground and grows into a hedge of crystals on both sides. */
+  icepath(e, s, z, left, age, now, dt) {
+    const { l, at, yaw } = along(z);
+    const end = clamp(left / 0.45);
+    const grown = (d) => clamp((age - (d / l) * 0.2) / 0.16);
+    if (!z.landed) { z.landed = 1; e.g.shake(3); }
+    if (end < 1 && !z.broken) { // it breaks
+      z.broken = 1;
+      for (let d = 50; d < l; d += 90) for (const o of [-1, 1]) { const [x, y] = at(d, o * z.radius * 0.8); e.chips(x, e.ground(x, y) + 30, y, 4, 230, '#a8dcf4', 5); }
+      play(e, 'icebreak', ...at(l / 2, 0));
+    }
+    const steps = Math.round(l / 88);
+    for (let i = 0; i <= steps; i++) {
+      const d = (i / steps) * l;
+      const g = grown(d) * end;
+      if (g <= 0.01) continue;
+      const [x, y] = at(d, 0);
+      s.mark(D.frost, x, y, z.radius * 1.12, [0.5, 0.76, 1], 0.95 * g, { seed: hash2(i, z.id, 1), add: 0.08 });
+      if (i % 3 === 1) s.lamp(x, y, z.radius * 2, [0.35, 0.75, 1.25], 0.7 * g);
+    }
+    const rows = Math.round(l / 46);
+    for (let i = 0; i <= rows; i++) for (const o of [-1, 1]) {
+      const h = (k) => hash2(i, z.id, k + o);
+      const d = ((i + (h(3) - 0.5) * 0.7) / rows) * l;
+      const g = grown(d);
+      const up = (1 + 0.28 * sin(g * PI)) * g * end; // they shoot out a little too far
+      if (up <= 0.01) continue;
+      const [x, y] = at(d, o * (z.radius - 18 + (h(5) - 0.5) * 34));
+      s.thing('fx_ice', put(x, e.ground(x, y) - 7, y, yaw + (o > 0 ? 0 : PI) + (h(7) - 0.5) * 1.1, 0.2 + h(9) * 0.32, (h(11) - 0.5) * 0.3, 0.6 + h(13) * 0.36, (0.62 + h(15) * 0.72) * up), [1.05, 1, 0.98], 0.8);
+      if (i % 2 === 0) { // low splinters in the middle, for those who look where they step
+        const [px, pz] = at(d, o * z.radius * h(17) * 0.7);
+        s.thing('fx_ice', put(px, e.ground(px, pz) - 5, pz, h(19) * 6, 0.3, 0.2, 0.3, (0.15 + h(21) * 0.16) * up), [1.05, 1, 0.98], 0.8);
+      }
+    }
+    if (age < 0.4) for (let i = count(dt * 260); i > 0; i--) { const [x, y] = at(min(l, (age / 0.2) * l) * random(), rnd(-1, 1) * z.radius); e.bit(x, e.ground(x, y) + 10, y, { kind: random() < 0.4 ? P.star : P.chip, c: [0.8, 1.3, 1.8], r: rnd(3, 6), vx: rnd(-60, 60), vz: rnd(-60, 60), vy: rnd(80, 280), g: 620, life: 0.6, spin: 8, add: 0.4 }); }
+    if (random() < dt * 24 * end) { const [x, y] = at(random() * l, rnd(-1, 1) * z.radius); e.bit(x, e.ground(x, y) + 12, y, { kind: P.smoke, c: PALE, a: 0.3, r: rnd(20, 36), vx: rnd(-14, 14), vz: rnd(-14, 14), vy: rnd(6, 26), life: 1.3, grow: 24, drag: 0.4, add: 0.25 }); }
+    if (random() < dt * 12 * end) { const [x, y] = at(random() * l, rnd(-1, 1) * z.radius); e.bit(x, e.ground(x, y) + rnd(20, 70), y, { kind: P.star, c: [1.2, 1.8, 2.4], r: rnd(4, 8), vy: 10, life: 0.6 }); }
+  },
+  /** Macropyre: the ground itself burns, highest along the edges, so that nobody has to guess where it ends. */
+  macropyre(e, s, z, left, age, now, dt) {
+    const { l, at } = along(z);
+    const end = clamp(left / 0.8);
+    const reach = -z.radius + (l + 2 * z.radius) * out3(clamp(age / 0.5)); // the fire runs away from him
+    if (!z.landed) {
+      z.landed = 1;
+      e.g.shake(8);
+      e.show3(left + 5, (q, k) => { for (let d = 0; d <= l; d += 160) q.mark(D.scorch, ...at(d, 0), z.radius * 1.25, [0.02, 0.012, 0.01], 0.85 * min(1, k * 14) * min(1, ((1 - k) * (left + 5)) / 3), { seed: hash2(d, z.id, 1), add: 0 }); });
+    }
+    const steps = Math.round(l / 118);
+    for (let i = 0; i <= steps; i++) {
+      const d = (i / steps) * l;
+      const g = clamp((reach - d) / 140) * end;
+      if (g <= 0.01) continue;
+      const [x, y] = at(d, 0);
+      s.mark(D.splat, x, y, z.radius * 1.18, [0.95, 0.2, 0.02], 0.5 * g, { seed: hash2(i, z.id, 2), turn: i * 1.7, add: 0.35 });
+      if (i % 2 === 0) s.mark(D.cracks, x, y, z.radius * 1.05, [2.4, 0.8, 0.12], g, { x: 10, y: 0.7 + 0.2 * sin(now * 2.4 + i), t: 1, seed: hash2(i, z.id, 3) });
+      if (i % 3 === 1) s.lamp(x, y, z.radius * 1.7, [2.5, 0.85, 0.2], (0.75 + 0.12 * sin(now * 13 + i * 2)) * g);
+    }
+    // flames in rows across it; at both ends it is round
+    const rows = Math.round((l + 1.7 * z.radius) / 50);
+    for (let i = 0; i <= rows; i++) {
+      const d = -0.85 * z.radius + (i / rows) * (l + 1.7 * z.radius);
+      const g = clamp((reach - d) / 90) * end;
+      if (g <= 0.01) continue;
+      const out = max(0, -d, d - l);
+      const wide = sqrt(max(0, z.radius ** 2 - out ** 2));
+      for (let j = -2; j <= 2; j++) {
+        const h = (k) => hash2(i * 7 + j, z.id, k);
+        const edge = Math.abs(j) === 2;
+        const [x, y] = at(d + (h(1) - 0.5) * 34, wide * (edge ? Math.sign(j) * (0.9 + h(2) * 0.1) : j * 0.46 + (h(2) - 0.5) * 0.3));
+        const r = (edge ? 62 : 38) * (0.7 + h(3) * 0.6) * (0.4 + 0.6 * g) * (1 + 0.12 * sin(now * (5 + h(4) * 4) + i + j));
+        const y0 = e.ground(x, y);
+        s.dot(x, y0 + r * 0.66, y, r, h(5) < 0.35 ? EMBER : FIRE, (0.9 + 0.16 * sin(now * (2 + h(6) * 3) + h(7) * 6)) * min(1, g * 1.4), P.flame, { seed: h(8), add: 0.18 });
+        if (edge) s.dot(x, y0 + r * 0.4, y, r * 1.5, [1.9, 0.55, 0.08], 0.3 * g, P.glow);
+      }
+    }
+    for (let i = count(dt * 46 * end); i > 0; i--) { const d = random() * min(l, max(0, reach)); const [x, y] = at(d, rnd(-1, 1) * z.radius); e.bit(x, e.ground(x, y) + rnd(10, 60), y, { kind: P.spark, stretch: 4, c: [3, 1.5, 0.35], r: rnd(1.8, 3), vx: rnd(-24, 24), vz: rnd(-24, 24), vy: rnd(90, 260), life: rnd(0.6, 1.2), drag: 0.5 }); }
+    if (random() < dt * 9 * end) { const [x, y] = at(random() * l, rnd(-0.9, 0.9) * z.radius); e.bit(x, e.ground(x, y) + 60, y, { kind: P.smoke, c: [0.06, 0.05, 0.05], a: 0.32, r: rnd(22, 38), vy: rnd(60, 120), life: 1.5, grow: 34, drag: 0.4, add: 0 }); }
+  },
 };
+/** A zone that is a line: how long it is, the point d units along it and o units to its side, and which way the side is. */
+function along(z) {
+  const [dx, dy] = [z.x2 - z.x, z.y2 - z.y];
+  const l = hypot(dx, dy) || 1;
+  const [c, n] = [dx / l, dy / l];
+  return { l, at: (d, o) => [z.x + c * d - n * o, z.y + n * d + c * o], yaw: atan2(-n, c) };
+}
 const mixHeat = (k) => [2.1 + k * 0.4, lerp(1, 0.28, k), lerp(0.28, 0.08, k)];
 
 // --- what belongs to a unit: by hero (or kind and type), and by the effect it is under ---------------------------------
@@ -194,6 +383,38 @@ const BODY = {
       s.thing('fx_glaive', put(u.px + cos(a) * r, y + top * 0.5 + 12 * sin(now * 2.6 + i * 1.6), u.py + sin(a) * r, now * 16 + i, 0.24, 0, 1.05), [1, 1.05, 1.2], 2);
     }
   },
+  /** The lantern on his staff never quite keeps its light to itself. While he channels, it goes over to the ward. */
+  witch_doctor(e, s, u, fig, { often, now }) {
+    const a = e.tipOf(u);
+    if (often(7)) e.bit(a[0] + rnd(-6, 6), a[1] + rnd(-2, 10), a[2] + rnd(-6, 6), { kind: P.flame, turn: 0, c: WISP, a: 0.8, r: rnd(5, 9), vy: rnd(24, 60), life: 0.5, grow: -8 });
+    if (!u.has(F.CHANNEL)) return;
+    s.mark(D.circle, u.px, u.py, 96, WISP, 0.7, { x: 1.2, add: 0.6 });
+    let ward = null;
+    for (const w of e.g.state.ents.values()) if (w.type === 'death_ward' && w.team === u.team) ward = w;
+    if (!ward) return;
+    const b = e.unitMid(ward, 0.72);
+    s.ribbon(Array.from({ length: 12 }, (_, i) => { const q = i / 11; return [lerp(a[0], b[0], q), lerp(a[1], b[1], q) + 26 * sin(q * PI) + 5 * sin(q * 9 - now * 7) * sin(q * PI), lerp(a[2], b[2], q)]; }), 11, WISP, (q) => 0.55 * sin(q * PI) ** 0.5, R.stream);
+  },
+  /** Its faces glow, lights climb around the stake, and a ring shows how far it reaches. */
+  death_ward(e, s, u, fig, { y, often, now }) {
+    s.mark(D.ring, u.px, u.py, u.reach ?? 625, [0.55, 1.5, 0.2], 0.5, { x: 56, y: 3, z: 0.03, add: 0.6 });
+    s.mark(D.circle, u.px, u.py, 74, WISP, 0.6, { x: -0.8, add: 0.6 });
+    s.lamp(u.px, u.py, 330, WISP, 0.5 + 0.08 * sin(now * 7));
+    if (!often(16)) return;
+    const a = random() * TAU;
+    e.bit(u.px + cos(a) * 34, y + rnd(4, 30), u.py + sin(a) * 34, { kind: P.flame, turn: 0, c: WISP, r: rnd(7, 13), vx: -sin(a) * 60, vz: cos(a) * 60, vy: rnd(70, 150), life: rnd(0.5, 0.9), drag: 0.7, grow: -7 });
+  },
+  /** One mouth steams with cold, the other one smokes. Before a spell both of them draw breath. */
+  jakiro(e, s, u, fig, { often }) {
+    const [a, b] = [fig.tip([0, 0, 0], 0), fig.tip([0, 0, 0], 1)];
+    const c = u.casting;
+    const deep = c && c.point > 0 && e.g.state.rt - c.t < c.point ? 9 : 1;
+    for (let i = often(5 * deep) ? 1 : 0; i > 0; i--) e.bit(a[0] + rnd(-5, 5), a[1] + rnd(-4, 4), a[2] + rnd(-5, 5), { kind: random() < 0.35 ? P.flake : P.smoke, c: PALE, a: 0.4, r: rnd(4, 8), vx: cos(u.angle) * 34, vz: sin(u.angle) * 34, vy: rnd(-16, 10), life: 0.8, grow: 12, drag: 0.8, add: 0.35 });
+    if (often(6 * deep)) e.flame(b[0] + rnd(-4, 4), b[2] + rnd(-4, 4), b[1] - 2, 6 + deep * 0.5);
+    if (deep === 1) return;
+    s.dot(...a, 26, FROST, 0.8, P.glow);
+    s.dot(...b, 26, LAVA, 0.8, P.glow);
+  },
 };
 /** Does the figure hold its missile at the moment? While it flies the hand is empty. */
 const holds = (fig, bone) => fig.pose.s[fig.sk.index[bone]] > 0.5;
@@ -261,7 +482,45 @@ const BUFF = {
   },
   brine_jet(e, s, u, b, { y, top, often }) { if (often(9)) e.bit(u.px + rnd(-20, 20), y + rnd(20, top * 0.8), u.py + rnd(-20, 20), { kind: P.flake, c: [0.5, 0.85, 1.05], r: rnd(2, 4), g: 420, life: 0.6, add: 0.2 }); },
   bright_flare(e, s, u, b, { y, top, now }) { s.dot(u.px, y + top + 6, u.py, 20 + 4 * sin(now * 16), [2.4, 2, 1], 0.9, P.flare, { seed: 0.3, turn: now * 2 }); },
+  voodoo_restoration(e, s, u, b, { often }) {
+    s.mark(D.ring, u.px, u.py, 650, HEAL, 0.34, { x: 50, y: 2.5, z: 0.03, add: 0.6 });
+    s.mark(D.circle, u.px, u.py, 84, HEAL, 0.5, { x: 0.5, add: 0.6 });
+    if (often(10)) { const [px, pz] = spot(600); const [x, z] = [u.px + px, u.py + pz]; e.bit(x, e.ground(x, z) + 6, z, { kind: random() < 0.5 ? P.leaf : P.star, c: random() < 0.5 ? [0.3, 0.75, 0.16] : HEAL, r: rnd(4, 7), vx: rnd(-14, 14), vz: rnd(-14, 14), vy: rnd(30, 70), life: 1.4, drag: 0.3, spin: 3, add: 0.4 }); }
+  },
+  'voodoo_restoration:heal': (e, s, u, b, { y, top, often, now }) => {
+    s.mark(D.circle, u.px, u.py, 58, HEAL, 0.34 + 0.1 * sin(now * 5 + u.id), { x: 0.7, add: 0.6 });
+    if (often(11)) { const a = random() * TAU; e.bit(u.px + cos(a) * 32, y + rnd(4, top * 0.7), u.py + sin(a) * 32, { kind: random() < 0.4 ? P.leaf : P.star, c: HEAL, r: rnd(7, 12), vy: rnd(50, 100), life: 1, drag: 0.4, spin: 4, add: 0.5 }); }
+  },
+  /** One pin for every time the curse will still strike. */
+  maledict(e, s, u, b, { y, top, often, now }) {
+    for (let i = 0; i < b.stacks; i++) {
+      const a = now * 1.1 + (i * TAU) / 3;
+      const p = (r) => [u.px + cos(a) * r, y + top * 0.62 + 6 * sin(now * 2.4 + i * 2) + (r - 20) * 0.35, u.py + sin(a) * r];
+      s.ribbon([p(20), p(50)], (q) => 1.4 + q * 1.4, [1.5, 1.5, 1.8], 1, R.solid);
+      s.dot(...p(52), 6.5, [2.2, 0.35, 1.2], 1, P.flake, { add: 0.15 });
+      s.dot(...p(52), 14, CURSE, 0.5, P.glow);
+    }
+    if (often(7)) e.bit(u.px + rnd(-20, 20), y + rnd(4, 30), u.py + rnd(-20, 20), { kind: P.smoke, c: [0.26, 0.07, 0.38], a: 0.45, r: rnd(9, 15), vy: rnd(20, 50), life: 1, grow: 16, drag: 0.5, add: 0.25 });
+  },
+  paralyzing_cask(e, s, u, b, { y, top, often }) { if (often(16)) e.bit(u.px + rnd(-24, 24), y + top * rnd(0.6, 1.1), u.py + rnd(-24, 24), { kind: P.smoke, c: POWDER[Math.floor(random() * 3)], a: 0.45, r: rnd(6, 11), vy: -rnd(20, 60), life: 0.8, grow: 10, drag: 0.6, add: 0.25 }); },
+  ice_path(e, s, u, b, { y }) {
+    s.mark(D.frost, u.px, u.py, 64, [0.5, 0.8, 1], 0.9, { add: 0.1, seed: 0.4 });
+    for (let i = 0; i < 6; i++) { const a = i * 1.05 + u.id; s.thing('fx_ice', put(u.px + cos(a) * 30, y - 6, u.py + sin(a) * 30, PI / 2 - a, 0.3, 0, 0.36, 0.36 + hash2(i, u.id) * 0.34), [1, 1, 1], 1.2); }
+    s.lamp(u.px, u.py, 190, [0.4, 0.8, 1.3], 0.9);
+  },
+  'dual_breath:ice': (e, s, u, b, { y, top, often }) => { if (often(10)) e.bit(u.px + rnd(-22, 22), y + rnd(10, top * 0.9), u.py + rnd(-22, 22), { kind: random() < 0.3 ? P.star : P.flake, c: [0.9, 1.4, 1.9], r: rnd(2.5, 5), vy: -rnd(20, 60), life: 0.8, drag: 0.4 }); },
+  dual_breath(e, s, u, b, o) { burning(e, s, u, o, 9); },
+  liquid_fire(e, s, u, b, o) {
+    burning(e, s, u, o, u.isBuilding ? 30 : 13);
+    if (o.often(8)) e.bit(u.px + rnd(-0.7, 0.7) * u.radius, o.y + rnd(0.3, 0.8) * o.top, u.py + rnd(-0.7, 0.7) * u.radius, { kind: P.flake, c: LAVA, r: rnd(3, 6), g: 300, life: 0.8, add: 0.5 });
+  },
+  macropyre(e, s, u, b, o) { burning(e, s, u, o, 22); },
 };
+/** Flames all over a body, or a building: n per second. */
+function burning(e, s, u, { y, top, often }, n) {
+  s.lamp(u.px, u.py, 170 + u.radius, [2.2, 0.8, 0.18], 0.6);
+  if (often(n)) e.flame(u.px + rnd(-0.8, 0.8) * u.radius, u.py + rnd(-0.8, 0.8) * u.radius, y + rnd(6, top * 0.7), u.isBuilding ? 24 : 13);
+}
 
 export const AURAS3 = { body: BODY, buff: BUFF };
 
@@ -269,6 +528,8 @@ export const AURAS3 = { body: BODY, buff: BUFF };
 export const BUFF_LOOK = {
   dormancy: { tint: [0.5, 1.25, 1.1, 0.4], rim: [0.3, 1.5, 1.25, 0.7] }, sticky_stew: { tint: [0.95, 0.8, 0.2, 0.34] }, treacle: { tint: [1.1, 0.55, 0.1, 0.32] }, ink_cloud: { tint: [0.14, 0.09, 0.34, 0.6] },
   'hot_wax:burn': { tint: [0.6, 0.85, 1.5, 0.34], rim: [0.6, 1.1, 2.4, 0.5] }, hot_wax: { tint: [0.65, 0.9, 1.6, 0.55] }, poison_darts: { tint: [0.6, 1.2, 0.2, 0.26] }, deep_thorn: { tint: [0.7, 1.35, 0.2, 0.42], rim: [0.9, 1.9, 0.2, 0.6] }, brine_jet: { tint: [0.45, 0.8, 1.05, 0.3] },
+  maledict: { tint: [0.95, 0.4, 1.3, 0.3], rim: [1.3, 0.25, 1.7, 0.55] }, paralyzing_cask: { tint: [1.2, 0.85, 0.5, 0.34] }, ice_path: { tint: [0.55, 0.9, 1.5, 0.55] }, 'dual_breath:ice': { tint: [0.5, 0.8, 1.35, 0.32] },
+  dual_breath: { rim: [1.9, 0.6, 0.1, 0.5] }, liquid_fire: { tint: [1.3, 0.5, 0.12, 0.26], rim: [2, 0.65, 0.1, 0.5] }, macropyre: { tint: [1.4, 0.45, 0.1, 0.36], rim: [2.3, 0.7, 0.1, 0.7] },
   frenzy: { rim: [1.5, 0.18, 0.03, 0.5], tint: [0.8, 0.09, 0.07, 0.3] }, too_angry: { rim: [1.7, 0.15, 0.02, 0.8], tint: [0.72, 0.035, 0.02, 0.66] },
 };
 
@@ -759,6 +1020,95 @@ export const ORIGINAL_FX3 = {
     e.wave(x, z, 130, MOON, 0.4);
     e.spray(x, e.ground(x, z) + 30, z, 16, 300, { kind: P.star, c: MOON, r: 8, life: 0.6 });
     play(e, 'moonbeam', x, z);
+  },
+  /** Paralyzing Cask: staves fly, and a cloud of powder stays behind. */
+  cask(e, x, z, p) {
+    const u = e.unit(p.u);
+    const m = u ? e.unitMid(u, 0.7) : [x, e.ground(x, z) + 70, z];
+    e.flash(...m, 120, [2.6, 1.7, 0.9], 0.2);
+    e.chips(...m, 8, 320, '#a8713c', 4.5);
+    for (let i = 0; i < 12; i++) { const a = random() * TAU; const v = rnd(40, 170); e.bit(...m, { kind: P.smoke, c: POWDER[i % 3], a: 0.55, r: rnd(14, 26), vx: cos(a) * v, vz: sin(a) * v, vy: rnd(-10, 90), life: rnd(0.6, 1.1), drag: 2, grow: 30, add: 0.22 }); }
+    e.spray(...m, 14, 260, { kind: P.star, c: [2.2, 1.2, 0.6], r: 7, life: 0.6, g: 160 });
+    e.wave(x, z, 110, [1.8, 1.1, 0.5], 0.35, 0.8);
+    e.light(x, z, 260, [2, 1.2, 0.6], 0.3);
+    play(e, 'cask', x, z);
+  },
+  /** Maledict: a handful of pins rains into a dark circle. */
+  maledict(e, x, z, p) {
+    const turn = random() * TAU;
+    e.show3(1.1, (s, k) => {
+      const a = min(1, k * 6) * min(1, (1 - k) * 2.6);
+      s.mark(D.circle, x, z, p.r, CURSE, a, { x: -1.4, add: 0.55 });
+      s.mark(D.fumes, x, z, p.r * 1.05, [0.16, 0.04, 0.26], a * 0.9, { add: 0.1 });
+      s.lamp(x, z, p.r * 1.6, CURSE, a * 0.7);
+      for (let i = 0; i < 9; i++) {
+        const q = clamp((k - i * 0.02) / 0.16);
+        if (q <= 0) continue;
+        const d = p.r * (0.2 + 0.72 * ((i * 0.37) % 1));
+        const [px, pz] = [x + cos(turn + i * 2.4) * d, z + sin(turn + i * 2.4) * d];
+        const h = e.ground(px, pz) + 260 * (1 - q);
+        s.ribbon([[px, h, pz], [px + 8, h + 62, pz - 14]], (t) => 1.6 + 1.6 * t, [1.5, 1.5, 1.9], a, R.solid);
+        s.dot(px + 8, h + 66, pz - 14, 8, [2.3, 0.35, 1.2], a, P.flake, { add: 0.15 });
+      }
+    });
+    for (let i = 0; i < 14; i++) { const [px, pz] = spot(p.r * 0.9); e.bit(x + px, e.ground(x + px, z + pz) + 8, z + pz, { kind: P.smoke, c: [0.24, 0.06, 0.36], a: 0.5, r: rnd(16, 28), vy: rnd(20, 70), life: rnd(0.8, 1.4), grow: 24, drag: 0.6, add: 0.2 }); }
+    e.wave(x, z, p.r * 1.1, CURSE, 0.5);
+    play(e, 'maledict', x, z);
+  },
+  /** The curse collects: three pins go in at once. */
+  curse(e, x, z, p) {
+    const turn = random() * TAU;
+    follow(e, p.u, 0.32, (s, k, now, u) => {
+      const m = e.unitMid(u, 0.6);
+      const r = 130 * (1 - out3(min(1, k * 2.6))) + 8;
+      for (let i = 0; i < 3; i++) { const a = turn + i * 2.1; const at = (d) => [m[0] + cos(a) * d, m[1] + d * 0.4, m[2] + sin(a) * d]; s.ribbon([at(r), at(r + 44)], 2.6, [1.6, 1.6, 2], 1 - k, R.solid); s.dot(...at(r + 46), 9, [2.4, 0.35, 1.3], 1 - k, P.flake, { add: 0.2 }); }
+    });
+    const u = e.unit(p.u);
+    const m = u ? e.unitMid(u, 0.6) : [x, e.ground(x, z) + 60, z];
+    e.flash(...m, 160, [2.2, 0.5, 2.2], 0.26);
+    e.spray(...m, 18, 300, { kind: P.spark, stretch: 5, c: [2, 0.5, 2.3], r: 3.4, life: 0.5, g: 220 }, 0.8);
+    e.wave(x, z, 130, CURSE, 0.45);
+    e.light(x, z, 320, CURSE, 0.4);
+    play(e, 'curse', x, z);
+  },
+  /** The Death Ward breaks out of the ground. */
+  deathward(e, x, z, p) {
+    const u = e.unit(p.u);
+    if (u) u.reach = p.r;
+    const y = e.ground(x, z);
+    e.dust(x, z, 12, 40, 200, '#5f5a3c');
+    e.chips(x, y + 10, z, 14, 360, '#5d452f', 6);
+    e.wave(x, z, 250, WISP, 0.6);
+    e.wave(x, z, p.r, [0.5, 1.4, 0.2], 0.9, 0.7, 0.08);
+    e.light(x, z, 620, WISP, 0.8);
+    e.show3(0.8, (s, k) => s.ribbon([[x, y - 10, z], [x, y + 340, z]], 70 * (1 - k * 0.6), WISP, (q) => (1 - q) * (1 - k), R.stream));
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; e.bit(x + cos(a) * 30, y + rnd(0, 60), z + sin(a) * 30, { kind: P.flame, turn: 0, c: WISP, r: rnd(12, 22), vx: cos(a) * 90 - sin(a) * 110, vz: sin(a) * 90 + cos(a) * 110, vy: rnd(80, 260), life: rnd(0.5, 1), drag: 1.4 }); }
+    e.g.shake(5);
+    play(e, 'deathward', x, z);
+  },
+  icehit(e, x, z, p) {
+    const u = e.unit(p.u);
+    const m = u ? e.unitMid(u, 0.45) : [x, e.ground(x, z) + 50, z];
+    e.flash(...m, 120, [1.4, 2.2, 3], 0.2);
+    e.spray(...m, 18, 280, { kind: P.chip, c: [0.7, 1.25, 1.7], r: 5, life: 0.7, g: 620, spin: 9, add: 0.35 }, 0.9);
+    e.spray(...m, 8, 160, { kind: P.star, c: [1.2, 1.9, 2.6], r: 8, life: 0.6 });
+    e.wave(x, z, 110, FROST, 0.4);
+    play(e, 'icehit', x, z);
+  },
+  /** Liquid Fire bursts and runs over everything around it. */
+  liquidfire(e, x, z, p) {
+    const y = e.ground(x, z);
+    e.show3(1.9, (s, k) => {
+      const a = min(1, (1 - k) * 2.5);
+      s.mark(D.splat, x, z, p.r * 1.15 * out3(min(1, k * 5)), [1.9, 0.55, 0.05], a * 0.6, { seed: (x * 0.023) % 1, add: 0.4 });
+      if (k < 0.75) for (let i = 0; i < 2; i++) { const [px, pz] = spot(p.r * 0.85); e.flame(x + px, z + pz, e.ground(x + px, z + pz) + 6, 15); }
+      s.lamp(x, z, p.r * 1.4, [2.3, 0.85, 0.2], 0.9 * (1 - k));
+    });
+    e.flash(x, y + 50, z, 170, [3.2, 1.6, 0.5], 0.24);
+    e.wave(x, z, p.r, [2.5, 0.9, 0.18], 0.45);
+    e.spray(x, y + 40, z, 34, p.r * 1.7, { kind: P.flake, c: LAVA, r: 6, life: 0.7, g: 700, add: 0.5 }, 1);
+    e.embers(x, y + 40, z, 14, 380);
+    play(e, 'liquidfire', x, z);
   },
 };
 

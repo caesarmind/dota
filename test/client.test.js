@@ -90,11 +90,14 @@ const moved = (a, b) => {
 test('heroes have the bones that their animations move', () => {
   const { models } = readModels();
   const two = ['hips', 'spine', 'chest', 'neck', 'head', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR', 'legL', 'legR', 'weaponR'];
-  const snake = ['hips', 'spine', 'chest', 'neck', 'head', 'jaw', 'tail1', 'tail6'];
+  const bodies = {
+    serpent: ['hips', 'spine', 'chest', 'neck', 'head', 'jaw', 'tail1', 'tail6'],
+    drake: ['hips', 'spine', 'chest', 'neck', 'head', 'tail1', 'tail5', ...['throat', 'head', 'jaw', 'leg', 'shin', 'foot', 'fleg', 'fshin', 'ffoot'].flatMap((n) => [`${n}L`, `${n}R`]), 'wingL1', 'wingR1', 'wingL3', 'wingR3'],
+  };
   for (const id of HERO_IDS) {
     const m = models.find((x) => x.id === id);
     const names = m.bones.map((b) => b.n);
-    for (const bone of m.info.rig === 'serpent' ? snake : two) assert.ok(names.includes(bone), `${id} has no ${bone}`);
+    for (const bone of bodies[m.info.rig] ?? two) assert.ok(names.includes(bone), `${id} has no ${bone}`);
     assert.ok(m.info.rig || STANCES[m.info.stance], `${id} stands like nobody else: ${m.info.stance}`);
     assert.ok(m.bones.length <= MAX_BONES, `${id} has ${m.bones.length} bones`);
   }
@@ -148,7 +151,7 @@ test('weapons stop at the ground, steps are as long as the legs, and a dying her
       for (let blow = 0; blow < (fig.stance.blows?.length ?? 2); blow++) for (const phase of ['wind', 'swing']) deep(`blow ${blow}, ${phase} ${k.toFixed(1)}`, { atk: [phase, k], blow });
       for (const a of HEROES[id].abilities) if (GESTURE[a]) deep(a, { cast: { id: a, k: 1, after: k * 0.5 } });
     }
-    const walks = (info.rig ?? 'humanoid') === 'humanoid' && !info.ride && !info.ghost;
+    const walks = ['humanoid', 'drake'].includes(info.rig ?? 'humanoid') && !info.ride && !info.ghost;
     assert.ok(walks ? stepOf(model) > 8 && stepOf(model) < 45 : stepOf(model) === 0, `${id}: a step of ${stepOf(model).toFixed(1)}`);
     if (!info.grip) continue;
     // both hands on the weapon in the middle of a blow, then he falls
@@ -162,6 +165,21 @@ test('weapons stop at the ground, steps are as long as the legs, and a dying her
       assert.ok(far < 30, `${id}: the left hand jumps by ${far.toFixed(0)} when he dies`);
       last = now;
     }
+  }
+});
+
+test('the drake breathes with one head after the other, and what is cold comes from the left', () => {
+  const fig = new Figure(readModels().models.find((m) => m.id === 'jakiro'));
+  const mouth = (blow, n) => {
+    fig.update({ t: 1, atk: ['swing', 0], blow }, { x: 0, y: 0, z: 0, yaw: 0, scale: 1 });
+    return fig.tip([0, 0, 0], n);
+  };
+  for (const blow of [0, 1]) {
+    assert.deepEqual(mouth(blow), mouth(blow, blow), 'an attack comes from the head whose turn it is');
+    const [cold, hot] = [mouth(blow, 0), mouth(blow, 1)];
+    assert.ok(cold[0] > 5 && hot[0] < -5, `the cold head at ${cold[0].toFixed(0)}, the hot one at ${hot[0].toFixed(0)}`);
+    const [first, other] = blow ? [hot, cold] : [cold, hot];
+    assert.ok(first[2] > other[2] + 10, 'it reaches forward, the other one keeps back');
   }
 });
 
@@ -261,11 +279,15 @@ test('whatever the server shows or shoots has a picture in both views and a soun
   const own = HERO_IDS.map((id) => HEROES[id].proj).filter(Boolean);
   const lines = all(server, /launchLinear\(w, \{[^{]*?sprite: '(\w+)'/g); // these fly straight ahead and are drawn one by one
   assert.ok(lines.length >= 4, 'the missiles were found in the source');
-  for (const view of [read('client/magic.js'), read('client/fx.js', 'client/originals2d.js')]) for (const id of lines) assert.match(view, new RegExp(`'${id}'|\\b${id}\\(`));
+  const views = [read('client/magic.js', 'client/originals3d.js'), read('client/fx.js', 'client/originals2d.js')];
+  for (const id of lines) {
+    for (const view of views) assert.match(view, new RegExp(`'${id}'|\\b${id}(\\(|: (\\{|\\())`));
+    assert.ok(EFFECTS[`line:${id}`], `line:${id}`);
+  }
   const shots = [...new Set([...all(server, /sprite: '(\w+)'/g), ...all(server, /sprite = '(\w+)'/g), ...own])].filter((id) => !lines.includes(id));
   assert.deepEqual(missing(shots, PICTURES3.shots), [], 'missiles without a 3D picture');
   assert.deepEqual(missing(shots, PICTURES.shots), [], 'missiles without a flat picture');
-  for (const id of own) assert.ok(EFFECTS[`shot:${id}`], `shot:${id}`);
+  for (const id of shots) assert.ok(EFFECTS[`shot:${id}`], `shot:${id}`);
   for (const id of new Set(Object.values(IMPACT))) assert.ok(EFFECTS[`wpn:${id}`], `wpn:${id}`);
   for (const id of own) assert.ok(IMPACT[id], `${id} arrives without a sound`);
 

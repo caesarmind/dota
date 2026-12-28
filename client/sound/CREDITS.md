@@ -32,6 +32,7 @@ Weapons, spells, beasts, footsteps, birds, wind and water, all from [OpenGameArt
 - [Ambient Bird Sounds](https://opengameart.org/content/ambient-bird-sounds) by isaiah658
 - [Battle at sea](https://opengameart.org/content/battle-at-sea) by Thimras
 - [Battle Sound Effects](https://opengameart.org/content/battle-sound-effects) by Ogrebane
+- [Bear Growls](https://opengameart.org/content/bear-growls) by AntumDeluge
 - [Big scary troll sounds](https://opengameart.org/content/big-scary-troll-sounds) by Darsycho
 - [Bird chirping sounds](https://opengameart.org/content/bird-chirping-sounds) by syncopika
 - [Bubble Sound Effects](https://opengameart.org/content/bubble-sound-effects) by BMacZero
@@ -56,6 +57,7 @@ Weapons, spells, beasts, footsteps, birds, wind and water, all from [OpenGameArt
 - [Freeze Spell](https://opengameart.org/content/freeze-spell-0) by artisticdude
 - [Ghost breath](https://opengameart.org/content/ghost-breath) by qubodup
 - [Ghost Monster Voice Moaning & Growling](https://opengameart.org/content/ghost-monster-voice-moaning-growling) by qubodup
+- [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend
 - [Gorilla Sounds](https://opengameart.org/content/gorilla-sounds) by AntumDeluge
 - [Ice breaking/shattering](https://opengameart.org/content/ice-breakingshattering) by IgnasD
 - [Ice spells](https://opengameart.org/content/ice-spells) by bart

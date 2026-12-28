@@ -1,14 +1,15 @@
-// Behaviour of the ten heroes of shared/originals.js. The numbers are there; see skills.js for the interface.
+// Behaviour of the twelve heroes of shared/originals.js. The numbers are there; see skills.js for the interface.
 import { F, K, LONG_AGO } from '../../shared/constants.js';
-import { addBuff, dispel, removeBuff } from './buffs.js';
-import { dealDamage, giveMana, heal, knockback, launchHoming, performAttack } from './combat.js';
+import { segDist } from '../../shared/util.js';
+import { addBuff, dispel, removeBuff, removeBuffById } from './buffs.js';
+import { dealDamage, giveMana, heal, knockback, launchHoming, launchLinear, performAttack } from './combat.js';
 import { giveOrder } from './orders.js';
-import { cached, leapTo, stun } from './skillkit.js';
+import { angleTo, cached, leapTo, stun } from './skillkit.js';
 import { Unit } from './unit.js';
 import { VISION } from './vision.js';
 
 const MAX_MINES = 12;
-const DECAY = Object.freeze({}); // only an icon
+const ICON = Object.freeze({}); // the properties of a buff that does nothing but show an icon
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 /** Bonus of items for ultimates that strike after the cast itself is over. */
@@ -40,6 +41,15 @@ const AGAIN = {
   treacle: (w, u, ab, t) => w.heroes.find((e) => foeIsFair(w, u, e) && e.team !== u.team && !e.buff('treacle') && D(e, u) < 1000) ?? (foeIsFair(w, u, t) ? t : nearestFoe(w, u, 900)),
   pep_pie: (w, u) => w.heroes.find((a) => a.team === u.team && !a.dead && !a.buff('pep_pie') && D(a, u) < 1000),
 };
+/** Enemies on a zone that is a line on the ground. */
+const enemiesOn = (w, u, z) => w.enemiesIn(u, (z.x + z.x2) / 2, (z.y + z.y2) / 2, Math.hypot(z.x2 - z.x, z.y2 - z.y) / 2 + z.radius)
+  .filter((e) => segDist(e.x, e.y, z.x, z.y, z.x2, z.y2)[0] <= z.radius + e.radius * 0.5);
+/** Where a line begins and ends that a spell draws on the ground in front of the caster. */
+function lineTo(u, ab, o) {
+  const a = angleTo(u, o);
+  const range = ab.val('range') + u.castRangeBonus;
+  return { x: u.x, y: u.y, x2: u.x + Math.cos(a) * range, y2: u.y + Math.sin(a) * range, radius: ab.val('width') / 2 };
+}
 const foeIsFair = (w, u, t) => !t.dead && !t.invuln && !t.immune && w.vision.canSee(u.team, t);
 const nearestFoe = (w, u, r) => w.enemiesIn(u, u.x, u.y, r).filter((e) => foeIsFair(w, u, e)).sort((a, b) => (b.isHero - a.isHero) || D(a, u) - D(b, u))[0];
 
@@ -166,7 +176,7 @@ export const ORIGINALS = {
     }),
     periodic(w, u, ab) {
       // shows everybody that the aura is at work, and how far it reaches
-      addBuff(w, u, { id: 'slow_decay:own', dur: 0.9, dispel: false, props: DECAY }, u);
+      addBuff(w, u, { id: 'slow_decay:own', dur: 0.9, dispel: false, props: ICON }, u);
       const late = w.time - (ab.next ?? LONG_AGO);
       if (late < 0) return;
       // this runs about every quarter of a second: what one beat comes too late, the next one comes earlier
@@ -175,7 +185,7 @@ export const ORIGINALS = {
       for (const e of w.enemiesIn(u, u.x, u.y, ab.def.radius)) {
         if ((e.kind === K.NEUTRAL || e.kind === K.BOSS) && !e.awake) continue; // they would lose health without ever waking up
         dealDamage(w, u, e, e.maxHp * part * (e.kind === K.BOSS ? 0.3 : 1), 'magic', { noAmp: true, soft: true });
-        if (e.isHero) addBuff(w, e, { id: 'slow_decay', dur: 0.9, debuff: true, dispel: false, aura: true, props: DECAY }, u);
+        if (e.isHero) addBuff(w, e, { id: 'slow_decay', dur: 0.9, debuff: true, dispel: false, aura: true, props: ICON }, u);
       }
     },
   },
@@ -626,6 +636,194 @@ export const ORIGINALS = {
           dealDamage(w, me, t, amount, 'magic', { aggro: true });
         },
       }, u);
+    },
+  },
+
+  // --- Witch Doctor
+  paralyzing_cask: {
+    cast(w, u, ab, o) {
+      const hits = new Map(); // how often it has hit everybody
+      const fly = (from, to, n) => launchHoming(w, {
+        src: u, x: from.x, y: from.y, t: to, speed: ab.def.speed, sprite: 'cask',
+        onHit(t) {
+          hits.set(t, (hits.get(t) ?? 0) + 1);
+          w.fx('cask', t.x, t.y, { u: t.id });
+          dealDamage(w, u, t, ab.val('damage') + ab.val('more') * n, 'magic', { aggro: true });
+          stun(w, u, t, ab.val('stun'), 'paralyzing_cask');
+          if (n >= ab.val('bounces')) return;
+          // on to whoever had the least of it, heroes first, never twice in a row to the same one
+          const next = w.enemiesIn(u, t.x, t.y, ab.def.radius).filter((e) => e !== t && e.kind !== K.SUMMON && foeIsFair(w, u, e))
+            .sort((a, b) => (hits.get(a) ?? 0) - (hits.get(b) ?? 0) || b.isHero - a.isHero || D(a, t) - D(b, t))[0];
+          if (next) w.after(0.1, () => { if (!next.dead) fly(t, next, n + 1); });
+        },
+      });
+      fly(u, o.t, 0);
+    },
+  },
+  voodoo_restoration: {
+    toggle(w, u, ab, on) {
+      if (!on) {
+        removeBuffById(w, u, 'voodoo_restoration');
+        return;
+      }
+      const every = 0.25;
+      addBuff(w, u, {
+        id: 'voodoo_restoration', every, dispel: false,
+        onTick(ww, me, b) {
+          const cost = ab.val('drain') * every;
+          if (u.mana < cost) {
+            ab.on = false;
+            removeBuff(w, u, b);
+            return;
+          }
+          u.mana -= cost;
+          for (const a of w.alliesIn(u, u.x, u.y, ab.def.radius)) {
+            if (a.kind === K.SUMMON) continue;
+            heal(w, u, a, ab.val('heal') * every, true);
+            if (a !== u) addBuff(w, a, { id: 'voodoo_restoration:heal', dur: 0.6, dispel: false, props: ICON }, u);
+          }
+        },
+      }, u);
+    },
+  },
+  maledict: {
+    cast(w, u, ab, o) {
+      w.fx('maledict', o.x, o.y, { r: ab.def.radius });
+      for (const e of w.enemiesIn(u, o.x, o.y, ab.def.radius, { heroes: true })) {
+        if (e.immune) continue;
+        const before = e.hp;
+        const every = ab.val('every');
+        let n = 0;
+        w.noteAggression(u, e);
+        addBuff(w, e, {
+          id: 'maledict', dur: ab.val('duration') + 0.05, debuff: true, dispel: false, count: ab.val('duration') / every, every: 1, firstTick: 1,
+          onTick(ww, t, b) {
+            dealDamage(w, u, t, ab.val('dps'), 'magic');
+            if (++n % every || t.dead) return;
+            b.count--;
+            w.fx('curse', t.x, t.y, { u: t.id });
+            dealDamage(w, u, t, ((before - t.hp) * ab.val('burst')) / 100, 'magic', { aggro: true });
+          },
+        }, u);
+      }
+    },
+  },
+  death_ward: {
+    cast(w, u, ab, o) {
+      const [x, y] = w.nav.nearestFree(o.x, o.y);
+      const r = ab.val('radius');
+      const damage = ab.val('damage') * ultAmp(u);
+      const ward = new Unit(w, { kind: K.WARD, type: 'death_ward', name: 'Death Ward', team: u.team, x, y, facing: u.facing, radius: 18, vision: [r, r], owner: u, base: { hp: 1, range: r } });
+      ward.buffs.push({ id: 'ward', until: Infinity, stacks: 1, states: F.INVULN, src: u });
+      ward.recalc();
+      const inReach = (e) => e.team !== u.team && !e.dead && !e.invuln && w.vision.canSee(u.team, e) && D(e, ward) <= r + e.radius * 0.5;
+      let chosen = null;
+      w.fx('deathward', x, y, { u: ward.id, r });
+      w.addUnit(ward);
+      return {
+        dur: ab.def.channel, every: ab.val('every'),
+        /** Attack orders go to the ward and do not end the channel. */
+        onOrder(q) {
+          if (q.type !== 'attack' || !q.t.isHero || q.t.team === u.team) return false;
+          chosen = q.t;
+          return true;
+        },
+        onTick() {
+          const t = chosen && inReach(chosen) ? chosen : w.heroes.filter(inReach).sort((a, b) => D(a, ward) - D(b, ward))[0];
+          if (!t) return true;
+          ward.facing = Math.atan2(t.y - ward.y, t.x - ward.x);
+          launchHoming(w, {
+            src: ward, t, speed: ab.def.speed, sprite: 'wardshot',
+            onHit(e) {
+              if (w.rng() < e.evasion / 2) w.ev(['m', e.id, 0], e.x, e.y); // it is twice as sure as other attacks
+              else dealDamage(w, u, e, damage, 'pure', { pierce: true, noAmp: true, aggro: true });
+            },
+          });
+          return true;
+        },
+        onEnd: () => w.kill(ward, null),
+      };
+    },
+  },
+
+  // --- Jakiro
+  dual_breath: {
+    cast(w, u, ab, o) {
+      const { x, y } = u;
+      const angle = angleTo(u, o);
+      const { speed, width, widen } = ab.def;
+      const range = ab.val('range') + u.castRangeBonus;
+      const dur = ab.val('duration');
+      const filter = (t) => t.team !== u.team && t.kind !== K.WARD;
+      launchLinear(w, {
+        src: u, x, y, angle, speed, range, width, widen, sprite: 'icebreath', filter,
+        onUnit(t) {
+          if (t.isHero) w.noteAggression(u, t);
+          addBuff(w, t, { id: 'dual_breath:ice', dur, debuff: true, props: { msPct: -ab.val('slow'), as: -ab.val('slow') } }, u);
+        },
+      });
+      w.after(ab.val('gap'), () => launchLinear(w, {
+        src: u, x, y, angle, speed, range, width, widen, sprite: 'firebreath', filter,
+        onUnit(t) { addBuff(w, t, { id: 'dual_breath', dur: dur + 0.05, debuff: true, ...burn(w, u, ab.val('dps')) }, u); },
+      }));
+    },
+  },
+  ice_path: {
+    cast(w, u, ab, o) {
+      const hit = new Set();
+      const delay = ab.val('delay');
+      const from = w.time + delay;
+      const line = lineTo(u, ab, o);
+      w.hazard(u.team, line.x, line.y, line.radius, delay, line);
+      w.addZone({
+        type: 'icepath', ...line, team: u.team, src: u, dur: delay + ab.val('duration'), every: 0.1, hostile: true,
+        onTick(z) {
+          if (w.time < from) return;
+          for (const e of enemiesOn(w, u, z)) {
+            if (hit.has(e) || e.immune) continue;
+            hit.add(e);
+            w.fx('icehit', e.x, e.y, { u: e.id });
+            dealDamage(w, u, e, ab.val('damage'), 'magic', { aggro: true });
+            stun(w, u, e, ab.val('stun'), 'ice_path');
+          }
+        },
+      });
+    },
+  },
+  liquid_fire: {
+    passive: (w, u, ab) => ({
+      onAttack(ww, me, t, atk) {
+        if (!ab.on || w.time < ab.cdEnd || me.mana < ab.manaCost || me.silenced || t.team === me.team || t.kind === K.WARD) return;
+        me.mana -= ab.manaCost;
+        ab.cdTotal = ab.cooldown(me);
+        ab.cdEnd = w.time + ab.cdTotal;
+        atk.sprite = 'liquidfire';
+        atk.onHit = [...(atk.onHit ?? []), () => {
+          const r = ab.def.radius;
+          const props = { as: -ab.val('as') };
+          const set = (e, dps, o) => addBuff(w, e, { id: 'liquid_fire', dur: ab.val('duration') + 0.05, debuff: true, props, ...burn(w, me, dps, 0.5, o) }, me);
+          w.fx('liquidfire', t.x, t.y, { r });
+          for (const e of w.enemiesIn(me, t.x, t.y, r)) {
+            if (e.isHero) w.noteAggression(me, e);
+            set(e, ab.val('dps'));
+          }
+          for (const b of w.buildings) if (!b.dead && !b.locked && b.team !== me.team && D(b, t) - b.radius <= r) set(b, (ab.val('dps') * ab.val('building')) / 100, { building: true });
+        }];
+      },
+    }),
+  },
+  macropyre: {
+    cast(w, u, ab, o) {
+      const dps = ab.val('dps') * ultAmp(u);
+      w.addZone({
+        type: 'macropyre', ...lineTo(u, ab, o), team: u.team, src: u, dur: ab.val('duration'), every: 0.25, hostile: true,
+        onTick(z) {
+          for (const e of enemiesOn(w, u, z)) {
+            if (e.isHero && !e.buff('macropyre')) w.noteAggression(u, e);
+            addBuff(w, e, { id: 'macropyre', dur: ab.val('linger'), debuff: true, aura: true, ...burn(w, u, dps), firstTick: 0.05 }, u);
+          }
+        },
+      });
     },
   },
 };

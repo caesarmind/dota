@@ -3,6 +3,7 @@
 //   who: the person behind the voice, as one would describe it to an actor
 //   how: directions for single occasions; the others are in HOW, or in DEEP
 //   deep: a voice that must stay low, see DEEP. calm: exclamation marks are read as full stops, which also keeps a voice down
+//   heads: several voices in one hero, who take turns: the first line of every list belongs to the first of them, the next to the second ...
 //   pitch: how high the voice should be (Hz); of several takes the one that comes close is chosen. Otherwise the middle of all takes
 //   room: where the voice is heard, and how much of the place, see tools/sound/speech.js
 
@@ -129,6 +130,24 @@ export const CAST = {
     pitch: 200,
     how: { attack: 'A cool, clear command, quick and firm.', ult: 'Calls the moon down: solemn, clear and powerful, rather low.' },
   },
+  witch_doctor: {
+    who: 'A very old frog who brews medicine in a swamp, male. Croaky, cracked, raspy voice, rather high, sly and gleeful, chuckles between the words.',
+    how: { attack: 'Says it to a victim with sly pleasure, quick.', ult: 'Shows off his best trick: gleeful, croaking and triumphant.', kill: 'A croaky, satisfied chuckle in the voice.' },
+  },
+  jakiro: {
+    heads: [
+      {
+        who: 'An ancient ice dragon, male. Deep, soft, breathy bass-baritone voice, low pitch, cool, slow and clear, British accent, calm and a little amused.',
+        pitch: 105, deep: true,
+      },
+      {
+        who: 'A hot-tempered fire dragon, male. Hoarse, rough, gravelly baritone voice, low pitch, quick, grumpy and impatient, always growling.',
+        pitch: 145, calm: true,
+        how: { attack: 'Growls it at an enemy, hoarse, quick and angry, low.', ult: 'Lets everything burn: rough, fierce delight, low, from deep in the throat.', kill: 'Hoarse and gleeful, a growling chuckle.', respawn: 'Hoarse, energetic and defiant, low.', start: 'Hoarse and impatient, can hardly wait, low.' },
+      },
+    ],
+    room: ['cave', 0.1],
+  },
   announcer: {
     who: 'Extremely deep male bass voice, very low pitch, resonant and powerful like in a film trailer, slow and dramatic, close to the microphone, full of gravity.',
     pitch: 92, deep: true, room: ['arena', 0.2],
@@ -169,17 +188,34 @@ const SAY = {
   'your ancient is under attack': 'Your Ancient is under attack.',
 };
 
-/** Every line that is needed: { who, id: name of the file, key: name in the bank, text, say: what is read out, how: directions for the actor, pitch: wanted height in Hz, cry } */
+/**
+ * Every line that is needed: { who, id: name of the file, key: name in the bank, text, say: what is read out, how: directions for the actor,
+ * pitch: wanted height in Hz, cry, voice: which one, if there are several }
+ */
 export function script(lines) {
   const out = [];
-  for (const [who, c] of Object.entries(CAST)) {
-    const add = (id, key, text, say, how, cry = false) => out.push({ who, id, key, text, say: SAY[text] ?? say, how: `${c.who} ${how}`, pitch: c.pitch, cry });
+  for (const [who, cast] of Object.entries(CAST)) {
+    const { heads = [cast] } = cast;
+    const speaker = (i) => heads[i % heads.length];
+    const voice = (c) => (heads.length > 1 ? { voice: `${who} ${heads.indexOf(c) + 1}` } : {});
+    const add = (c, id, key, text, say, how, cry = false) => out.push({ who, id, key, text, say: SAY[text] ?? say, how: `${c.who} ${how}`, pitch: c.pitch, cry, ...voice(c) });
     if (who === 'announcer') {
-      for (const [mood, list] of Object.entries(NEWS)) list.forEach((t, i) => add(`${mood}${i}`, t, t, `${t[0].toUpperCase()}${t.slice(1)}.`, NEWS_HOW[mood]));
+      for (const [mood, list] of Object.entries(NEWS)) list.forEach((t, i) => add(cast, `${mood}${i}`, t, t, `${t[0].toUpperCase()}${t.slice(1)}.`, NEWS_HOW[mood]));
       continue;
     }
-    for (const [what, list] of Object.entries(lines[who])) list.forEach((t, i) => add(`${what}${i}`, t, t, c.deep || c.calm ? t.replace(/!/g, '.') : t, c.how?.[what] ?? (c.deep ? DEEP : HOW)[what]));
-    for (const [cry, { say, how }] of Object.entries(c.deep ? DEEP_CRIES : CRIES)) say.forEach((t, i) => add(`${cry.slice(1, -1)}${i}`, `${cry}.${i}`, cry, t, how, true));
+    for (const [what, list] of Object.entries(lines[who])) {
+      list.forEach((t, i) => {
+        const c = speaker(i);
+        add(c, `${what}${i}`, t, t, c.deep || c.calm ? t.replace(/!/g, '.') : t, c.how?.[what] ?? (c.deep ? DEEP : HOW)[what]);
+      });
+    }
+    for (const cry of Object.keys(CRIES)) {
+      for (let i = 0; i < CRIES[cry].say.length; i++) {
+        const c = speaker(i);
+        const { say, how } = (c.deep || heads.length > 1 ? DEEP_CRIES : CRIES)[cry];
+        add(c, `${cry.slice(1, -1)}${i}`, `${cry}.${i}`, cry, say[i], how, true);
+      }
+    }
   }
   return out;
 }

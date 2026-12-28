@@ -66,10 +66,10 @@ Numbers and descriptions are in `shared/`, behaviour is in `server/sim/`, joined
 | | Data | Behaviour |
 |---|---|---|
 | First twelve heroes | `shared/heroes.js` | `server/sim/skills.js` |
-| Last ten heroes ("originals") | `shared/originals.js` | `server/sim/originals.js` |
+| Last twelve heroes ("originals") | `shared/originals.js` | `server/sim/originals.js` |
 | Items | `shared/items.js` | `server/sim/itemfx.js` |
 
-The comments at the top of `shared/heroes.js` and `server/sim/skills.js` define the data format and the hooks (`cast`, `passive`, `toggle`, `periodic`). Client parts of the ten originals are in `client/originals2d.js` and `client/originals3d.js`, their sounds in `tools/sound/originals.js`; the general modules merge these tables into their own.
+The comments at the top of `shared/heroes.js` and `server/sim/skills.js` define the data format and the hooks (`cast`, `passive`, `toggle`, `periodic`). Client parts of the twelve originals are in `client/originals2d.js` and `client/originals3d.js`, their sounds in `tools/sound/originals.js`; the general modules merge these tables into their own.
 
 Ids in the code differ from the names players see: `korgath` is Axe, `boltz` is Sniper, `DAWN` is the Radiant, `behemoth` is Roshan. The full list is in [ARCHITECTURE.md](ARCHITECTURE.md#names-in-the-code). To rename something, change its `name`, not its id.
 

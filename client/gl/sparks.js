@@ -69,7 +69,7 @@ void main() {
     fade = smoothstep(0.0, 0.3, vCol.a);
     c = mix(c * vec3(0.5, 0.2, 0.3), c, smoothstep(0.0, 0.5, heat));
     float m = max(c.r, max(c.g, c.b));
-    c = mix(c, c.g > c.b ? vec3(1.2, 0.95, 0.42) * m : mix(vCol.rgb / max(vCol.r, max(vCol.g, vCol.b)), vec3(1.0), 0.65) * m * 1.15, smoothstep(0.45, 1.1, heat) * 0.9); // cold fire stays cold
+    c = mix(c, vCol.r > vCol.g && vCol.g > vCol.b ? vec3(1.2, 0.95, 0.42) * m : mix(vCol.rgb / max(vCol.r, max(vCol.g, vCol.b)), vec3(1.0), 0.65) * m * 1.15, smoothstep(0.45, 1.1, heat) * 0.9); // cold fire stays cold, green fire green
   } else if (k == 8) { a = step(max(abs(vQ.x) * (1.0 + 0.4 * vQ.y), abs(vQ.y)), 0.72); c *= (uSky.rgb * 0.8 + uSunCol.rgb * 0.45) * (0.75 + 0.35 * vQ.y); }
   else {
     float t = atan(vQ.y, vQ.x);
@@ -162,9 +162,9 @@ void main() {
     a = band(r - 0.97, 0.014) + band(r - 0.71, 0.01) + band(r - 0.93, 0.005) + sign1 * 0.8;
     a += band(abs(fract(s1) - 0.5) * r - 0.25 * r * smoothstep(0.7, 0.2, r) - 0.02, 0.008) * step(r, 0.71) * 0.8 + band(r - 0.36, 0.008);
     a += exp(-r * r * 6.0) * 0.35 + smoothstep(0.7, 1.0, r) * 0.12;
-  } else if (k == 5) { // arrow along +x: half width of the shaft in units = vX.x, length of the head = vX.y
+  } else if (k == 5) { // arrow along +x: half width of the shaft in units = vX.x, at its end = vX.z, length of the head = vX.y
     vec2 p = vQ * vSize;
-    float L = vSize.x, head = vX.y, w = vX.x;
+    float L = vSize.x, head = vX.y, w = mix(vX.x, vX.z, clamp((p.x + L) / (2.0 * L - head), 0.0, 1.0));
     float shaft = step(abs(p.y), w) * step(p.x, L - head) * step(-L, p.x);
     float e = min(w - abs(p.y), min(L - head - p.x, p.x + L));
     float tipw = (L - p.x) / head * (w + 18.0);

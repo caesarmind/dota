@@ -487,6 +487,7 @@ export default {
   'Squee, Spleen and Spoon': 'Squee, Spleen и Spoon',
   'Lord of Heaven': 'Повелитель небес',
   'the Moon Rider': 'Лунная всадница',
+  'the Twin Head Dragon': 'Двуглавый дракон',
   // --- Abilities
   'Forces every enemy within {radius} to attack Axe for {duration}s, while he gains +{armor} armor. Pierces spell immunity.': 'Заставляет всех врагов в радиусе {radius} атаковать Axe в течение {duration} сек., а сам он получает +{armor} к броне. Пробивает иммунитет к магии.',
   'Curses an enemy, dealing {dps} damage per second and slowing it by {slow}% for {duration}s.': 'Проклинает врага: тот получает {dps} урона в секунду и замедляется на {slow}% на {duration} сек.',
@@ -575,6 +576,14 @@ export default {
   'Attacks bounce on to {bounces} more enemies. Each bounce keeps {keep}% of the damage of the one before.': 'Атаки отскакивают в других врагов (отскоков: {bounces}). Каждый отскок сохраняет {keep}% урона предыдущего.',
   'Luna and allied heroes nearby deal +{damage} attack damage. Luna sees {night} further at night.': 'Luna и союзные герои рядом получают +{damage} к урону от атаки. Ночью Luna видит на {night} дальше.',
   '{rings} beams of moonlight strike around Luna, each hitting a random enemy nearby for {damage} damage. No more than {max} hit the same one.': 'Вокруг Luna бьют лучи лунного света ({rings}), каждый поражает случайного врага рядом и наносит {damage} урона. В одного врага попадает не больше {max}.',
+  'Throws a cask that bursts into paralyzing powder: {damage} damage and a {stun}s stun. It bounces up to {bounces} times between enemies nearby, each time with {more} more damage.': 'Бросает бочонок, из которого разлетается парализующий порошок: {damage} урона и оглушение на {stun} сек. До {bounces} раз отскакивает к врагам поблизости, и с каждым отскоком урон растёт на {more}.',
+  'Toggle: heals Witch Doctor and all allies nearby by {heal} health per second. Uses up {drain} mana per second.': 'Переключается: Witch Doctor и все союзники рядом восстанавливают {heal} здоровья в секунду. Тратит {drain} маны в секунду.',
+  'Curses enemy heroes in a small area for {duration}s: {dps} damage per second. Every {every}s they also take {burst}% of all the health they have lost since the curse began. Cannot be dispelled.': 'Проклинает вражеских героев на небольшой площади на {duration} сек.: {dps} урона в секунду. Кроме того, каждые {every} сек. они получают уроном {burst}% всего здоровья, потерянного с начала проклятия. Снять проклятие нельзя.',
+  'Channelled for up to {channel}s: a ward shoots at an enemy hero within {radius} every {every}s, {damage} damage each time. An order to attack chooses its target.': 'Прерываемая, до {channel} сек.: тотем каждые {every} сек. стреляет во вражеского героя в радиусе {radius} и каждый раз наносит {damage} урона. Цель выбирается приказом атаковать.',
+  'One head breathes ice, the other one fire, in a wave that gets wider and wider. For {duration}s enemies burn for {dps} damage per second, are {slow}% slower and have {slow} less attack speed.': 'Одна голова выдыхает лёд, другая — огонь, и волна становится всё шире. {duration} сек. враги горят и получают {dps} урона в секунду, двигаются на {slow}% медленнее и теряют {slow} скорости атаки.',
+  'A path of ice that stays for {duration}s. Enemies who touch it take {damage} damage and are stunned for {stun}s, once each.': 'Ледяная тропа, которая держится {duration} сек. Враги, коснувшись её, получают {damage} урона и оглушение на {stun} сек., каждый только один раз.',
+  'Toggle: whenever it is ready, an attack sets everything within {radius} on fire: {dps} damage per second and {as} less attack speed for {duration}s. Buildings burn too, for {building}% of the damage.': 'Переключается: когда способность готова, атака поджигает всё в радиусе {radius}: {dps} урона в секунду и минус {as} к скорости атаки на {duration} сек. Постройки тоже горят и получают {building}% урона.',
+  'Breathes a wide line of fire that burns for {duration}s. Enemies in it take {dps} damage per second, and still do for {linger}s after they got out.': 'Выдыхает широкую полосу огня, которая горит {duration} сек. Враги в ней получают {dps} урона в секунду — и ещё {linger} сек. после того, как выйдут.',
   // --- Items
   'Active: restores {heal} health over {duration}s. Not interrupted by damage. 3 charges.': 'Активное: восстанавливает {heal} здоровья за {duration} сек. Урон этому не мешает. 3 заряда.',
   'Active: restores {heal} health over {duration}s to you or an ally. Ends when hit by a hero or tower.': 'Активное: восстанавливает вам или союзнику {heal} здоровья за {duration} сек. Прерывается ударом героя или башни.',
@@ -639,4 +648,6 @@ export default {
   'Poison in every attack and on the ground. Hitting back only makes it worse.': 'Яд в каждой атаке и на земле. Бить в ответ — только хуже.',
   'Every blow on the same target hurts more than the last. Few survive the sixth.': 'Каждый удар по одной цели больнее прошлого. Шестой переживают немногие.',
   'Glaives bounce through whole waves, moonlight does the rest.': 'Глефы скачут по целым волнам крипов, остальное делает лунный свет.',
+  'Heals his friends, curses his enemies and holds them down while his ward does the rest.': 'Лечит друзей, проклинает врагов и держит их на месте, пока тотем делает остальное.',
+  'Two heads, two tempers. One lays down ice to catch the enemy, the other one sets it all on fire.': 'Две головы, два характера. Одна ловит врага льдом, другая всё поджигает.',
 };

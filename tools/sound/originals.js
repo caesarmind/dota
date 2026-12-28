@@ -1,7 +1,7 @@
-// Everything one hears from the ten heroes of shared/originals.js: gestures, missiles and what they do.
+// Everything one hears from the heroes of shared/originals.js: gestures, missiles and what they do.
 import {
-  arc, at, boom, brass, bubbles, chain, chimes, clank, clash, clink, coins, crackle, crunch, dark, debris, dirt, draw, drum, flame, fuse, ghostly, glow, gust, heave, hiss, hush, ignite, leaves, lock, low, mix, plate, rnd, roar, rock,
-  rumble, shards, slice, sparkle, splash, spring, squelch, suck, swish, take, thud, thunder, toll, wood,
+  arc, at, boom, brass, bubbles, chain, chimes, clank, clash, clink, coins, crack, crackle, crunch, dark, debris, dirt, draw, drum, flame, fuse, ghostly, glow, gulp, gust, heave, hiss, hush, icy, ignite, leaves, lock, low, mix, plate, rnd, roar,
+  rock, rumble, shards, slice, sparkle, splash, spring, squelch, suck, swish, take, thud, thunder, toll, wood,
 } from './parts.js';
 
 /** Something made of iron and springs that snaps shut. */
@@ -18,6 +18,10 @@ const silver = (g = 1, t = 0.4, k = 1) => mix(clink(0.5 * g, { k: 1.1 * k, t }),
 const whip = (g = 1) => mix(swish(g, { k: 1.4, t: 0.18 }), squelch(0.5 * g, { k: 1.4, t: 0.15 }).at(0.02));
 /** A beak, a rattle, bones: dry clicks. */
 const rattle = (times, g = 1, k = 1) => at(times, () => wood(g * rnd(0.6, 1), { k: k * rnd(1.4, 1.9), t: 0.07, z: 0.04 }));
+/** Dried peas in a gourd. */
+const shaker = (times, g = 1, k = 1) => at(times, () => take(['vcsl/*lshaker_*', 'vcsl/*shakerdouble_*', 'vcsl/*shaker_slap*'], g * rnd(0.7, 1), { k, t: 0.22, z: 0.12, lo: 400 }));
+/** A drum played by hand, as they do it in the bog. */
+const skin = (times, g = 1, k = 1, t = 0.4) => at(times, (i) => take(['vcsl/*frame_drum*_hit*'], g * (i ? rnd(0.65, 0.9) : 1), { k, t, z: t * 0.6 }));
 /** Good spirits: two quick drums and a cheer from the chest. */
 const cheer = (g = 1) => mix(drum(0.8 * g, 74, 0.35), drum(0.9 * g, 78, 0.4).at(0.13), roar(0.4 * g, 'big', { k: 1.15, t: 0.4 }).at(0.05));
 
@@ -49,6 +53,14 @@ export const ORIGINAL_SOUNDS = {
   'cast:frenzy': { v: 0.46, wet: 0.35, reach: 1.2, make: () => mix(roar(1, 'bear', { k: 1.15, t: 0.5 }), at([0.1, 0.22, 0.34], () => swish(0.6, { k: 1.4, t: 0.14 }))) },
   'cast:too_angry': { v: 0.74, wet: 0.5, reach: 1.8, make: () => mix(roar(1, 'bear', { k: 0.85, t: 1.2 }), roar(0.5, 'huge', { t: 0.9 }).at(0.15), drum(0.8, 60, 0.8)) },
   'cast:lucent_beam': { v: 0.32, wet: 0.5, make: () => mix(chimes(880, 0.9, 0.5), sparkle(0.5, 0.5, { k: 1.2 }), gust(0.3, 0.35, { lo: 1200 })) },
+  'cast:paralyzing_cask': { v: 0.36, wet: 0.25, make: () => mix(heave(0.8, { k: 0.85, t: 0.42 }), wood(0.8, { k: 0.7 }), rattle([0.03, 0.09, 0.14, 0.22, 0.28], 0.7, 0.75), shaker([0, 0.1], 0.5)) },
+  'cast:voodoo_restoration': { v: 0.36, wet: 0.4, make: () => mix(shaker([0, 0.13, 0.2, 0.33, 0.46], 0.9), skin([0, 0.2, 0.46], 0.7, 1.2), glow([294, 370, 440], 0.5, 1, { a: 0.15 }), bubbles(0.35, 0.8)) },
+  'cast:maledict': { v: 0.44, wet: 0.5, make: () => mix(ghostly(0.9, 0.8), dark(0.7, 0.8, { down: true }), skin([0], 0.8, 0.8), rattle([0.02, 0.1, 0.17, 0.21, 0.3], 0.5)) },
+  'cast:death_ward': { v: 0.7, wet: 0.55, reach: 2.2, make: () => mix(skin([0, 0.2, 0.38, 0.54, 0.68, 0.8, 0.9], 1, 1.15, 0.17), skin([1], 1.3, 0.9), shaker([0, 0.1, 0.2, 0.29, 0.38, 0.46, 0.54, 0.61, 0.68, 0.74, 0.8, 0.85, 0.9, 1], 0.6), roar(0.3, 'big', { t: 0.4 }), coldfire(0.35, 1.7, 196).at(0.1)) },
+  'cast:dual_breath': { v: 0.42, wet: 0.35, reach: 1.3, make: () => mix(roar(0.9, 'huge', { k: 1.3, t: 0.5 }), roar(0.6, 'bear', { k: 1.15, t: 0.4 }).at(0.12), suck(0.4, 0.2)) },
+  'cast:ice_path': { v: 0.6, wet: 0.5, reach: 1.7, make: () => mix(roar(0.5, 'huge', { k: 1.35, t: 0.5 }), Array.from({ length: 7 }, (_, i) => icy(0.6 + i * 0.07, { k: 0.8 + i * 0.05, t: 0.5 }).at(i * 0.075 + rnd(0.03))), gust(0.6, 0.9, { lo: 700 }), low(0.5, 90, 50, 0.4)) },
+  'cast:liquid_fire': { v: 0.32, make: () => mix(roar(0.7, 'bear', { k: 1.2, t: 0.3 }), flame(0.9, 0.45), gulp(0.5, { k: 0.8 })) },
+  'cast:macropyre': { v: 0.85, wet: 0.55, reach: 2.6, make: () => mix(roar(1, 'huge', { t: 1.1 }), ignite(0.7, 0.8).at(0.1), flame(1, 2.2, { k: 0.7 }).at(0.1), flame(0.6, 2, { k: 0.9 }).at(0.5), crackle(0.4, 2.4).at(0.2), rumble(0.6, 1.6), low(0.8, 90, 40, 0.6).at(0.1)) },
   'cast:curtain_call': { v: 0.6, wet: 0.7, reach: 1.8, make: () => mix(glow([147, 220, 294, 440], 1, 1.6, { a: 0.3, voices: 1 }), dark(0.6, 1.2, { down: true }), gust(0.4, 1)) },
 
   // --- missiles ---------------------------------------------------------------------------------------------------------------
@@ -63,6 +75,16 @@ export const ORIGINAL_SOUNDS = {
   'shot:ghostfire': { n: 2, v: 0.4, wet: 0.3, make: () => coldfire(1, 0.55, rnd(230, 260)) },
   'shot:brine': { n: 2, v: 0.44, make: () => mix(splash(1, { t: 0.5 }), gust(0.6, 0.45, { lo: 400, hi: 3500 })) },
   'shot:viper': { v: 0.5, wet: 0.35, reach: 1.3, make: () => mix(hiss(1, 0.5), spit(1), dark(0.5, 0.4, { down: true })) },
+  'shot:spirit': { n: 3, v: 0.22, make: () => mix(ghostly(0.8, 0.32), shaker([0], 0.6, 1.1), swish(0.3, { k: 1.3, t: 0.18 })) },
+  'shot:cask': { n: 3, v: 0.3, make: () => mix(heave(0.7, { t: 0.32 }).flutter(0.5, 13), wood(0.6, { k: 0.8 }), rattle([0.04, 0.11, 0.17], 0.6, 0.75)) },
+  'shot:wardshot': { n: 5, v: 0.24, make: () => mix(coldfire(0.8, 0.22, rnd(280, 330)), swish(0.6, { k: 1.5, t: 0.14 }), wood(0.4, { k: 1.5, t: 0.08 })) },
+  'shot:twinbreath': { n: 4, v: 0.25, make: () => mix(roar(0.35, 'bear', { k: 1.4, t: 0.18 }), flame(0.8, 0.35, { k: 1.15 }), icy(0.45, { k: 1.3, t: 0.3 }), gust(0.3, 0.3, { lo: 500 })) },
+  'shot:liquidfire': { n: 2, v: 0.34, make: () => mix(flame(1, 0.5), gulp(0.6, { k: 0.85, t: 0.25 }), bubbles(0.4, 0.4, { k: 0.8 })) },
+  'line:icebreath': { v: 0.5, wet: 0.4, reach: 1.4, make: () => mix(flame(0.8, 0.9, { k: 1.25, lo: 700 }), gust(0.35, 0.95), icy(0.9, { k: 1.1, t: 0.8 }), icy(0.7, { k: 0.9, t: 0.7 }).at(0.2), sparkle(0.2, 0.8, { k: 1.2 })) },
+  'line:firebreath': { v: 0.56, wet: 0.35, reach: 1.4, make: () => mix(flame(1, 1, { k: 0.85 }), ignite(0.5, 0.5), flame(0.5, 0.8, { k: 1.1 }).at(0.08), crackle(0.35, 0.8), low(0.6, 100, 48, 0.35)) },
+  'wpn:spirit': { n: 3, v: 0.26, make: () => mix(thud(0.6, { t: 0.16 }), ghostly(0.5, 0.25), shaker([0], 0.4, 1.2), hush(0.4, 0.12, 700, 4000)) },
+  'wpn:wardshot': { n: 4, v: 0.3, make: () => mix(slice(0.7, { k: 1.2 }), thud(0.7, { t: 0.16 }), coldfire(0.6, 0.25, 260), low(0.4, 160, 70, 0.1)) },
+  'wpn:twinbreath': { n: 4, v: 0.3, make: () => mix(flame(0.8, 0.32, { k: 1.2 }), icy(0.6, { k: 1.3, t: 0.3 }), crackle(0.3, 0.25), low(0.5, 130, 60, 0.12)) },
   'wpn:glaive': { n: 5, v: 0.3, make: () => mix(silver(0.7, 0.35), slice(0.7, { k: 1.1 }), thud(0.4, { t: 0.15 }), low(0.3, 170, 70, 0.08)) },
   'wpn:plague': { n: 3, v: 0.24, make: () => mix(ghostly(0.6, 0.25), thud(0.6, { t: 0.15 }), hush(0.6, 0.12, 400, 2200)) },
   'wpn:venom': { n: 4, v: 0.26, make: () => mix(squelch(1, { k: 1.1, t: 0.2 }), hiss(0.3, 0.16), thud(0.3, { k: 1.3, t: 0.12 })) },
@@ -100,5 +122,12 @@ export const ORIGINAL_SOUNDS = {
   fade: { n: 2, v: 0.24, wet: 0.35, make: () => mix(sparkle(0.7, 0.5, { k: 1.2 }), hush(0.6, 0.4, 700, 5000)) },
   viperhit: { v: 0.62, wet: 0.35, reach: 1.2, make: () => mix(thud(1, { k: 0.85 }), crunch(0.6), squelch(1).at(0.03), hiss(0.6, 0.4).at(0.05), dark(0.4, 0.4, { down: true }), low(0.7, 180, 50, 0.2)) },
   eclipse: { v: 0.6, wet: 0.7, reach: 2, make: () => mix(glow([294, 370, 440, 587], 1, 1.8, { a: 0.25, voices: 1 }), sparkle(0.5, 1.2).at(0.15), dark(0.4, 1), low(0.4, 90, 40, 0.5)) },
+  cask: { n: 3, v: 0.5, wet: 0.25, reach: 1.2, make: () => mix(wood(1, { k: 0.75 }), crack(0.7, { k: 0.8 }), thud(0.8), rattle([0.03, 0.08, 0.16, 0.22], 0.6), hush(0.35, 0.3, 500, 3000).at(0.03), low(0.8, 150, 48, 0.18)) },
+  maledict: { v: 0.5, wet: 0.5, reach: 1.3, make: () => mix(at(Array.from({ length: 9 }, (_, i) => 0.14 + i * 0.022), () => clink(rnd(0.4, 0.8), { k: 1.5, t: 0.16 })), dark(0.35, 0.9, { down: true }), ghostly(0.8, 1.1).at(0.05), skin([0.14], 0.8, 0.75), toll(147, 0.6, 1.6).at(0.14)) },
+  curse: { n: 2, v: 0.5, wet: 0.35, reach: 1.2, make: () => mix(at([0, 0.03, 0.07], () => clink(0.4, { k: 1.4, t: 0.18 })), thud(0.9, { k: 0.8 }).at(0.08), crunch(0.4).at(0.09), dark(0.35, 0.6, { down: true, k: 1.2 }), ghostly(0.7, 0.6), low(0.6, 140, 50, 0.2).at(0.08)) },
+  deathward: { v: 0.8, wet: 0.5, reach: 2, make: () => mix(dirt(0.8, { k: 0.75 }), crack(0.8, { k: 0.65, t: 0.7 }), wood(0.9, { k: 0.55 }).at(0.1), debris(0.5, 0.8), boom(0.5, 0.9), coldfire(1, 1.4, 147).at(0.08), skin([0.1], 1, 0.7)) },
+  icehit: { n: 3, v: 0.46, wet: 0.35, make: () => mix(icy(1, { t: 0.6 }), shards(0.4, { k: 1.2, t: 0.3 }), thud(0.5, { t: 0.18 }), low(0.7, 140, 52, 0.2)) },
+  icebreak: { n: 2, v: 0.46, wet: 0.4, reach: 1.5, make: () => mix(at([0, 0.05, 0.11, 0.16, 0.24, 0.31], (i) => shards(0.9 - i * 0.1, { k: rnd(0.8, 1.2), t: 0.5 })), icy(0.7, { k: 0.8 }), debris(0.3, 0.7, 1.3)) },
+  liquidfire: { n: 2, v: 0.56, wet: 0.35, reach: 1.3, make: () => mix(ignite(0.8, 0.7), squelch(0.7, { k: 0.8 }), splash(0.4, { k: 0.8, t: 0.4 }), flame(0.9, 1), crackle(0.4, 0.9), low(0.7, 130, 50, 0.2)) },
   moonbeam: { n: 3, v: 0.5, wet: 0.5, reach: 1.3, make: () => mix(swish(0.4, { k: 1.4, t: 0.16 }), chimes(rnd(500, 620), 0.9, 0.7).at(0.02), sparkle(0.5, 0.6).at(0.02), thud(0.4, { k: 0.8, t: 0.2 }).at(0.02), low(0.7, 140, 50, 0.2).at(0.02)) },
 };

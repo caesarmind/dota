@@ -224,8 +224,10 @@ def listen(script):
 def choose(script):
     heard = listen(script)
     chosen, poor = {}, []
-    for who in dict.fromkeys(p['who'] for p in script):
-        parts = [p for p in script if p['who'] == who]
+    voice = lambda p: p.get('voice', p['who'])  # a hero with two heads has two
+    for one in dict.fromkeys(voice(p) for p in script):
+        parts = [p for p in script if voice(p) == one]
+        who = parts[0]['who']
         lines = [heard[os.path.relpath(t, TAKES)] for p in parts if not p['cry'] for t in takes_of(p)]
         pitches = [m['hz'] for m in lines if m['hz']]
         want = parts[0].get('pitch') or float(np.median(pitches))
@@ -256,7 +258,9 @@ def choose(script):
             os.makedirs(os.path.join(VOICES, who), exist_ok=True)
             x, r = sf.read(t, dtype='float32')
             sf.write(os.path.join(VOICES, who, p['id'] + '.wav'), x, r, subtype='FLOAT')
-    json.dump(chosen, open(os.path.join(VOICES, 'chosen.json'), 'w'), indent=1)
+    book = os.path.join(VOICES, 'chosen.json')
+    before = json.load(open(book)) if os.path.exists(book) else {}  # the script may be about a few heroes only
+    json.dump({**before, **chosen}, open(book, 'w'), indent=1)
     said = [c for c in chosen.values() if c['heard'] is not None]
     print(f"{len(chosen)} parts chosen; of the lines {np.mean([c['wrong'] == 0 for c in said]):.0%} are understood word by word; "
           f"{len(poor)} parts deserve another try: {' '.join(p['who'] + '/' + p['id'] for p in poor[:40])}")
