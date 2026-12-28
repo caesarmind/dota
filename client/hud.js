@@ -7,6 +7,7 @@ import { clamp, fmtTime } from '/shared/util.js';
 import { DemoPanel } from './demo.js';
 import { $, cls, css, el, html, text } from './dom.js';
 import { iconSvg } from './draw.js';
+import { abilityPic } from './abilitypic.js';
 import { itemPic, itemTile, parseItem, setOwnHero, TOWN_PORTAL } from './itempic.js';
 import { inBrackets, keyFor, label, panKeys } from './keys.js';
 import { tr } from './lang.js';
@@ -219,7 +220,7 @@ export class Hud {
         const d = ABILITIES[h.abilities[n.ref.s]];
         n.def = d;
         n.id = d.id;
-        html(n.icon, iconSvg(d.icon));
+        html(n.icon, abilityPic(d));
         css(n.root, '--c', d.color);
         cls(n.root, 'passive', d.target === 'passive');
         const max = abilityMaxLevel(d.id);
@@ -504,7 +505,7 @@ export class Hud {
       this.buffKey = key;
       this.buffNodes = list.map((b) => {
         const d = buffInfo(b.id);
-        const n = el(`div.buff${b.debuff ? '.bad' : ''}`, { html: iconSvg(d.icon), vars: { '--c': d.color } });
+        const n = el(`div.buff${b.debuff ? '.bad' : ''}`, { html: abilityPic(d), vars: { '--c': d.color } });
         n.dataset.tip = `buff:${b.id.split(':')[0]}`;
         const t = el('span');
         n.append(t);
@@ -554,7 +555,7 @@ export class Hud {
       });
       const bs = buffs.map((b) => {
         const d = buffInfo(b.id);
-        const n = el(`div.buff${b.debuff ? '.bad' : ''}`, { html: iconSvg(d.icon), vars: { '--c': d.color } });
+        const n = el(`div.buff${b.debuff ? '.bad' : ''}`, { html: abilityPic(d), vars: { '--c': d.color } });
         n.dataset.tip = `buff:${b.id.split(':')[0]}`;
         return n;
       });

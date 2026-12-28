@@ -1,6 +1,7 @@
 // The waiting room: seats, hero selection, bots, chat.
 import { SPEEDS, TEAM_NAMES, TEAM_SIZE } from '/shared/constants.js';
 import { ABILITIES, HEROES, HERO_IDS } from '/shared/heroes.js';
+import { abilityPic } from './abilitypic.js';
 import { $, cls, copy, el, esc, text } from './dom.js';
 import { iconSvg } from './draw.js';
 import { keyFor } from './keys.js';
@@ -194,7 +195,7 @@ export class Lobby {
       el('p', {}, tr(h.blurb)),
       el('ul', {}, ...h.abilities.map((a, i) => {
         const d = ABILITIES[a];
-        return el('li', { html: `<span class="tile" style="--c:${d.color}">${iconSvg(d.icon)}</span><div><b>${key(i)}${esc(d.name)}</b><p>${describe(d, 0)}</p></div>` });
+        return el('li', { html: `<span class="tile" style="--c:${d.color}">${abilityPic(d)}</span><div><b>${key(i)}${esc(d.name)}</b><p>${describe(d, 0)}</p></div>` });
       })),
     );
   }
