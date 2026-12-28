@@ -144,3 +144,10 @@ export class Portal {
   cooldown(u) { return TP_COOLDOWN * (u.travel ? 0.5 : 1); }
   ready(w, u) { return w.time >= this.cdEnd && u.mana >= 50; }
 }
+
+/** An item as everyone who sees the hero may know it: 'boots', 'power_treads:agi' or 'bottle:haste'. */
+export function publicItem(i, u) {
+  if (!i) return '';
+  const look = i.look(u);
+  return look ? `${i.id}:${look}` : i.id;
+}

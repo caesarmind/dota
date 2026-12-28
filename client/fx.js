@@ -169,7 +169,8 @@ export class Effects {
     const st = this.g.state;
     const t = this.unit(id);
     if (!t) return;
-    const mine = st.hero && src === st.hero.id;
+    const by = this.unit(src);
+    const mine = st.hero && (src === st.hero.id || (by?.illusion && by.owner === st.you));
     const onMe = t.pid === st.you && st.you >= 0;
     if (type === 0 && !t.isBuilding && amount > 6) {
       const n = crit ? 9 : 3;

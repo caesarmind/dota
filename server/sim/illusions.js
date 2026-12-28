@@ -1,6 +1,7 @@
 // Copies of a hero that look real to the other team. For the rules they are summoned units: they strike for a part of the
 // damage, take more of it, cast nothing and are worth nothing. `head()` in server/view.js makes them look like the hero.
 import { K } from '../../shared/constants.js';
+import { publicItem } from './ability.js';
 import { canAttack } from './combat.js';
 import { acquire, attackTarget, handleDisabled, steer } from './orders.js';
 import { Unit } from './unit.js';
@@ -9,6 +10,7 @@ import { VISION } from './vision.js';
 const LEASH = 1300; // how far from the hero they still look for something to hit
 
 export function spawnIllusions(w, h, { count, duration, damage, taken }) {
+  const shows = h.player.items.map((i) => publicItem(i, h)).join(); // as of now: what the hero buys later is a secret
   for (let i = 0; i < count; i++) {
     const side = h.facing + (i % 2 ? -1 : 1) * Math.PI / 2;
     const u = new Unit(w, {
@@ -17,6 +19,7 @@ export function spawnIllusions(w, h, { count, duration, damage, taken }) {
     });
     u.illusion = true;
     u.dealt = damage / 100;
+    u.shows = shows;
     u.attrLevel = h.attrLevel;
     u.mods = h.mods.filter((m) => m.props).map((m) => ({ props: m.props }));
     u.buffs.push({

@@ -305,6 +305,8 @@ has three levels: the river and the boss pits (0), lanes, jungle and base ramps 
 
 **Illusions.** `illusions.js` makes the copies of the Illusion rune. On the server they are summoned units (`K.SUMMON` with `illusion: true`), so no rule
 mistakes them for a hero. `View.head()` sends them as heroes, and only their own team learns that they are not real.
+Nothing else that is sent may give them away: they keep showing the items the hero had when they appeared, and their blows carry their own id.
+Rules that should treat them like the hero ask for `u.heroic`, those that skip summoned things for `u.summoned`.
 
 **Walking.** `nav.js` finds the way around trees, cliffs and buildings (A* on the cells). `avoid.js` then plans a short detour around units that
 stand in the way.

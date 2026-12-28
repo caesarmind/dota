@@ -531,7 +531,7 @@ function stick(b, it) {
 export function firstInLine(w, h, x0, y0, x1, y1, half, ignore) {
   const dT = Math.hypot(ignore.x - x0, ignore.y - y0);
   for (const u of w.units) {
-    if (u.dead || u === h || u === ignore || u.kind === K.WARD || u.kind === K.COURIER || u.kind === K.SUMMON || u.kind === K.BOSS) continue;
+    if (u.dead || u === h || u === ignore || u.kind === K.WARD || u.kind === K.COURIER || u.summoned || u.kind === K.BOSS) continue;
     const [d, t] = segDist(u.x, u.y, x0, y0, x1, y1);
     if (d < half + u.radius && t > 0 && Math.hypot(u.x - x0, u.y - y0) < dT) return u;
   }

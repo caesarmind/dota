@@ -29,7 +29,8 @@ const MID_HEROES = [
 const SUPPORTS = new Set(['elsyn', 'thalia', 'maleth', 'terrok', 'morg', 'hulda', 'kettle', 'mycel', 'witch_doctor', 'jakiro']);
 const LANING_TIME = 480;
 const TOWER_REACH = 650 + 70 + 26;
-const WARD_SPOTS = [[1900, 2300], [2300, 1900], [8100, 7700], [7700, 8100], [4400, 4700], [5600, 5300], [3500, 3700], [6500, 6300]];
+/** All on the banks: from the river a ward does not see the land. */
+export const WARD_SPOTS = [[1350, 2250], [2300, 1900], [8650, 7750], [7700, 8100], [4550, 5150], [5450, 4850], [3250, 4150], [6750, 5850]];
 const JUNK = ['tango', 'clarity', 'mango', 'salve', 'branch', 'gauntlets', 'slippers', 'mantle', 'ring_regen', 'ring_prot', 'sages_mask', 'ring_basilius', 'wizard_hat', 'wind_lace', 'circlet', 'quelling', 'dust', 'magic_stick', 'bottle', 'bracer', 'wraith_band', 'null_talisman', 'wand', 'ward', 'sentry'];
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -45,11 +46,11 @@ function heart(z, p) {
 function power(w, u) {
   if (u._pwT === w.tick) return u._pw;
   let burst = 0;
-  for (const ab of u.abilities) {
+  for (const ab of u.abilities ?? []) { // an illusion has none
     if (!ab.level || !ab.def.dmg || ab.def.target === 'passive' || w.time < ab.cdEnd || u.mana < ab.manaCost) continue;
     burst += ab.val('damage') ?? (ab.val('dps') ?? 0) * 3;
   }
-  const dps = u.avgDamage / u.atkInterval;
+  const dps = (u.avgDamage / u.atkInterval) * (u.dealt ?? 1);
   u._pwT = w.tick;
   u._pw = Math.sqrt((u.hp / armorMul(u.armor)) * (dps + burst / 5));
   return u._pw;
@@ -378,7 +379,7 @@ export class BotBrain {
     const { w, h } = this;
     this.hpPct = h.hp / h.maxHp;
     this.manaPct = h.maxMana ? h.mana / h.maxMana : 1;
-    this.foes = w.heroes.filter((e) => this.visibleFoe(e) && D(e, h) < 1500).sort((a, b) => D(a, h) - D(b, h));
+    this.foes = w.units.filter((e) => e.heroic && this.visibleFoe(e) && D(e, h) < 1500).sort((a, b) => D(a, h) - D(b, h));
     this.mates = w.heroes.filter((m) => m !== h && m.team === h.team && !m.dead && D(m, h) < 1250);
     this.chaser = this.foes.find((e) => D(e, h) < 1000 && !e.stunned) ?? null;
     this.towerOnMe = w.buildings.some((b) => !b.dead && b.target === h && b.team !== h.team);

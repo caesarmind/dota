@@ -77,7 +77,7 @@ export const SKILLS = {
       const speed = ab.def.speed;
       launchLinear(w, {
         src: u, x: u.x, y: u.y, angle: angleTo(u, o), speed, range: ab.val('range') + u.castRangeBonus, width: ab.def.width, sprite: 'hook',
-        filter: (t) => t.kind !== K.WARD && t.kind !== K.COURIER && (t.kind !== K.SUMMON || t.illusion) && t.kind !== K.BOSS,
+        filter: (t) => t.kind !== K.WARD && t.kind !== K.COURIER && !t.summoned && t.kind !== K.BOSS,
         onUnit(t) {
           if (t.team !== u.team) dealDamage(w, u, t, ab.val('damage'), 'pure', { pierce: true, aggro: true });
           if (t.dead) return true;
@@ -273,7 +273,7 @@ export const SKILLS = {
         else t.moving = false;
         if (w.time < next) return;
         next = w.time + 0.5;
-        for (const a of w.alliesIn(t, t.x, t.y, ab.def.radius)) if (a.kind !== K.SUMMON) heal(w, u, a, (a.maxHp * ab.val('heal') * 0.5) / 100, true);
+        for (const a of w.alliesIn(t, t.x, t.y, ab.def.radius)) if (!a.summoned) heal(w, u, a, (a.maxHp * ab.val('heal') * 0.5) / 100, true);
       };
       w.addUnit(t);
     },

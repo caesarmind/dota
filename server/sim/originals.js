@@ -150,7 +150,7 @@ export const ORIGINALS = {
       w.fx('pulse', u.x, u.y, { r });
       // the ring needs a moment to reach the edge
       for (const e of w.enemiesIn(u, u.x, u.y, r)) w.after(D(e, u) / 1100, () => dealDamage(w, u, e, amount, 'magic', { aggro: true }));
-      for (const a of w.alliesIn(u, u.x, u.y, r)) if (a.kind !== K.SUMMON) w.after(D(a, u) / 1100, () => heal(w, u, a, good));
+      for (const a of w.alliesIn(u, u.x, u.y, r)) if (!a.summoned) w.after(D(a, u) / 1100, () => heal(w, u, a, good));
     },
   },
   dormancy: {
@@ -652,8 +652,8 @@ export const ORIGINALS = {
           stun(w, u, t, ab.val('stun'), 'paralyzing_cask');
           if (n >= ab.val('bounces')) return;
           // on to whoever had the least of it, heroes first, never twice in a row to the same one
-          const next = w.enemiesIn(u, t.x, t.y, ab.def.radius).filter((e) => e !== t && e.kind !== K.SUMMON && foeIsFair(w, u, e))
-            .sort((a, b) => (hits.get(a) ?? 0) - (hits.get(b) ?? 0) || b.isHero - a.isHero || D(a, t) - D(b, t))[0];
+          const next = w.enemiesIn(u, t.x, t.y, ab.def.radius).filter((e) => e !== t && !e.summoned && foeIsFair(w, u, e))
+            .sort((a, b) => (hits.get(a) ?? 0) - (hits.get(b) ?? 0) || b.heroic - a.heroic || D(a, t) - D(b, t))[0];
           if (next) w.after(0.1, () => { if (!next.dead) fly(t, next, n + 1); });
         },
       });
@@ -678,7 +678,7 @@ export const ORIGINALS = {
           }
           u.mana -= cost;
           for (const a of w.alliesIn(u, u.x, u.y, ab.def.radius)) {
-            if (a.kind === K.SUMMON) continue;
+            if (a.summoned) continue;
             heal(w, u, a, ab.val('heal') * every, true);
             if (a !== u) addBuff(w, a, { id: 'voodoo_restoration:heal', dur: 0.6, dispel: false, props: ICON }, u);
           }
@@ -716,7 +716,7 @@ export const ORIGINALS = {
       const ward = new Unit(w, { kind: K.WARD, type: 'death_ward', name: 'Death Ward', team: u.team, x, y, facing: u.facing, radius: 18, vision: [r, r], owner: u, base: { hp: 1, range: r } });
       ward.buffs.push({ id: 'ward', until: Infinity, stacks: 1, states: F.INVULN, src: u });
       ward.recalc();
-      const inReach = (e) => e.team !== u.team && !e.dead && !e.invuln && w.vision.canSee(u.team, e) && D(e, ward) <= r + e.radius * 0.5;
+      const inReach = (e) => e.heroic && e.team !== u.team && !e.dead && !e.invuln && w.vision.canSee(u.team, e) && D(e, ward) <= r + e.radius * 0.5;
       let chosen = null;
       w.fx('deathward', x, y, { u: ward.id, r });
       w.addUnit(ward);
@@ -724,12 +724,12 @@ export const ORIGINALS = {
         dur: ab.def.channel, every: ab.val('every'),
         /** Attack orders go to the ward and do not end the channel. */
         onOrder(q) {
-          if (q.type !== 'attack' || !q.t.isHero || q.t.team === u.team) return false;
+          if (q.type !== 'attack' || !q.t.heroic || q.t.team === u.team) return false;
           chosen = q.t;
           return true;
         },
         onTick() {
-          const t = chosen && inReach(chosen) ? chosen : w.heroes.filter(inReach).sort((a, b) => D(a, ward) - D(b, ward))[0];
+          const t = chosen && inReach(chosen) ? chosen : w.units.filter(inReach).sort((a, b) => D(a, ward) - D(b, ward))[0];
           if (!t) return true;
           ward.facing = Math.atan2(t.y - ward.y, t.x - ward.x);
           launchHoming(w, {

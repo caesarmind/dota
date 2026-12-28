@@ -4,8 +4,9 @@ import { F, K } from '../shared/constants.js';
 import { ITEMS, missingFor } from '../shared/items.js';
 import { HEROES } from '../shared/heroes.js';
 import { dealDamage } from '../server/sim/combat.js';
-import { buy, deliver, sell, sendCourier } from '../server/sim/economy.js';
-import { PrivateView, publicItem } from '../server/view.js';
+import { buy, buyback, deliver, sell, sendCourier } from '../server/sim/economy.js';
+import { publicItem } from '../server/sim/ability.js';
+import { PrivateView } from '../server/view.js';
 import { arena, giveItem, giveOrder, run } from './helpers.js';
 
 const home = (w, h) => {
@@ -250,6 +251,24 @@ test('Boots of Travel 2 take their owner to an allied hero, even a moving one', 
   };
   assert.ok(landing('travel_boots') > 600, 'level 1 only reaches buildings and creeps');
   assert.ok(landing('travel_boots_2') < 450);
+});
+
+test('Boots of Travel 2 do not follow an ally who dies and buys back', () => {
+  const w = arena(['aldric', 'boltz']);
+  const [u, ally] = w.heroes;
+  giveItem(w, u, 'travel_boots_2');
+  [u.x, u.y] = [800, 9200];
+  const { x, y } = ally;
+  ally.player.gold = 9999;
+  giveOrder(w, u, { type: 'cast', ab: u.tp, x, y });
+  run(w, 1);
+  assert.ok(u.channel);
+  w.kill(ally, null);
+  run(w, 0.5);
+  assert.ok(buyback(w, ally.player) !== false && !ally.dead);
+  assert.ok(Math.hypot(ally.x - x, ally.y - y) > 3000, 'the ally is back at the fountain');
+  run(w, 3);
+  assert.ok(Math.hypot(u.x - x, u.y - y) < 500);
 });
 
 test('Enchanted Mango restores mana at once and is used up', () => {

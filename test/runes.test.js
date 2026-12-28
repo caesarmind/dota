@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { K } from '../shared/constants.js';
+import { levelAt } from '../shared/map.js';
+import { dealDamage } from '../server/sim/combat.js';
 import { validTarget } from '../server/sim/orders.js';
+import { WARD_SPOTS, addBot } from '../server/sim/bots.js';
+import { firstInLine } from '../server/sim/botskills.js';
 import { View } from '../server/view.js';
 import { arena, cast, events, giveItem, giveOrder, run } from './helpers.js';
 
@@ -70,6 +74,97 @@ test('Illusion rune: two copies that fight weakly, break easily and vanish', () 
   run(w, 76);
   assert.equal(copies(w).length, 0);
   assert.ok(!u.dead && w.units.includes(u));
+});
+
+/** A hero with two copies on the team of the first list, all away from the enemy. */
+const withCopies = (own, foes = []) => {
+  const w = arena(own, foes);
+  const [u] = w.heroes;
+  pick(w, u, 'illusion');
+  return { w, u, all: copies(w) };
+};
+const put = (w, ...places) => {
+  for (const [u, x, y] of places) Object.assign(u, { x, y });
+  w.vision.update(w);
+};
+
+test('illusions do not show what their hero buys later', () => {
+  const w = arena(['korgath'], ['boltz']);
+  const [u] = w.heroes;
+  giveItem(w, u, 'reaver');
+  pick(w, u, 'illusion');
+  const [a] = copies(w);
+  const view = new View(w, 1);
+  view.delta([]);
+  const shown = () => view.known.get(a.id).vals[10];
+  assert.match(shown(), /^reaver/);
+  giveItem(w, u, 'blink');
+  view.delta([]);
+  assert.doesNotMatch(shown(), /blink/);
+});
+
+test('damage events do not tell an illusion from its hero', () => {
+  const { w, u, all: [a] } = withCopies(['korgath'], ['boltz']);
+  const e = w.heroes[1];
+  w.events.length = 0;
+  dealDamage(w, a, e, 50, 'physical', { attack: true });
+  dealDamage(w, u, e, 50, 'physical', { attack: true });
+  assert.deepEqual(events(w, 'd').map((q) => q.d[5]), [a.id, u.id]);
+});
+
+test('bots fight illusions that attack them', () => {
+  const { w, u, all } = withCopies(['korgath'], ['boltz']);
+  const e = w.heroes[1];
+  put(w, [u, 1000, 9000], [all[0], e.x - 80, e.y], [all[1], e.x + 80, e.y]);
+  giveOrder(w, u, { type: 'hold' });
+  addBot(w, e.player, 'hard');
+  let fought = false;
+  run(w, 8, () => { fought ||= all.includes(e.order?.t) || all.some((a) => a.lastAttacker === e); });
+  assert.ok(fought);
+});
+
+test('Death Ward shoots at illusions, by itself and when told to', () => {
+  const { w, u, all: [a, b] } = withCopies(['korgath'], ['witch_doctor']);
+  const e = w.heroes[1];
+  put(w, [u, 1000, 9000], [e, 5000, 5000], [a, 5000, 5450], [b, 5450, 5000]);
+  a.ai = b.ai = null;
+  cast(w, e, 3, { x: 5050, y: 5050 });
+  run(w, 1.2);
+  assert.ok(e.channel);
+  assert.ok(a.hp < a.maxHp || b.hp < b.maxHp, 'it finds them');
+  giveOrder(w, e, { type: 'attack', t: b });
+  run(w, 0.2);
+  assert.ok(e.channel, 'the order does not end it');
+});
+
+test('Paralyzing Cask jumps to illusions, and healing reaches them', () => {
+  const { w, u, all: [a, b] } = withCopies(['korgath'], ['witch_doctor']);
+  const e = w.heroes[1];
+  put(w, [u, 1000, 9000], [e, 5000, 5000], [a, 5000, 5400], [b, 5150, 5400]);
+  a.ai = b.ai = null;
+  const { hp } = b;
+  cast(w, e, 0, { t: a });
+  run(w, 2.5);
+  assert.ok(b.dead || b.hp < hp);
+
+  const own = withCopies(['witch_doctor']);
+  const [c] = own.all;
+  c.hp = 100;
+  c.base.hpRegen = 0;
+  cast(own.w, own.u, 1);
+  run(own.w, 1);
+  assert.ok(c.buff('voodoo_restoration:heal'));
+});
+
+test('bots know that an illusion stops a hook', () => {
+  const { w, u, all: [a, b] } = withCopies(['korgath'], ['morg']);
+  const [, pudge] = w.heroes;
+  put(w, [u, 1000, 9000], [pudge, 5000, 5000], [a, 5300, 5000], [b, 1000, 8800]);
+  assert.equal(firstInLine(w, pudge, 5000, 5000, 5600, 5000, 60, { x: 5600, y: 5000 }), a);
+});
+
+test('bots put their wards on the banks, not into the river', () => {
+  for (const [x, y] of WARD_SPOTS) assert.equal(levelAt(x, y), 1, `${x}, ${y}`);
 });
 
 test('the river has water at 2:00 and 4:00 and power runes from 6:00', () => {

@@ -67,13 +67,15 @@ const TOWN_PORTAL = {
     const gap = Math.max(reach, best.radius + 50);
     const spot = () => w.nav.nearestFree(best.x + Math.cos(a) * gap, best.y + Math.sin(a) * gap);
     let [x, y] = spot();
+    let lost = false; // once the ally has died the portal stays where it is, even if they buy back
     const dur = ab.def.channel;
     const from = w.addZone({ type: 'tp', x: u.x, y: u.y, radius: 90, team: u.team, src: u, dur });
     const to = w.addZone({ type: 'tp', x, y, radius: 90, team: u.team, src: u, dur, reveal: false });
     return {
       dur, every: 0.1,
       onTick() {
-        if (!best.isHero || best.dead) return;
+        if (best.dead) lost = true;
+        if (!best.isHero || lost) return;
         [x, y] = spot();
         Object.assign(to, { x, y });
       },

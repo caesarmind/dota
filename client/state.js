@@ -24,6 +24,7 @@ export class Entity {
       this.lane = head[7];
       this.tier = head[8];
       this.illusion = this.kind === K.HERO && this.tier === 1; // the server only tells us about those of our own team
+      this.owner = this.pid;
       if (this.illusion) this.pid = -1; // so nothing takes it for the player's real hero
     }
     UNIT_FIELDS.forEach((f, i) => { this[f] = vals[i]; });

@@ -3,6 +3,7 @@
 // Each tick a View compares every visible entity with what it sent last and emits only the changed
 // fields. Units hidden by the fog of war are never sent, so there is nothing for a map hack to find.
 import { F, K, LONG_AGO, TILES } from '../shared/constants.js';
+import { publicItem } from './sim/ability.js';
 import { netWorth } from './sim/economy.js';
 
 export const SPECTATOR = 2;
@@ -23,8 +24,8 @@ function packBuffs(u) {
 }
 
 function items(u) {
-  const h = u.illusion ? u.owner : u;
-  return h.isHero ? h.player.items.map((i) => publicItem(i, h)).join() : '';
+  if (u.illusion) return u.shows;
+  return u.isHero ? u.player.items.map((i) => publicItem(i, u)).join() : '';
 }
 
 function unitState(u) {
@@ -182,13 +183,6 @@ export class View {
       }),
     };
   }
-}
-
-/** An item as everyone who sees the hero may know it: 'boots', 'power_treads:agi' or 'bottle:haste'. */
-export function publicItem(i, u) {
-  if (!i) return '';
-  const look = i.look(u);
-  return look ? `${i.id}:${look}` : i.id;
 }
 
 /** Private state of one player (gold, cooldowns, inventory...). Returns only what changed. */

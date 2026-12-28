@@ -3,12 +3,13 @@ import { SPEEDS, TICK_RATE, WORLD, speedRules } from '../shared/constants.js';
 import { HEROES } from '../shared/heroes.js';
 import { ITEMS } from '../shared/items.js';
 import { clamp } from '../shared/util.js';
+import { publicItem } from './sim/ability.js';
 import { addBot, autoShop, autoSkill } from './sim/bots.js';
 import { canAttack } from './sim/combat.js';
 import { buy, buyback, levelAbility, netWorth, sell, sendCourier, swapItems } from './sim/economy.js';
 import { giveOrder } from './sim/orders.js';
 import { World } from './sim/world.js';
-import { PrivateView, SPECTATOR, View, publicItem } from './view.js';
+import { PrivateView, SPECTATOR, View } from './view.js';
 
 const STEP_MS = 1000 / TICK_RATE;
 const ABANDON_MS = 12000; // a bot takes over this long after a player disconnects

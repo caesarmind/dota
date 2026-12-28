@@ -97,7 +97,7 @@ export function dealDamage(w, src, t, amount, type, o = {}) {
     } else if (t.isBuilding && by) by.player.stats.buildingDamage += amount;
     else if (t.kind === K.NEUTRAL || t.kind === K.BOSS) w.provokeCamp(t, by ?? src);
   }
-  if ((by || t.isHero) && !(o.soft && amount < 1)) w.ev(['d', t.id, Math.round(amount), DMG_CODE[type], o.crit ? 1 : 0, by ? by.id : 0], t.x, t.y);
+  if ((by || t.isHero) && !(o.soft && amount < 1)) w.ev(['d', t.id, Math.round(amount), DMG_CODE[type], o.crit ? 1 : 0, src?.illusion ? src.id : by ? by.id : 0], t.x, t.y);
 
   if (src && !src.dead) {
     if (!o.attack && src.spellLifesteal && t.isHero && enemy) heal(w, src, src, (amount * src.spellLifesteal) / 100, true);

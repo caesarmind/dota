@@ -70,6 +70,10 @@ export class Unit {
     this.mana = this.maxMana;
   }
 
+  /** A hero, or a copy of one that nobody may tell from it. */
+  get heroic() { return this.isHero || !!this.illusion; }
+  /** A summoned thing such as the Healing Ward, but not an illusion. */
+  get summoned() { return this.kind === K.SUMMON && !this.illusion; }
   get hidden() { return (this.states & F.INVIS) !== 0; }
   get melee() { return !this.base.proj; }
   get stunned() { return (this.states & (F.STUN | F.AIR)) !== 0; }
