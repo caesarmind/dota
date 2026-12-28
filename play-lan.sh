@@ -16,7 +16,8 @@ NODE=$(command -v node.exe 2>/dev/null)
 done
 if [ -z "$NODE" ]; then
   echo "Node for Windows was not found. Install it from https://nodejs.org (or run: winget install OpenJS.NodeJS.LTS)"
-  echo "and start this script again. To play alone, 'node server/index.js' inside WSL is enough."
+  echo "and start this script again, or use the ready-to-run program, which needs no Node (see README)."
+  echo "To play alone, 'node server/index.js' inside WSL is enough."
   exit 1
 fi
 

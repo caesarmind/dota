@@ -1,14 +1,37 @@
 # LANcients
 
 A 5v5 lane battle in 3D, in the style of DOTA. It runs in the browser, one computer on your network hosts it, and bots fill
-the empty seats. There is nothing to install except [Node.js](https://nodejs.org) 20 or newer: no packages, no build step. Players only
-need a mouse, a keyboard and a browser from 2023 or later.
+the empty seats. The host needs nothing but one file, the [ready-to-run program](#the-ready-to-run-program), or this folder and
+[Node.js](https://nodejs.org) 20 or newer. Players only need a mouse, a keyboard and a browser from 2023 or later.
 
 ![A team fight](docs/fight.jpg)
 
+## The ready-to-run program
+
+The whole game in one file. No Node, no installation, no internet: start it, and the game opens in your browser.
+
+| Your computer | Download | How to start it |
+|---|---|---|
+| Windows 10 or 11 | [`LANcients-windows-x64.zip`](https://github.com/xsoroton/dota/releases/latest/download/LANcients-windows-x64.zip) | Unpack, double-click `LANcients.exe` |
+| Mac with an M chip, macOS 13 or newer | [`LANcients-macos-apple-silicon.zip`](https://github.com/xsoroton/dota/releases/latest/download/LANcients-macos-apple-silicon.zip) | Unpack, double-click `LANcients` |
+| Mac with an Intel chip, macOS 13 or newer | [`LANcients-macos-intel.zip`](https://github.com/xsoroton/dota/releases/latest/download/LANcients-macos-intel.zip) | Unpack, double-click `LANcients` |
+| Linux, any distribution | [`LANcients-linux-x64.zip`](https://github.com/xsoroton/dota/releases/latest/download/LANcients-linux-x64.zip) | Unpack, run `./lancients` in a terminal |
+| Raspberry Pi 5, other ARM computers with a 64-bit system | [`LANcients-linux-arm64.zip`](https://github.com/xsoroton/dota/releases/latest/download/LANcients-linux-arm64.zip), [`LANcients-windows-arm64.zip`](https://github.com/xsoroton/dota/releases/latest/download/LANcients-windows-arm64.zip) | As above |
+
+The program is not signed, so Windows and macOS ask before they start it for the first time. The `README.txt` in each file says what to click.
+`--port=9000` chooses another port, `--no-browser` leaves the browser alone. So far it has been tried on Windows 11 and Linux with Intel processors.
+The files for Mac and ARM are made the same way, but nobody has started them on a real device yet.
+
+To make these files yourself, for example after a change, install [Go](https://go.dev/dl/) 1.27 or newer and run this in the folder of the game.
+It writes all of them to `dist/`, on any system. The first time takes a minute or two:
+
+```bash
+go run ./tools/package
+```
+
 ## Play on your own
 
-In this folder:
+Start the program above, or in this folder:
 
 ```bash
 node server/index.js
@@ -22,20 +45,21 @@ New to this kind of game? Tick *Buy items for me* and *Learn abilities for me* i
 
 | The host uses | Start the game with |
 |---|---|
+| Anything, without Node | the [ready-to-run program](#the-ready-to-run-program) |
 | Windows | double-click `play-lan.cmd` (needs Node for Windows) |
 | Windows, from a WSL terminal | `./play-lan.sh` (runs the same Windows version of Node) |
 | Linux, macOS | `node server/index.js` |
 
-1. The first time, Windows asks whether Node.js may be reached from the network. **Allow it.** If your network is marked as
+1. The first time, Windows asks whether LANcients (or Node.js) may be reached from the network. **Allow it.** If your network is marked as
    "public" in Windows, allow public networks too.
 2. The window and the lobby show the address for your friends, for example `http://192.168.1.20:8080`. They open it in a browser.
 3. Everybody takes a seat and picks a hero. The first person in the lobby is the host and starts the match. Bots can fill the gaps.
 
 **Friends cannot connect?** Windows remembers a "Cancel" in that first question as "block". Open *Windows Security > Firewall &
-network protection > Allow an app through firewall > Change settings* and tick both boxes for *Node.js JavaScript Runtime*.
+network protection > Allow an app through firewall > Change settings* and tick both boxes for *LANcients* or *Node.js JavaScript Runtime*.
 Guest Wi-Fi networks often keep computers apart on purpose; use the normal network.
 
-**Why not simply `node server/index.js` in WSL?** WSL2 usually sits behind its own virtual network. Your own computer can reach it, others cannot.
+**Why not simply start it inside WSL?** WSL2 usually sits behind its own virtual network. Your own computer can reach it, others cannot.
 
 The game has no passwords and no encryption. Use it in networks you trust and do not open the port to the internet.
 
@@ -146,11 +170,13 @@ The server simulates the whole match 30 times per second and sends each team onl
 |---|---|
 | `shared/` | Numbers and rules both sides need: heroes, abilities, items, map. Start here to change the balance |
 | `server/` | Web server, WebSocket, lobby, running match. `server/sim/` is the simulation and the bots |
+| `cmd/lancients/` | The ready-to-run program. Written in Go: it serves the files, holds the connections, and runs the lobby and the match from `server/` as they are, with a JavaScript engine built in. [Why it is done this way](docs/run-without-node.md) |
 | `client/` | Interface and input. `view3d.js` and `magic.js` draw the match and the spells in 3D on top of a small WebGL2 renderer in `client/gl/`; `renderer.js` and `fx.js` are the flat map |
 | `client/sound/` | The finished sounds, voices and music as `.bank` files, and what the heroes say (`lines.js`). `client/audio.js` decides what to play |
-| `test/` | `node --test "test/*.test.js"` runs all tests |
+| `test/` | `node --test "test/*.test.js"` runs all tests, `go test ./...` those of the ready-to-run program |
 | `tools/sculpt/` | Describes all 3D models. After a change, `node tools/build-models.js` writes them to `client/models.bin` (about 15 seconds on 16 cores) |
 | `tools/sound/` | Recipes for all sounds, notes of the music, directions for the voices. `node tools/build-sounds.js` makes the `.bank` files from them. This needs recordings and a speech model that are not part of the project: [how to](tools/sound/README.md) |
+| `tools/package/` | `go run ./tools/package` makes the ready-to-run files for all systems, `go run ./tools/package windows-x64` just one |
 | `tools/` | `node tools/simulate.js` plays a bot match in the terminal, `tools/batch.sh 192 hard` plays many on all cores and prints win rates |
 
 Everything about the last ten heroes is in files called `originals`: data in `shared/originals.js`, behaviour in `server/sim/originals.js`, spells in 3D
@@ -178,6 +204,8 @@ The code, models and music are under the [MIT licence](LICENSE). It does not cov
 - The recordings that sounds and music are made of come from many people who gave them away for any use (CC0), and the singers of the choir from a SoundFont
   under the MIT licence. Everybody is named in [client/sound/CREDITS.md](client/sound/CREDITS.md). The voices are made up by the speech model
   [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache-2.0) from written descriptions; no real person was imitated
+- The ready-to-run program contains the JavaScript engine [Ekuma](https://github.com/hajimehoshi/ekuma) by Hajime Hoshi (0BSD) and parts of
+  [Go](https://go.dev) (BSD). `LICENSES.txt`, which comes with it, has all texts
 - Icons by Lorc, Delapouite and contributors from [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - Fonts [Cinzel](https://github.com/NDISCOVER/Cinzel) and [Barlow Condensed](https://github.com/jpt/barlow), [SIL Open Font License 1.1](https://openfontlicense.org), licence texts in `client/fonts/`
 

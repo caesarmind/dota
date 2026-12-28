@@ -4,6 +4,8 @@ import { TILE, TILES, K } from '../../shared/constants.js';
 import { buildMap, tileAt } from '../../shared/map.js';
 
 const rayCache = new Map();
+const areas = new Map(); // what can be seen from a tile, see Vision.areaFrom
+const MAX_AREAS = 8000; // about 2 MB
 
 /** Rays (as flat [dx, dy, ...] lists) from the centre to every cell on the rim of a circle. */
 function raysFor(r) {
@@ -48,22 +50,41 @@ export class Vision {
     const tx = Math.floor(x / TILE);
     const ty = Math.floor(y / TILE);
     if (tx < 0 || ty < 0 || tx >= TILES || ty >= TILES) return;
+    const area = this.areaFrom(tx, ty, r, flying);
+    for (let i = 0; i < area.length; i += 2) out.fill(1, area[i], area[i + 1]);
+  }
+
+  /** What can be seen from a tile, as stretches of tiles: [from, to, from, to, ...]. The map never changes, so it is remembered. */
+  areaFrom(tx, ty, r, flying) {
     const { vh } = this;
     const here = ty * TILES + tx;
     const level = flying ? 9 : vh[here];
-    out[here] = 1;
-    const rays = raysFor(r);
-    for (let i = 0; i < rays.length; i++) {
-      const ray = rays[i];
+    const key = (r * TILES * TILES + here) * 2 + (flying ? 1 : 0);
+    let area = areas.get(key);
+    if (area) return area;
+    const seen = new Uint8Array(TILES * TILES);
+    seen[here] = 1;
+    for (const ray of raysFor(r)) {
       for (let k = 0; k < ray.length; k += 2) {
         const cx = tx + ray[k];
         const cy = ty + ray[k + 1];
         if (cx < 0 || cy < 0 || cx >= TILES || cy >= TILES) break;
         const c = cy * TILES + cx;
-        out[c] = 1; // the first blocker itself is visible
+        seen[c] = 1; // the first blocker itself is visible
         if (vh[c] > level) break;
       }
     }
+    const list = [];
+    for (let from = seen.indexOf(1); from >= 0;) {
+      const end = seen.indexOf(0, from);
+      const to = end < 0 ? seen.length : end;
+      list.push(from, to);
+      from = seen.indexOf(1, to);
+    }
+    area = Uint16Array.from(list);
+    if (areas.size >= MAX_AREAS) areas.clear();
+    areas.set(key, area);
+    return area;
   }
 
   update(w) {

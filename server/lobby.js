@@ -1,5 +1,4 @@
 // The waiting room: seats, hero picks, bots, chat. A server hosts one match at a time.
-import { randomBytes } from 'node:crypto';
 import { SPEEDS, TEAM_NAMES, TEAM_SIZE } from '../shared/constants.js';
 import { HEROES, HERO_IDS } from '../shared/heroes.js';
 import { DIFFICULTY } from './sim/bots.js';
@@ -10,6 +9,7 @@ const BOT_NAMES = [
   'Cache Money', 'Overflow Otto', 'Byte Marks', 'Stack Tracey', 'Rusty', 'Regex Rex', 'Captain Ctrl', 'Dr. Router', 'Mutex Max', 'Ruby Rails', 'Bit Shifter',
 ];
 const SILENT_MS = 7000; // living connections answer a ping every 5 seconds
+const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
 const cleanName = (s) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 18);
 const cleanText = (s) => String(s ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200);
 
@@ -58,7 +58,7 @@ export class Lobby {
       this.disconnect(old);
       old.conn.terminate();
     }
-    c.token = token && (!old || back) ? token : randomBytes(12).toString('hex');
+    c.token = token && (!old || back) ? token : newToken();
     this.hostToken ||= c.token;
     this.clients.set(c.id, c);
     // page reload in the lobby: give the seat back

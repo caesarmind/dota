@@ -7,3 +7,6 @@ Thumbs.db
 # Personal settings
 .env
 .claude/settings.local.json
+
+# Ready-to-run packages, made by tools/package
+dist/
