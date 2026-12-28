@@ -1,6 +1,7 @@
 // What every key and mouse button does. There are two layouts to start from, and the player can give any action
 // other keys on top of them. Codes name physical keys, so they sit in the same place on every keyboard; the letters
 // shown on screen are those of an English one. Mouse buttons and the wheel have codes of the same kind.
+import { tr } from './lang.js';
 
 /** Everything that can be put on a key, in the order of the settings. */
 export const ACTIONS = [
@@ -14,7 +15,7 @@ export const ACTIONS = [
   ['zoomIn', 'Camera', 'Zoom in'], ['zoomOut', 'Camera', 'Zoom out'],
   ['shop', 'Shop and team', 'Shop'], ['courier', 'Shop and team', 'Send the courier'], ['glyph', 'Shop and team', 'Fortify buildings'],
   ['scoreboard', 'Shop and team', 'Scoreboard'], ['chat', 'Shop and team', 'Chat'], ['pause', 'Shop and team', 'Pause'],
-].map(([id, group, name]) => ({ id, group, name }));
+].map(([id, group, name]) => ({ id, group, name: tr(name) }));
 
 /** Where the camera goes. */
 export const PAN = { up: [0, -1], left: [-1, 0], down: [0, 1], right: [1, 0] };
@@ -34,7 +35,7 @@ const COMMON = {
 export const LAYOUTS = {
   /** The left hand rests on W A S D and moves the camera (the arrow keys do too); everything else is within its reach. */
   wasd: {
-    name: 'W A S D camera',
+    name: tr`W A S D camera`,
     keys: {
       ...COMMON,
       ability0: ['KeyQ'], ability1: ['KeyE'], ability2: ['KeyF'], ability3: ['KeyR'], attack: ['KeyX'], stop: ['KeyZ'],
@@ -43,7 +44,7 @@ export const LAYOUTS = {
   },
   /** For people whose fingers know DOTA. */
   classic: {
-    name: 'DOTA keys',
+    name: tr`DOTA keys`,
     keys: { ...COMMON, ability0: ['KeyQ'], ability1: ['KeyW'], ability2: ['KeyE'], ability3: ['KeyR'], attack: ['KeyA'], stop: ['KeyS'] },
   },
 };
@@ -125,7 +126,7 @@ const SHORT = {
   Comma: ',', Period: '.', Slash: '/', Backspace: 'Bksp', Delete: 'Del', Insert: 'Ins', PageUp: 'PgUp', PageDown: 'PgDn', CapsLock: 'Caps',
   NumpadAdd: 'Num+', NumpadSubtract: 'Num-', NumpadMultiply: 'Num*', NumpadDivide: 'Num/', NumpadDecimal: 'Num.',
 };
-const LONG = { Mouse1: 'Middle button', Mouse3: 'Mouse 4 (back)', Mouse4: 'Mouse 5 (fwd)', WheelUp: 'Wheel up', WheelDown: 'Wheel down', CapsLock: 'Caps Lock' };
+const LONG = { Space: tr`Space`, Mouse1: tr`Middle button`, Mouse3: tr`Mouse 4 (back)`, Mouse4: tr`Mouse 5 (fwd)`, WheelUp: tr`Wheel up`, WheelDown: tr`Wheel down`, CapsLock: 'Caps Lock' };
 
 /** A name that fits on an ability button. */
 export const label = (code) => SHORT[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num').replace(/^Mouse(\d+)$/, (_, n) => `M${Number(n) + 1}`);

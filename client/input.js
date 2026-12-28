@@ -5,6 +5,7 @@ import { ITEMS } from '/shared/items.js';
 import { FOUNTAINS } from '/shared/map.js';
 import { atLevel, clamp } from '/shared/util.js';
 import { PAN, keyFor, keysOf } from './keys.js';
+import { tr } from './lang.js';
 
 const EDGE = 14; // pixels
 const PAN_SPEED = 2600; // world units per second
@@ -193,13 +194,13 @@ export class Input {
       hud.error(text);
       this.targeting = null;
     };
-    if (!hero) return fail('You are dead');
+    if (!hero) return fail(tr`You are dead`);
     if (info.target === 'passive') return;
-    if (info.level < 1) return fail(this.canLevel(slot.s) ? 'Not learned yet: click the + to learn it' : 'Not learned yet');
-    if (info.empty) return fail('No charges left');
-    if (info.cdEnd > state.T / 1000 + 0.35) return fail(`${info.name} is not ready yet`);
-    if (hero.mana < info.mana) return fail('Not enough mana');
-    if (info.ability && hero.has(F.SILENCE | F.HEX)) return fail(hero.has(F.HEX) ? 'You are hexed' : 'You are silenced');
+    if (info.level < 1) return fail(this.canLevel(slot.s) ? tr`Not learned yet: click the + to learn it` : tr`Not learned yet`);
+    if (info.empty) return fail(tr`No charges left`);
+    if (info.cdEnd > state.T / 1000 + 0.35) return fail(tr`${info.name} is not ready yet`);
+    if (hero.mana < info.mana) return fail(tr`Not enough mana`);
+    if (info.ability && hero.has(F.SILENCE | F.HEX)) return fail(hero.has(F.HEX) ? tr`You are hexed` : tr`You are silenced`);
     if (info.target === 'none' || info.target === 'toggle' || info.target === 'autocast') {
       this.sendCast(slot, {}, ev.shiftKey);
       return;
@@ -224,7 +225,7 @@ export class Input {
     if (info.target === 'unit') {
       const u = this.aim(info, x, y);
       if (!u) {
-        this.g.hud.error(info.on === 'ally' ? 'No ally there' : 'No target there');
+        this.g.hud.error(info.on === 'ally' ? tr`No ally there` : tr`No target there`);
         return;
       }
       this.sendCast(slot, { id: u.id }, queue);
@@ -445,8 +446,8 @@ export class Input {
     const on = !g.settings.lockCamera;
     g.setSetting('lockCamera', on);
     const key = keyFor(g.settings, on ? 'follow' : 'home');
-    if (on) g.hud.toast(`The camera follows your hero${key ? `. Press ${key} to free it` : ''}`);
-    else g.hud.toast(`The camera is free${key ? `. ${key} goes back to your hero` : ''}`);
+    if (on) g.hud.toast(key ? tr`The camera follows your hero. Press ${key} to free it` : tr`The camera follows your hero`);
+    else g.hud.toast(key ? tr`The camera is free. ${key} goes back to your hero` : tr`The camera is free`);
   }
 
   moveCamera(dt) {

@@ -10,6 +10,7 @@ import { iconSvg } from './draw.js';
 import { Hud, PLAYER_COLORS } from './hud.js';
 import { Input } from './input.js';
 import { LAYOUTS, cleanBinds, keyFor, keysOf, label, panKeys } from './keys.js';
+import { LANG, LANGUAGES, setLang, tr } from './lang.js';
 import { Lobby } from './lobby.js';
 import { Net } from './net.js';
 import { Renderer } from './renderer.js';
@@ -26,7 +27,7 @@ const STORE = 'lancients.settings';
 const VERSION = 2; // since 2 the camera is free; before that everybody had "follow my hero" saved without choosing it
 const NAMES = ['Wanderer', 'Challenger', 'Farmer', 'Roamer', 'Ganker', 'Pathfinder', 'Watcher', 'Rookie'];
 /** How the battlefield can be drawn. */
-const PICTURES = { auto: 'Automatic', high: '3D, all details', medium: '3D, medium', low: '3D, fast', flat: 'Flat map', quick: 'Flat map, fast' };
+const PICTURES = { auto: tr`Automatic`, high: tr`3D, all details`, medium: tr`3D, medium`, low: tr`3D, fast`, flat: tr`Flat map`, quick: tr`Flat map, fast` };
 /** Settings the server has to know about, and their names there. */
 const SERVER_OPTIONS = { autoAttack: 'attack', autoBuy: 'buy', autoSkill: 'skill', autoCourier: 'courier' };
 
@@ -132,14 +133,14 @@ class Game {
   async lostView() {
     this.settings.picture = 'flat';
     await this.chooseView();
-    this.toast('The 3D picture stopped working on this computer. The flat map takes over.');
+    this.toast(tr`The 3D picture stopped working on this computer. The flat map takes over.`);
   }
 
   /** Even the simplest 3D picture stutters. */
   async slowView() {
     this.tooSlow = true;
     await this.chooseView();
-    this.toast('This computer is slow at 3D, so the game now shows the flat map. Menu > Picture brings 3D back.');
+    this.toast(tr`This computer is slow at 3D, so the game now shows the flat map. Menu > Picture brings 3D back.`);
   }
 
   makeEffects() {
@@ -184,7 +185,7 @@ class Game {
       end: (m) => this.showEnd(m),
       aborted: (m) => {
         this.leaveMatch();
-        this.toast(m.text);
+        this.toast(tr(m.text));
       },
     };
   }
@@ -209,7 +210,7 @@ class Game {
       if (h) Object.assign(this.renderer.cam, { x: h.x, y: h.y });
       else Object.assign(this.renderer.cam, { x: WORLD / 2, y: WORLD / 2 });
       if (m.you >= 0) {
-        this.hud.announce(`Fight for the ${TEAM_NAMES[m.team]}`, `You are ${HEROES[m.players[m.you].hero].name}`, 'big');
+        this.hud.announce(tr`Fight for the ${TEAM_NAMES[m.team]}`, tr`You are ${HEROES[m.players[m.you].hero].name}`, 'big');
         this.sound.play('horn', null, { bus: 'news' });
         this.sound.say('The battle begins', { drums: false, wait: 2300 });
         const { state } = this;
@@ -217,8 +218,9 @@ class Game {
       }
       const pan = panKeys(this.settings).map((k) => k.join(' '));
       const [home, follow] = ['home', 'follow'].map((a) => keyFor(this.settings, a));
-      const hero = [home && `${home} goes back to your hero.`, follow && `${follow} follows it.`].filter(Boolean).join(' ');
-      this.hud.chat.add({ sys: 1, text: `${pan.length ? `${pan.join(', ')} or the` : 'The'} edges of the screen move the camera. ${m.you >= 0 ? hero : 'Click a portrait at the top to follow a hero.'}` });
+      const hero = [home && tr`${home} goes back to your hero.`, follow && tr`${follow} follows it.`].filter(Boolean).join(' ');
+      const edges = pan.length ? tr`${pan.join(', ')} or the edges of the screen move the camera.` : tr`The edges of the screen move the camera.`;
+      this.hud.chat.add({ sys: 1, text: `${edges} ${m.you >= 0 ? hero : tr`Click a portrait at the top to follow a hero.`}` });
     }
     if (m.you >= 0) for (const k of Object.keys(SERVER_OPTIONS)) this.sendOption(k);
   }
@@ -336,8 +338,17 @@ class Game {
           this.setSetting('keys', id);
           changed();
         },
-      }, l.name, el('small', {}, `Abilities ${abilities.join(' ')}`));
+      }, l.name, el('small', {}, tr`Abilities ${abilities.join(' ')}`));
     }));
+  }
+
+  /** Every language under its own name, so that everybody finds theirs. */
+  languagePicker() {
+    const pick = (e) => {
+      this.state = null; // or the browser asks whether to leave the match
+      setLang(e.target.value);
+    };
+    return el('select', { ariaLabel: tr`Language`, title: tr`Language`, onchange: pick }, ...Object.entries(LANGUAGES).map(([id, name]) => el('option', { value: id, selected: id === LANG }, name)));
   }
 
   toggle(key, title, note) {
@@ -366,36 +377,36 @@ class Game {
     const picture = el('select', { onchange: () => this.setSetting('picture', picture.value) }, ...Object.entries(PICTURES).map(([v, l]) => el('option', { value: v, selected: s.picture === v }, l)));
     const close = () => { box.hidden = true; };
     box.replaceChildren(el('div.box', {},
-      el('h2', {}, 'Menu'),
+      el('div.helphead', {}, el('h2', {}, tr`Menu`), this.languagePicker()),
       el('div.opts', {},
-        el('section', {}, el('h4', {}, 'Camera and keys'),
+        el('section', {}, el('h4', {}, tr`Camera and keys`),
           this.layoutPicker(() => this.showMenu(true)),
-          el('button.wide', { onclick: () => this.controls.open() }, 'Change keys and mouse buttons'),
-          slider('panSpeed', 'Camera speed', 0.4, 2),
-          toggle('edgePan', 'Move the camera at the screen edges'),
-          toggle('lockCamera', 'Camera follows my hero', keyFor(s, 'follow') ? `Key: ${keyFor(s, 'follow')}` : '')),
-        el('section', {}, el('h4', {}, 'Fighting'),
-          toggle('quickCast', 'Quick cast', 'Abilities fire at the cursor without a second click'),
-          toggle('autoAttack', 'Attack automatically when idle'),
-          toggle('rightDeny', 'Right-click denies weak allied creeps')),
-        el('section', {}, el('h4', {}, 'Assistance'),
-          toggle('autoBuy', 'Buy recommended items for me'),
-          toggle('autoSkill', 'Learn abilities for me'),
-          toggle('autoCourier', 'Send the courier automatically'),
-          toggle('lastHit', 'Highlight creeps I can last-hit')),
-        el('section', {}, el('h4', {}, 'Sound and picture'),
-          slider('volume', 'Volume', 0, 1),
-          slider('music', 'Music', 0, 1),
-          slider('effects', 'Effects', 0, 1),
-          slider('voices', 'Voices', 0, 1),
-          toggle('announcer', 'Spoken announcements'),
-          toggle('talk', 'Heroes talk'),
-          toggle('shake', 'Camera shake'),
-          el('label.opt', {}, el('span', {}, 'Picture'), picture))),
+          el('button.wide', { onclick: () => this.controls.open() }, tr`Change keys and mouse buttons`),
+          slider('panSpeed', tr`Camera speed`, 0.4, 2),
+          toggle('edgePan', tr`Move the camera at the screen edges`),
+          toggle('lockCamera', tr`Camera follows my hero`, keyFor(s, 'follow') ? tr`Key: ${keyFor(s, 'follow')}` : '')),
+        el('section', {}, el('h4', {}, tr`Fighting`),
+          toggle('quickCast', tr`Quick cast`, tr`Abilities fire at the cursor without a second click`),
+          toggle('autoAttack', tr`Attack automatically when idle`),
+          toggle('rightDeny', tr`Right-click denies weak allied creeps`)),
+        el('section', {}, el('h4', {}, tr`Assistance`),
+          toggle('autoBuy', tr`Buy recommended items for me`),
+          toggle('autoSkill', tr`Learn abilities for me`),
+          toggle('autoCourier', tr`Send the courier automatically`),
+          toggle('lastHit', tr`Highlight creeps I can last-hit`)),
+        el('section', {}, el('h4', {}, tr`Sound and picture`),
+          slider('volume', tr`Volume`, 0, 1),
+          slider('music', tr`Music`, 0, 1),
+          slider('effects', tr`Effects`, 0, 1),
+          slider('voices', tr`Voices`, 0, 1),
+          toggle('announcer', tr`Spoken announcements`),
+          toggle('talk', tr`Heroes talk`),
+          toggle('shake', tr`Camera shake`),
+          el('label.opt', {}, el('span', {}, tr`Picture`), picture))),
       el('div.buttons', {},
-        el('button', { onclick: () => this.showHelp() }, 'How to play'),
-        this.state && this.lobby.isHost ? el('button.danger', { onclick: () => { if (confirm('End the match for everyone?')) this.net.send({ t: 'abort' }); } }, 'End match') : null,
-        el('button.main', { onclick: close }, this.state ? 'Continue' : 'Close'))));
+        el('button', { onclick: () => this.showHelp() }, tr`How to play`),
+        this.state && this.lobby.isHost ? el('button.danger', { onclick: () => { if (confirm(tr`End the match for everyone?`)) this.net.send({ t: 'abort' }); } }, tr`End match`) : null,
+        el('button.main', { onclick: close }, this.state ? tr`Continue` : tr`Close`))));
     box.onmousedown = (e) => { if (e.target === box) close(); };
   }
 
@@ -405,30 +416,30 @@ class Game {
     const k = (action) => keyFor(s, action);
     // rows of [what to press, what it does]; without a key there is nothing to tell
     const keys = (...rows) => el('dl', {}, ...rows.filter(([press]) => press.every(Boolean)).flatMap(([press, does]) => [
-      el('dt', {}, ...press.map((q) => (q === '+' || q === 'to' ? ` ${q} ` : el('kbd', {}, q)))), el('dd', {}, does)]));
+      el('dt', {}, ...press.map((q) => (q === '+' ? ' + ' : q === 'to' ? ` ${tr`to`} ` : el('kbd', {}, q)))), el('dd', {}, does)]));
     const codes = keysOf(s).of;
     const wheel = codes.zoomIn.includes('WheelUp') && codes.zoomOut.includes('WheelDown');
     const items = [0, 1, 2, 3, 4, 5].map((i) => k(`item${i}`));
     const ab = [0, 1, 2, 3].map((i) => k(`ability${i}`));
     const close = () => { box.hidden = true; };
     box.replaceChildren(el('div.box.wide', {},
-      el('div.helphead', {}, el('h2', {}, 'How to play'), this.layoutPicker(() => this.showHelp())),
-      el('p.goal', {}, 'Destroy the enemy Ancient. Creeps walk down three lanes; towers shoot whoever comes close, so let your creeps go first. The last hit on a creep gives you gold, being near gives experience. Spend the gold in the shop, and learn an ability whenever you gain a level.'),
+      el('div.helphead', {}, el('h2', {}, tr`How to play`), this.layoutPicker(() => this.showHelp())),
+      el('p.goal', {}, tr`Destroy the enemy Ancient. Creeps walk down three lanes; towers shoot whoever comes close, so let your creeps go first. The last hit on a creep gives you gold, being near gives experience. Spend the gold in the shop, and learn an ability whenever you gain a level.`),
       el('div.cols', {},
-        el('section', {}, el('h4', {}, 'Moving and fighting'), keys(
-          [['Right-click'], 'Move, or attack an enemy'], [[k('attack'), '+', 'click'], 'Walk there and attack everything on the way'], [[k('stop')], 'Stop'], [[k('hold')], 'Hold position'],
-          [['Shift', '+', 'click'], 'Queue the order'], [['Alt', '+', 'click'], 'Ping the map, bots come to help'])),
-        el('section', {}, el('h4', {}, 'Camera'), keys(
-          ...panKeys(s).map((list, i) => [list, i ? 'The same, use whichever you like' : 'Move over the map (or screen edges, minimap)']),
-          [[k('home')], 'Back to your hero. Hold to stay with it'], [[k('follow')], 'Always follow your hero, or stop following'],
-          [wheel ? ['Wheel'] : [k('zoomIn'), k('zoomOut')], 'Zoom'], [[k('drag')], 'Hold it and move the mouse to pull the map'])),
-        el('section', {}, el('h4', {}, 'Abilities and items'), keys(
-          [ab.filter(Boolean), 'Abilities, then click the target'], [['Shift', '+', ab[0]], 'Learn or improve an ability (or click +)'], [[ab[0], ab[0]], 'Twice: cast on yourself, if possible'],
-          [items.join('') === '123456' ? ['1', 'to', '6'] : items.filter(Boolean), 'Use the items in your slots'], [[k('tp')], 'Town Portal: teleport to an allied building; twice = home'])),
-        el('section', {}, el('h4', {}, 'Shop and team'), keys(
-          [[k('shop')], 'Shop. Right-click an item to buy it'], [[k('courier')], 'Send the courier with your stash'], [[k('glyph')], 'Fortify all buildings'], [[k('scoreboard')], 'Scoreboard'],
-          [[k('chat')], `Team chat (Shift + ${k('chat')}: everyone)`], [[k('pause')], 'Pause'], [['Esc'], 'Cancel, menu']))),
-      el('div.buttons', {}, el('small.credits', {}, 'Icons by Lorc, Delapouite and contributors, game-icons.net, CC BY 3.0'), el('button', { onclick: () => this.controls.open() }, 'Change keys'), el('button.main', { onclick: close }, 'Got it'))));
+        el('section', {}, el('h4', {}, tr`Moving and fighting`), keys(
+          [[tr`Right-click`], tr`Move, or attack an enemy`], [[k('attack'), '+', tr`click`], tr`Walk there and attack everything on the way`], [[k('stop')], tr`Stop`], [[k('hold')], tr`Hold position`],
+          [['Shift', '+', tr`click`], tr`Queue the order`], [['Alt', '+', tr`click`], tr`Ping the map, bots come to help`])),
+        el('section', {}, el('h4', {}, tr`Camera`), keys(
+          ...panKeys(s).map((list, i) => [list, i ? tr`The same, use whichever you like` : tr`Move over the map (or screen edges, minimap)`]),
+          [[k('home')], tr`Back to your hero. Hold to stay with it`], [[k('follow')], tr`Always follow your hero, or stop following`],
+          [wheel ? [tr`Wheel`] : [k('zoomIn'), k('zoomOut')], tr`Zoom`], [[k('drag')], tr`Hold it and move the mouse to pull the map`])),
+        el('section', {}, el('h4', {}, tr`Abilities and items`), keys(
+          [ab.filter(Boolean), tr`Abilities, then click the target`], [['Shift', '+', ab[0]], tr`Learn or improve an ability (or click +)`], [[ab[0], ab[0]], tr`Twice: cast on yourself, if possible`],
+          [items.join('') === '123456' ? ['1', 'to', '6'] : items.filter(Boolean), tr`Use the items in your slots`], [[k('tp')], tr`Town Portal: teleport to an allied building; twice = home`])),
+        el('section', {}, el('h4', {}, tr`Shop and team`), keys(
+          [[k('shop')], tr`Shop. Right-click an item to buy it`], [[k('courier')], tr`Send the courier with your stash`], [[k('glyph')], tr`Fortify all buildings`], [[k('scoreboard')], tr`Scoreboard`],
+          [[k('chat')], tr`Team chat (Shift + ${k('chat')}: everyone)`], [[k('pause')], tr`Pause`], [['Esc'], tr`Cancel, menu`]))),
+      el('div.buttons', {}, el('small.credits', {}, tr`Icons by Lorc, Delapouite and contributors, game-icons.net, CC BY 3.0`), el('button', { onclick: () => this.controls.open() }, tr`Change keys`), el('button.main', { onclick: close }, tr`Got it`))));
     box.hidden = false;
     box.onmousedown = (e) => { if (e.target === box) close(); };
   }
@@ -441,9 +452,9 @@ class Game {
     const box = $('#end');
     const best = [...m.players].sort((a, b) => score(b) - score(a))[0];
     const table = (t) => el(`table.t${t}`, {},
-      el('thead', {}, el('tr', {}, el('th.p', {}, `${TEAM_NAMES[t]} · ${m.score[t]}`), ...['Lvl', 'K', 'D', 'A', 'LH/DN', 'Worth', 'Hero dmg', 'Building', 'Healing', 'Items'].map((h) => el('th', {}, h)))),
+      el('thead', {}, el('tr', {}, el('th.p', {}, `${TEAM_NAMES[t]} · ${m.score[t]}`), ...[tr`Lvl`, 'K', 'D', 'A', 'LH/DN', tr`Worth`, tr`Hero dmg`, tr`Building`, tr`Healing`, tr`Items`].map((h) => el('th', {}, h)))),
       el('tbody', {}, ...m.players.filter((p) => p.team === t).map((p) => el(`tr${p.id === this.state.you ? '.me' : ''}`, {},
-        el('td.p', {}, el('img', { src: heroPortrait(p.hero, 48), alt: '' }), el('span', {}, el('b', {}, p.name, p === best ? el('span.mvp', { title: 'Most valuable player', html: iconSvg('laurels-trophy') }) : null), el('small', {}, HEROES[p.hero].name))),
+        el('td.p', {}, el('img', { src: heroPortrait(p.hero, 48), alt: '' }), el('span', {}, el('b', {}, p.name, p === best ? el('span.mvp', { title: tr`Most valuable player`, html: iconSvg('laurels-trophy') }) : null), el('small', {}, HEROES[p.hero].name))),
         ...[p.level, p.kills, p.deaths, p.assists, `${p.lastHits}/${p.denies}`, short(p.net), short(p.heroDamage), short(p.buildingDamage), short(p.healing)].map((v) => el('td', {}, String(v))),
         el('td.items', {}, ...p.items.filter(Boolean).map((id) => {
           const n = el('span.mini-item', { html: `<span class="tile" style="--c:${ITEMS[id].color}">${iconSvg(ITEMS[id].icon)}</span>` });
@@ -453,10 +464,10 @@ class Game {
     setTimeout(() => {
       if (!this.state?.ended) return;
       box.replaceChildren(el(`div.box.wide.${mine === null ? '' : mine ? 'won' : 'lost'}`.replace(/\.$/, ''), {},
-        el('h1', {}, mine === null ? `${TEAM_NAMES[m.winner]} victory` : mine ? 'Victory' : 'Defeat'),
-        el('p', {}, `The ${TEAM_NAMES[m.winner]} destroyed the Ancient after ${fmtTime(m.time)}`),
+        el('h1', {}, mine === null ? tr`${TEAM_NAMES[m.winner]} victory` : mine ? tr`Victory` : tr`Defeat`),
+        el('p', {}, tr`The ${TEAM_NAMES[m.winner]} destroyed the Ancient after ${fmtTime(m.time)}`),
         table(0), table(1),
-        el('div.buttons', {}, el('button.main', { onclick: () => this.leaveMatch() }, 'Back to the lobby'))));
+        el('div.buttons', {}, el('button.main', { onclick: () => this.leaveMatch() }, tr`Back to the lobby`))));
       box.hidden = false;
     }, 2600);
   }
@@ -468,5 +479,8 @@ const short = (v) => (v >= 10000 ? `${(v / 1000).toFixed(1)}k` : String(Math.rou
 
 const game = new Game();
 globalThis.lancients = game; // handy in the browser console
-text($('#loading p'), 'Growing forests');
+document.documentElement.lang = LANG;
+text($('#loading p'), tr`Growing forests`);
+text($('#offline h2'), tr`Connection lost`);
+text($('#offline p'), tr`Trying to reconnect. Your hero is kept for you.`);
 game.start();

@@ -55,6 +55,7 @@ Five rules hold everywhere:
 | `client/` | Interface, input, sound, and the match drawn in 3D or as a flat map |
 | `client/gl/` | The small WebGL2 renderer under the 3D view |
 | `client/sound/` | Finished sounds, voices and music (`.bank`), and what the heroes say (`lines.js`) |
+| `client/lang/` | The interface in Spanish and Russian |
 | `tools/` | Bot matches in the terminal, and everything that makes models, sounds, icons and packages |
 | `test/` | Tests of the rules, the network, the bots and the client |
 | `docs/` | Why things are the way they are: [3D](docs/3d-options.md), [hosting without Node](docs/run-without-node.md) |
@@ -433,6 +434,12 @@ If the computer is too slow, the view draws less by itself (`LEVELS` and `adapt`
 
 **Keys** can be changed by the player. Texts on screen take their names from `keys.js` and never contain a fixed letter.
 
+**Languages.** A text stands in English where it is shown, marked with `tr` from `lang.js`: `` tr`Respawn in ${n}` ``, or `tr(text)` if it comes from
+data or from the server. The English text is also the key in the tables in `client/lang/`. The server speaks only English; its messages with names
+in them are recognised by the list `FORMS`. What is spoken and the names from Dota stay English. Another language needs a table that `lang.js` knows.
+The page is built in one language, so choosing another one loads it again. A test finds all texts and reports missing ones. It reads the source like
+a text, so keep backticks and `}` out of the `${…}`.
+
 **Sound.** `audio.js` decides what to play for which event. A `.bank` is one file with many MP3s and a list in front (`client/sound/bank.js`).
 Browsers allow sound only after the first click or key.
 
@@ -494,11 +501,12 @@ A new hero needs all of this. The tests say what is still missing.
 | Colour of the magic, sounds of weapon and missile | `client/magic.js` (`HERO_COLOR`), `client/audio.js` (`HERO`, `IMPACT`) |
 | Sounds of the abilities | `tools/sound/originals.js`, then `node tools/build-sounds.js effects` |
 | What the hero says, and in which voice | `client/sound/lines.js`, `tools/sound/cast.js` |
+| Texts in the other languages | `client/lang/` |
 
 An ability can have charges instead of a cooldown: see `charges` and `restore` in *Shrapnel*.
 
-A new item needs its data. If it can be used, it also needs behaviour in `itemfx.js` and a rule for bots (`ITEM_AI` in `botskills.js`). It gets the
-general sound of items, unless `tools/sound/effects.js` has one of its own (`item:<id>`).
+A new item needs its data and its text in `client/lang/`. If it can be used, it also needs behaviour in `itemfx.js` and a rule for bots (`ITEM_AI` in
+`botskills.js`). It gets the general sound of items, unless `tools/sound/effects.js` has one of its own (`item:<id>`).
 
 After a change of numbers, let bots play: `tools/batch.sh 192 hard` prints how often each hero wins. With 480 matches the result is still off by
 about 3.5 points per hero, so do not chase smaller differences.
@@ -543,6 +551,7 @@ tools/batch.sh 192 hard                                               # many on 
 | `network` | Files, WebSocket, lobby, a match over the network, reconnecting, dropping out |
 | `client` | Models, movements, sounds; a picture and a sound for everything the server shows |
 | `controls` | Keys, mouse buttons and the wheel |
+| `lang` | Every text of the interface is there in every language |
 | `embedded`, `cmd/lancients` | The ready-to-run program. The Go tests also compare whole fights with Node, message by message |
 
 `test/helpers.js` has `arena()`, a quiet world without creeps or runes and with all abilities learned, and `run()`, `cast()` and `giveItem()` for

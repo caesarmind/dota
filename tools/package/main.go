@@ -161,6 +161,7 @@ func licences() string {
 	file("Licence of LANcients", "LICENSE")
 	file("Font Cinzel", "client/fonts/cinzel-LICENSE.txt")
 	file("Font Barlow Condensed", "client/fonts/barlow-condensed-LICENSE.txt")
+	file("Font Roboto Condensed", "client/fonts/roboto-condensed-LICENSE.txt")
 	file("Recordings used in sounds and music", "client/sound/CREDITS.md")
 	file("The Go programming language", output("go", "env", "GOROOT"), "LICENSE")
 	ekuma := output("go", "list", "-m", "-f", "{{.Dir}}", "github.com/hajimehoshi/ekuma")

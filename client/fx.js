@@ -1,6 +1,7 @@
 // Projectiles, particles, spell effects and floating numbers. Everything here is cosmetic.
 import { F, K } from '/shared/constants.js';
 import { TAU, alpha, bolt, circle, drawIcon, ellipse, freeSpot, glow, poly, shade } from './draw.js';
+import { tr } from './lang.js';
 import { ORIGINAL_FX, ORIGINAL_MISSILES } from './originals2d.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -128,13 +129,13 @@ export class Effects {
       }
       case 'm': {
         const u = this.unit(ev[1]);
-        if (u) this.text(u.px, u.py, ev[2] ? 'immune' : 'miss', '#c8ccd8', 17);
+        if (u) this.text(u.px, u.py, ev[2] ? tr`immune` : tr`miss`, '#c8ccd8', 17);
         break;
       }
       case 'x': this.death(ev); break;
       case 'dn': {
         const u = this.unit(ev[1]);
-        if (u) this.text(u.px, u.py - 14, 'denied!', '#c080ff', 22, { life: 1.2 });
+        if (u) this.text(u.px, u.py - 14, tr`denied!`, '#c080ff', 22, { life: 1.2 });
         break;
       }
       case 'lv': {

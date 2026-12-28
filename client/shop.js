@@ -6,6 +6,7 @@ import { BUILDS_INTO, ITEMS, ITEM_CATEGORIES, missingFor } from '/shared/items.j
 import { $, cls, el, html, text } from './dom.js';
 import { iconSvg } from './draw.js';
 import { inBrackets } from './keys.js';
+import { tr } from './lang.js';
 import { itemBody } from './tooltip.js';
 
 const tile = (d, size = '') => `<span class="tile ${size}" style="--c:${d.color}">${iconSvg(d.icon)}</span>`;
@@ -22,7 +23,7 @@ export class Shop {
     this.tiles = [];
     this.gold = el('b');
     this.where = el('span.where');
-    this.search = el('input', { type: 'search', placeholder: 'Search items', ariaLabel: 'Search items', oninput: () => this.filter() });
+    this.search = el('input', { type: 'search', placeholder: tr`Search items`, ariaLabel: tr`Search items`, oninput: () => this.filter() });
     this.search.onkeydown = (e) => {
       e.stopPropagation();
       if (e.key === 'Escape') this.search.blur();
@@ -36,16 +37,16 @@ export class Shop {
     this.build = el('div.build');
     this.grid = el('div.grid');
     root.append(
-      el('header', {}, el('h3', {}, 'Shop'), this.search, this.where, el('span.purse', { html: iconSvg('two-coins') }, this.gold), this.closeBtn),
+      el('header', {}, el('h3', {}, tr`Shop`), this.search, this.where, el('span.purse', { html: iconSvg('two-coins') }, this.gold), this.closeBtn),
       this.detail, this.build, this.grid,
     );
     for (const [cat, label] of ITEM_CATEGORIES) {
       const list = Object.values(ITEMS).filter((i) => i.cat === cat).sort((a, b) => a.cost - b.cost);
-      this.grid.append(el('section', {}, el('h4', {}, label), el('div.tiles', {}, ...list.map((i) => this.item(i.id, true)))));
+      this.grid.append(el('section', {}, el('h4', {}, tr(label)), el('div.tiles', {}, ...list.map((i) => this.item(i.id, true)))));
     }
   }
 
-  setKeys() { this.closeBtn.title = `Close${inBrackets(this.g.settings, 'shop')}`; }
+  setKeys() { this.closeBtn.title = tr`Close` + inBrackets(this.g.settings, 'shop'); }
 
   item(id, cat = false) {
     const d = ITEMS[id];
@@ -77,8 +78,8 @@ export class Shop {
     this.selected = null;
     this.tiles = this.tiles.filter((t) => t.cat);
     this.build.replaceChildren(
-      el('h4', {}, 'First items'), el('div.tiles', {}, ...this.hero.start.map((id) => this.item(id))),
-      el('h4', {}, `Plan for ${this.hero.name}`), el('div.tiles', {}, ...this.hero.build.map((id) => this.item(id))),
+      el('h4', {}, tr`First items`), el('div.tiles', {}, ...this.hero.start.map((id) => this.item(id))),
+      el('h4', {}, tr`Plan for ${this.hero.name}`), el('div.tiles', {}, ...this.hero.build.map((id) => this.item(id))),
     );
     this.key = '';
     this.search.value = '';
@@ -110,7 +111,7 @@ export class Shop {
 
   filter() {
     const q = this.search.value.trim().toLowerCase();
-    for (const t of this.tiles) if (t.cat) t.root.hidden = !!q && !`${ITEMS[t.id].name} ${ITEMS[t.id].desc ?? ''}`.toLowerCase().includes(q);
+    for (const t of this.tiles) if (t.cat) t.root.hidden = !!q && !`${ITEMS[t.id].name} ${tr(ITEMS[t.id].desc ?? '')}`.toLowerCase().includes(q);
     for (const s of this.grid.children) s.hidden = ![...s.querySelectorAll('.item')].some((n) => !n.hidden);
     this.build.hidden = !!q;
   }
@@ -148,7 +149,7 @@ export class Shop {
     }
     const part = plan.buy.filter((p) => ITEMS[p].cost <= gold).sort((a, b) => ITEMS[b].cost - ITEMS[a].cost)[0];
     if (part && part !== id) net.order('buy', { id: part });
-    else hud.error(`Not enough gold: ${plan.cost - gold} missing`);
+    else hud.error(tr`Not enough gold: ${plan.cost - gold} missing`);
   }
 
   // --- drawing -----------------------------------------------------------------------------------------------
@@ -168,14 +169,14 @@ export class Shop {
       const n = el(`button.item${i >= 0 ? '.have' : ''}`, { html: tile(ITEMS[c]), ariaLabel: ITEMS[c].name, onclick: () => this.select(c), oncontextmenu: (e) => {
         e.preventDefault();
         this.buy(c);
-      } }, el('small', {}, i >= 0 ? 'owned' : ITEMS[c].cost));
+      } }, el('small', {}, i >= 0 ? tr`owned` : ITEMS[c].cost));
       n.dataset.tip = `item:${c}`;
       return n;
     };
-    if (d.from) nodes.push(el('div.parts', {}, ...d.from.map(part), d.recipe ? el('span.recipe', {}, el('b', {}, 'Recipe'), el('small', {}, d.recipe)) : null));
+    if (d.from) nodes.push(el('div.parts', {}, ...d.from.map(part), d.recipe ? el('span.recipe', {}, el('b', {}, tr`Recipe`), el('small', {}, d.recipe)) : null));
     const into = BUILDS_INTO[id];
     if (into) {
-      nodes.push(el('div.into', {}, el('small', {}, 'Builds into'), ...into.map((c) => {
+      nodes.push(el('div.into', {}, el('small', {}, tr`Builds into`), ...into.map((c) => {
         const n = el('button.mini-item', { html: tile(ITEMS[c]), ariaLabel: ITEMS[c].name, onclick: () => this.select(c) });
         n.dataset.tip = `item:${c}`;
         return n;
@@ -183,13 +184,13 @@ export class Shop {
     }
     const pinned = this.pinned === id;
     this.detail.replaceChildren(
-      el('div.top', {}, el('span', { html: tile(d, 'big') }), el('div', {}, el('h3', {}, d.name), el('small', {}, plan.cost < d.cost ? `${plan.cost} gold missing of ${d.cost}` : `${d.cost} gold`)),
+      el('div.top', {}, el('span', { html: tile(d, 'big') }), el('div', {}, el('h3', {}, d.name), el('small', {}, plan.cost < d.cost ? tr`${plan.cost} gold missing of ${d.cost}` : tr`${d.cost} gold`)),
         el('div.do', {},
-          el(`button.main${gold >= plan.cost ? '' : '.poor'}`, { onclick: () => this.buy(id) }, gold >= plan.cost ? 'Buy' : 'Buy part'),
-          el('button.pin', { title: 'Show this item as your next goal', onclick: () => {
+          el(`button.main${gold >= plan.cost ? '' : '.poor'}`, { onclick: () => this.buy(id) }, gold >= plan.cost ? tr`Buy` : tr`Buy part`),
+          el('button.pin', { title: tr`Show this item as your next goal`, onclick: () => {
             this.pinned = pinned ? null : id;
             this.drawDetail();
-          } }, pinned ? 'Unpin' : 'Pin'))),
+          } }, pinned ? tr`Unpin` : tr`Pin`))),
       el('div.info', { html: itemBody(d) }),
       ...nodes,
     );
@@ -203,7 +204,7 @@ export class Shop {
     const h = state.hero;
     const f = FOUNTAINS[state.team];
     const near = !h || Math.hypot(h.px - f.x, h.py - f.y) < SHOP_RADIUS;
-    text(this.where, near ? 'Items go straight to you' : `Items go to your stash, send the courier${inBrackets(this.g.settings, 'courier')}`);
+    text(this.where, near ? tr`Items go straight to you` : tr`Items go to your stash, send the courier` + inBrackets(this.g.settings, 'courier'));
     cls(this.where, 'far', !near);
     const own = this.owned().join();
     const key = `${own}|${Math.floor(gold / 10)}`;
@@ -231,12 +232,12 @@ export class Shop {
     const d = ITEMS[n.id];
     const gold = this.g.state.me.gold ?? 0;
     const ready = gold >= n.cost;
-    html(box, `${tile(d)}<span><small>${this.pinned ? 'Goal' : 'Next item'}</small><b></b></span><em></em><u></u>`);
+    html(box, `${tile(d)}<span><small>${this.pinned ? tr`Goal` : tr`Next item`}</small><b></b></span><em></em><u></u>`);
     text($('b', box), d.name);
-    text($('em', box), ready ? 'Buy' : n.cost - gold);
+    text($('em', box), ready ? tr`Buy` : n.cost - gold);
     $('u', box).style.width = `${Math.min(100, (gold / Math.max(1, n.cost)) * 100)}%`;
     cls(box, 'ready', ready);
-    const tip = `item:${n.id}:${ready ? 'Click to buy' : 'Click to buy the parts you can afford'}`;
+    const tip = `item:${n.id}:${ready ? tr`Click to buy` : tr`Click to buy the parts you can afford`}`;
     if (box.dataset.tip !== tip) box.dataset.tip = tip;
   }
 }
