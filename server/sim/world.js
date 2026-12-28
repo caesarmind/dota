@@ -373,11 +373,14 @@ export class World {
 
   // --- team actions ---------------------------------------------------------------------------------------
 
+  /** Fortify: buildings cannot be hurt, and towers shoot at everybody in reach (see updateTower). Losing a tower makes it ready again. */
   glyph(team) {
     if (this.time < this.glyphAt[team] || this.over) return false;
     this.glyphAt[team] = this.time + GLYPH_COOLDOWN;
     for (const b of this.buildings) {
-      if (b.team === team && !b.dead) addBuff(this, b, { id: 'glyph', dur: GLYPH_DURATION, states: F.INVULN | F.GLYPH }, null);
+      if (b.team !== team || b.dead) continue;
+      addBuff(this, b, { id: 'glyph', dur: GLYPH_DURATION, states: F.INVULN | F.GLYPH }, null);
+      if (b.kind === K.TOWER) b.nextAttack = this.time; // the first volley leaves at once
     }
     this.evAll(['glyph', team]);
     return true;

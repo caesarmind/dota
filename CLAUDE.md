@@ -18,6 +18,7 @@ node tools/simulate.js 1 --seed=1 --difficulty=hard --speed=quick        # one b
 tools/batch.sh 192 hard                                                  # many matches on all cores, win rates per hero
 
 node tools/build-models.js [name ...]                                    # after a change in tools/sculpt/: rewrites client/models.bin
+node tools/build-items.js [name ...]                                     # after a change in tools/sculpt/items.js: rewrites these pictures in client/items/
 node tools/build-sounds.js [effects places music/day voices/korgath ...] # after a change in tools/sound/ or client/sound/lines.js: rewrites client/sound/**/*.bank
 
 go test ./...                                                            # the ready-to-run program that needs no Node
@@ -25,7 +26,7 @@ go run ./tools/package [windows-x64 ...]                                 # packs
 ```
 
 - Under WSL, `npm` may be the Windows one. `npm test` then runs in the wrong folder, finds **0 tests and still looks successful**. Call `node --test` directly and check the number of tests.
-- `client/icons.js`, `client/models.bin`, and in `client/sound/` all `.bank` files and `CREDITS.md` are generated (`tools/build-icons.js`, `tools/build-models.js`, `tools/build-sounds.js`). Do not edit them by hand. A new icon name needs the icon collection, see the head of `tools/build-icons.js`.
+- `client/icons.js`, `client/models.bin`, and in `client/sound/` all `.bank` files and `CREDITS.md` are generated (`tools/build-icons.js`, `tools/build-models.js`, `tools/build-sounds.js`), and so are the pictures in `client/items/` whose shapes are in `tools/sculpt/items.js`. Do not edit them by hand. A new icon name needs the icon collection, see the head of `tools/build-icons.js`.
 - `tools/build-sounds.js` needs recordings and Python tools that are not in the repository, by default in `~/.cache/lancients-sound`. `tools/sound/README.md` tells how to get them.
 - While the server runs, `http://localhost:8080/client/viewer.html` shows every 3D model with its animations, and `http://localhost:8080/client/sounds.html` plays every sound, voice and piece of music.
 
@@ -46,7 +47,7 @@ go run ./tools/package [windows-x64 ...]                                 # packs
 
 **The simulation is deterministic for a seed** (a test checks it). Use `world.rng()`, never `Math.random()`, and `world.time` / `world.after()` instead of the clock.
 
-**Bots** (`server/sim/bots.js`) issue the same orders as players. A `TeamMind` chooses the goal of the team, a `BotBrain` plays one hero. When to use each ability or item is in `server/sim/botskills.js`.
+**Bots** (`server/sim/bots.js`) issue the same orders as players. A `TeamMind` chooses the goal of the team, a `BotBrain` plays one hero. When to use each ability or item is in `server/sim/botskills.js`, what players can tell them in `server/sim/commands.js`.
 
 **Two complete renderers** show the same state and events: 3D (`view3d.js`, `magic.js`, on the WebGL2 layer in `client/gl/`) and the flat map (`renderer.js`, `fx.js`, `sprites.js`). Anything new that the server shows (`w.fx('name')`, a missile `sprite`, a zone `type`) needs a picture in both. The rules know three levels of ground (`levelAt` in `shared/map.js`): river, land and base. Other hills and scenery in 3D are only decoration.
 
@@ -69,7 +70,7 @@ Numbers and descriptions are in `shared/`, behaviour is in `server/sim/`, joined
 | Last twelve heroes ("originals") | `shared/originals.js` | `server/sim/originals.js` |
 | Items | `shared/items.js` | `server/sim/itemfx.js` |
 
-Painted item pictures are 128x128 PNGs in `client/items/`, named by item id and listed in `PAINTED` in `client/itempic.js`. Items with several pictures (Power Treads, Bottle) add `_` and what `Item.look()` returns. Items without one show their icon from `client/icons.js`.
+Item pictures are 128x128 PNGs in `client/items/`, named by item id and listed in `PAINTED` in `client/itempic.js`: paintings, or made from the shapes in `tools/sculpt/items.js`. Every item needs one, in the same style: a single object in front of dark, glowing smoke. Items with several pictures (Power Treads, Bottle) add `_` and what `Item.look()` returns. The rim (category) and the golden frame (upgraded) come from `.ware` in `client/style.css`, not from the picture.
 
 The comments at the top of `shared/heroes.js` and `server/sim/skills.js` define the data format and the hooks (`cast`, `passive`, `toggle`, `periodic`). Client parts of the twelve originals are in `client/originals2d.js` and `client/originals3d.js`, their sounds in `tools/sound/originals.js`; the general modules merge these tables into their own.
 

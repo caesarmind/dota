@@ -1,5 +1,5 @@
 // Gold, experience, kills, respawns, the shop and couriers.
-import { F, INVENTORY_SLOTS, K, MAX_LEVEL, SELL_RATIO, FULL_REFUND_TIME, SHOP_RADIUS, STASH_SLOTS, XP_TABLE, BUYBACK_COOLDOWN } from '../../shared/constants.js';
+import { F, INVENTORY_SLOTS, K, LONG_AGO, MAX_LEVEL, SELL_RATIO, FULL_REFUND_TIME, SHOP_RADIUS, STASH_SLOTS, XP_TABLE, BUYBACK_COOLDOWN } from '../../shared/constants.js';
 import { FOUNTAINS, HERO_SPAWNS } from '../../shared/map.js';
 import { BUILDS_INTO, ITEMS, missingFor } from '../../shared/items.js';
 import { clamp } from '../../shared/util.js';
@@ -41,12 +41,10 @@ function shareXp(w, team, x, y, xp, always = []) {
   for (const h of near) addXp(w, h, xp / near.length);
 }
 
-export function netWorth(p) {
-  let n = p.gold;
-  for (const it of p.items) if (it) n += it.def.cost;
-  for (const it of p.stash) n += it.def.cost;
-  return n;
-}
+const worth = (list) => list.reduce((sum, it) => sum + it.def.cost, 0);
+
+/** Gold and all items. Parts of an upgrade on its way are already counted with the upgrade. */
+export const netWorth = (p) => p.gold + worth(p.items.filter((it) => it && !it.reserved)) + worth(p.stash);
 
 export const teamWorth = (w, team) => w.players.reduce((s, p) => s + (p.team === team ? netWorth(p) : 0), 0);
 
@@ -187,6 +185,7 @@ function buildingKilled(w, t, by) {
   w.evAll(['bk', t.team, t.kind, t.type, t.lane ?? '', by ? by.player.id : -1, denied ? 1 : 0, t.id]);
   w.fx('collapse', t.x, t.y, { r: t.radius, big: t.kind === K.ANCIENT ? 1 : 0 });
   w.locksDirty = true;
+  if (t.kind === K.TOWER) w.glyphAt[t.team] = LONG_AGO; // whoever loses a tower may fortify the rest right away
   if (t.kind === K.ANCIENT) w.finish(foe);
 }
 
@@ -311,16 +310,17 @@ export function buy(w, p, id) {
   const mine = usable(p);
   const plan = missingFor(id, mine.map((i) => i.id));
   if (p.gold < plan.cost) return 'Not enough gold';
-  const near = nearShop(p);
   const parts = [];
   for (const uid of plan.use) {
     const it = mine.find((i) => i.id === uid && !parts.includes(i));
     parts.push(it);
   }
-  const fromInv = parts.filter((it) => p.items.includes(it));
   const fromStash = parts.filter((it) => p.stash.includes(it));
+  // what leaves the inventory: parts, and the parts of upgrades that still wait in the stash and are now built into something bigger
+  const given = parts.flatMap((it) => (fromStash.includes(it) ? it.needs ?? [] : [it]));
+  const near = nearShop(p) || (plan.cost === 0 && fromStash.length === 0); // what is already in your hands is put together anywhere
   const stacks = def.stack && p.items.some((i) => i?.id === id);
-  const goesToInventory = near && (stacks || fromInv.length > 0 || p.items.includes(null));
+  const goesToInventory = near && (stacks || given.length > 0 || p.items.includes(null));
   if (!goesToInventory && p.stash.length - fromStash.length >= STASH_SLOTS) return 'No free slots';
 
   p.gold -= plan.cost;
@@ -328,18 +328,18 @@ export function buy(w, p, id) {
   if (def.stick) item.charges = Math.min(def.stick, Math.max(0, ...parts.map((i) => i.charges || 0)));
   for (const it of fromStash) p.stash.splice(p.stash.indexOf(it), 1);
   if (goesToInventory) {
-    for (const it of fromInv) p.items[p.items.indexOf(it)] = null;
+    for (const it of given) p.items[p.items.indexOf(it)] = null;
     placeInInventory(p, item);
   } else {
     // delivered later; components keep working in the inventory until then
-    for (const it of fromInv) it.reserved = true;
-    item.needs = fromInv;
+    for (const it of given) it.reserved = true;
+    item.needs = given;
     const same = def.stack && p.stash.find((i) => i.id === id);
     if (same) same.charges += item.charges;
     else p.stash.push(item);
   }
   itemsChanged(p);
-  w.evTo(p, ['buy', id, goesToInventory ? 1 : 0]);
+  w.evTo(p, ['buy', id, goesToInventory ? 1 : 0, parts.length]);
 
   // items without a recipe cost assemble themselves as soon as the last part is bought
   for (const up of BUILDS_INTO[id] ?? []) {
@@ -351,15 +351,14 @@ export function buy(w, p, id) {
   return null;
 }
 
-/** Move everything possible from the stash into the inventory. */
+/** Move everything possible from the stash into the inventory. Upgrades go first, because they make room. */
 export function deliver(w, p) {
   let moved = 0;
-  for (const item of p.stash.slice()) {
-    if (item.needs?.length) {
-      for (const c of item.needs) {
-        const i = p.items.indexOf(c);
-        if (i >= 0) p.items[i] = null;
-      }
+  for (const item of p.stash.slice().sort((a, b) => !a.needs?.length - !b.needs?.length)) {
+    for (const c of item.needs ?? []) {
+      const i = p.items.indexOf(c);
+      if (i >= 0) p.items[i] = null;
+      if (item.def.stick) item.charges = Math.min(item.def.stick, Math.max(item.charges, c.charges || 0));
     }
     if (placeInInventory(p, item)) {
       item.needs = null;
@@ -384,10 +383,11 @@ export function sell(w, p, where, slot) {
   if (!it) return 'Nothing to sell';
   if (it.reserved) return 'This item is part of an upgrade that is being delivered';
   if (where !== 'stash' && !nearShop(p)) return 'You can only sell at your base';
-  if (it.needs) for (const c of it.needs) c.reserved = false;
+  const kept = it.needs ?? []; // parts that were not picked up yet stay yours
+  for (const c of kept) c.reserved = false;
   const refund = w.time - it.boughtAt < FULL_REFUND_TIME ? 1 : SELL_RATIO;
   const left = it.def.charges ? it.charges / it.def.charges : 1;
-  const gold = Math.round(it.def.cost * refund * Math.min(left, it.def.stack ? 99 : 1));
+  const gold = Math.round((it.def.cost - worth(kept)) * refund * Math.min(left, it.def.stack ? 99 : 1));
   p.gold += gold;
   if (where === 'stash') p.stash.splice(slot, 1);
   else p.items[slot] = null;

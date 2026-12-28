@@ -1,12 +1,13 @@
 // The in-game interface: hero panel, top bar, kill feed, announcements, scoreboard, chat.
-import { BUYBACK_COOLDOWN, F, K, MAX_LEVEL, TEAM_NAMES, XP_TABLE } from '/shared/constants.js';
+import { BUYBACK_COOLDOWN, F, GLYPH_DURATION, K, MAX_LEVEL, TEAM_NAMES, XP_TABLE } from '/shared/constants.js';
 import { buffInfo, RUNES } from '/shared/buffs.js';
 import { ABILITIES, HEROES, abilityMaxLevel } from '/shared/heroes.js';
 import { ITEMS } from '/shared/items.js';
 import { clamp, fmtTime } from '/shared/util.js';
+import { commandBar } from './commands.js';
 import { $, cls, css, el, html, text } from './dom.js';
 import { iconSvg } from './draw.js';
-import { itemPic, itemTile, parseItem, setOwnHero, TOWN_PORTAL } from './itempic.js';
+import { itemBox, itemPic, itemTile, parseItem, setOwnHero, TOWN_PORTAL } from './itempic.js';
 import { inBrackets, keyFor, label, panKeys } from './keys.js';
 import { tr } from './lang.js';
 import { Minimap } from './minimap.js';
@@ -25,6 +26,7 @@ export class Hud {
     this.g = g;
     this.root = $('#hud');
     this.minimap = new Minimap(g, $('#minimap'));
+    this.commands = commandBar(g);
     this.shop = new Shop(g, $('#shop'));
     this.chat = new Chat(g);
     this.nextSlow = 0;
@@ -91,10 +93,11 @@ export class Hud {
     // items
     const inv = el('div.inv');
     for (let i = 0; i < 6; i++) inv.append(this.slot({ k: 'i', s: i }, 'it'));
+    this.offerBox = el('div.offers');
     p.append(
       el('div.who', {}, this.faceBox, el('div', {}, this.heroName, statBox)),
       el('div.acts', {}, abRow, bar('hp'), bar('mp')),
-      inv,
+      inv, this.offerBox,
     );
   }
 
@@ -102,7 +105,7 @@ export class Hud {
   slot(ref, kind) {
     const { g } = this;
     const n = {
-      ref, kind, icon: el('span.icon'), cd: el('span.cd'), cdt: el('span.cdt'), mana: el('span.mana'), count: el('span.count'), charge: el('span.charge'), pips: el('span.pips'),
+      ref, kind, box: [], icon: el('span.icon'), cd: el('span.cd'), cdt: el('span.cdt'), mana: el('span.mana'), count: el('span.count'), charge: el('span.charge'), pips: el('span.pips'),
       plus: el('span.plus', { html: '+' }), key: el('span.key'),
     };
     n.root = el(`button.slot.${kind}`, {}, n.icon, n.cd, n.cdt, n.key, n.mana, n.count, n.charge, n.pips);
@@ -179,7 +182,7 @@ export class Hud {
     for (const n of this.slots) text(n.key, keyFor(s, action[n.ref.k](n.ref.s), label));
     for (const [btn, id, title] of [
       [this.goldBtn, 'shop', tr`Shop`], [this.courierBtn, 'courier', tr`Send the courier with your stash`],
-      [this.glyphBtn, 'glyph', tr`Fortify: all your buildings are invulnerable for 6 seconds`],
+      [this.glyphBtn, 'glyph', tr`Fortify: for ${GLYPH_DURATION} seconds nothing can hurt your buildings, and your towers shoot at all enemies in their reach at once. Ready again as soon as you lose a tower`],
     ]) {
       text($('.key', btn), keyFor(s, id, label));
       btn.title = title + inBrackets(s, id);
@@ -188,6 +191,7 @@ export class Hud {
     this.pauseBtn.title = tr`Pause` + inBrackets(s, 'pause');
     this.boardBtn.title = tr`Scoreboard` + inBrackets(s, 'scoreboard', `${tr`hold`} `);
     this.shop.setKeys();
+    this.commands.setKeys();
     this.followShown = null; // the text on this button and
     this.deadShown = null; // the box in the middle name keys, too
   }
@@ -274,6 +278,7 @@ export class Hud {
     this.updateTop();
     this.updateHero();
     this.updateFollow();
+    this.commands.update();
     this.updateBuffs();
     this.updateInspect();
     this.updateCenter();
@@ -384,6 +389,7 @@ export class Hud {
     const gl = Math.ceil(global.glyph - time);
     text($('.cdt', this.glyphBtn), gl > 0 ? gl : '');
     cls(this.glyphBtn, 'off', gl > 0);
+    cls(this.glyphBtn, 'ready', gl <= 0 && performance.now() / 1000 < (this.alarmUntil ?? 0)); // it would help right now
     // stash
     const stash = (me.stash ?? []).map((it) => it[0] + (it[6] || '')).join();
     if (stash !== this.stashKey) {
@@ -400,6 +406,7 @@ export class Hud {
       })] : []));
     }
     this.shop.updateNext(this.nextBox);
+    this.shop.updateOffers(this.offerBox);
   }
 
   /** Cooldowns, mana, charges: every frame, because the sweep should be smooth. */
@@ -425,6 +432,9 @@ export class Hud {
           n.look = look;
           html(n.icon, id ? itemPic(ITEMS[id], look) : '');
           css(n.root, '--c', id ? ITEMS[id].color : 'transparent');
+          n.root.classList.remove(...n.box);
+          n.box = id ? itemBox(ITEMS[id]).split(' ') : [];
+          n.root.classList.add(...n.box);
           cls(n.root, 'empty', !id);
           cls(n.root, 'passive', !!id && !ITEMS[id].active);
           const state = ATTR[look]?.[0] ?? (RUNES[look] && tr(RUNES[look].name));
@@ -661,6 +671,7 @@ export class Hud {
 
   /** Called when enemy heroes attack one of your buildings. */
   underAttack(b) {
+    this.alarmUntil = performance.now() / 1000 + 6;
     const what = `${b.lane ? `${b.lane} ` : ''}${b.kind === K.TOWER ? 'tower' : b.kind === K.ANCIENT ? 'Ancient' : 'barracks'}`;
     this.toast(tr`Your ${tr(what)} is under attack`, 'bad');
     this.g.markers.push({ kind: 'alarm', x: b.px, y: b.py, color: '#ff4a3a', name: '', t: performance.now() / 1000, dur: 4 });
@@ -717,7 +728,8 @@ export class Hud {
         this.feed(pid >= 0 ? this.tag(pid) : el(`span.tag.t${1 - team}`, {}, TEAM_NAMES[1 - team]), ico(kind === K.TOWER ? 'stone-tower' : 'barracks'), el(`span.tag.t${team}`, {}, tr`${TEAM_NAMES[team]} ${shown}`, denied ? ` (${tr`denied`})` : ''));
         sound.play(team === myTeam ? 'towerlost' : 'tower', null, { bus: 'news' });
         if (myTeam < 2) sound.say(`${team === myTeam ? 'Your' : 'Enemy'} ${where}${what} has fallen`, { drums: false, wait: 900 });
-        if (myTeam < 2) this.announce(team === myTeam ? tr`Your ${shown} has fallen` : tr`${shown} destroyed`.replace(/^./, (c) => c.toUpperCase()), '', team === myTeam ? 'bad' : 'good');
+        const again = team === myTeam && kind === K.TOWER ? tr`You can fortify your buildings again${inBrackets(g.settings, 'glyph')}` : '';
+        if (myTeam < 2) this.announce(team === myTeam ? tr`Your ${shown} has fallen` : tr`${shown} destroyed`.replace(/^./, (c) => c.toUpperCase()), again, team === myTeam ? 'bad' : 'good');
         break;
       }
       case 'boss':
@@ -731,6 +743,8 @@ export class Hud {
         this.feed(el(`span.tag.t${ev[1]}`, {}, TEAM_NAMES[ev[1]]), ico('shield-echoes'), tr`fortified their buildings`);
         sound.play('shield');
         break;
+      case 'cmd': this.commands.given(ev); break;
+      case 'say': this.commands.answer(ev); break;
       case 'msg':
         if (ev[2] === undefined || ev[2] === state.you) this.toast(tr(ev[1]));
         break;
@@ -758,7 +772,8 @@ export class Hud {
         break;
       case 'buy':
         g.sound.play('buy');
-        this.toast(ev[2] ? tr`${ITEMS[ev[1]].name} bought` : tr`${ITEMS[ev[1]].name} bought, waiting in your stash`, 'good');
+        if (ev[3]) this.toast(ev[2] ? tr`Combined into ${ITEMS[ev[1]].name}` : tr`Combined into ${ITEMS[ev[1]].name}, waiting in your stash`, 'good');
+        else this.toast(ev[2] ? tr`${ITEMS[ev[1]].name} bought` : tr`${ITEMS[ev[1]].name} bought, waiting in your stash`, 'good');
         break;
       case 'sell':
         g.sound.play('sell');
@@ -881,7 +896,7 @@ class Chat {
     this.log.append(n);
     while (this.log.children.length > 60) this.log.firstElementChild.remove();
     this.log.scrollTop = this.log.scrollHeight;
-    if (!m.sys) this.g.sound.play('chat');
+    if (!m.sys && !m.quiet) this.g.sound.play('chat');
   }
 
   clear() { this.log.replaceChildren(); }

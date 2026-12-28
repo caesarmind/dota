@@ -171,6 +171,7 @@ export class View {
       score: w.score,
       day: w.isDay ? 1 : 0,
       glyph: team === SPECTATOR ? LONG_AGO : at(w.glyphAt[team]),
+      cmd: team === SPECTATOR ? 0 : w.minds[team]?.orders() ?? 0,
       players: w.players.map((p) => {
         const h = p.hero;
         const s = p.stats;

@@ -14,6 +14,7 @@ export const ACTIONS = [
   ['home', 'Camera', 'Back to the hero'], ['follow', 'Camera', 'Follow the hero'], ['drag', 'Camera', 'Hold to pull the map'],
   ['zoomIn', 'Camera', 'Zoom in'], ['zoomOut', 'Camera', 'Zoom out'],
   ['shop', 'Shop and team', 'Shop'], ['courier', 'Shop and team', 'Send the courier'], ['glyph', 'Shop and team', 'Fortify buildings'],
+  ['command', 'Shop and team', 'Command the bots'],
   ['scoreboard', 'Shop and team', 'Scoreboard'], ['chat', 'Shop and team', 'Chat'], ['pause', 'Shop and team', 'Pause'],
 ].map(([id, group, name]) => ({ id, group, name: tr(name) }));
 
@@ -29,7 +30,7 @@ const COMMON = {
   hold: ['KeyH'],
   up: ['ArrowUp'], left: ['ArrowLeft'], down: ['ArrowDown'], right: ['ArrowRight'],
   home: ['Space'], follow: ['KeyY'], drag: ['Mouse1'], zoomIn: ['WheelUp'], zoomOut: ['WheelDown'],
-  shop: ['KeyB'], courier: ['KeyC'], glyph: ['KeyG'], scoreboard: ['Tab'], chat: ['Enter', 'NumpadEnter'], pause: ['KeyP', 'F9'],
+  shop: ['KeyB'], courier: ['KeyC'], glyph: ['KeyG'], command: ['KeyV'], scoreboard: ['Tab'], chat: ['Enter', 'NumpadEnter'], pause: ['KeyP', 'F9'],
 };
 
 export const LAYOUTS = {

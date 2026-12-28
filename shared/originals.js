@@ -373,7 +373,7 @@ export const ORIGINAL_HEROES = {
     abilities: ['ink_cloud', 'tongue_snatch', 'backstab', 'change_colour'],
     skill: 'WEWQWRWEEERQQQR',
     start: ['tango', 'slippers', 'quelling', 'branch'],
-    build: ['boots', 'wraith_band', 'power_treads', 'corruptor', 'swift_blade', 'skullcracker', 'windrider', 'executioner'],
+    build: ['boots', 'wraith_band', 'power_treads', 'corruptor', 'sange_yasha', 'skullcracker', 'windrider', 'executioner'],
     blurb: 'Invisible until he strikes, usually from behind. Casters are helpless in his smoke.',
     look: { body: '#3b3358', trim: '#6a5f8c', skin: '#2fb7a6', hood: '#3b3358', weapon: 'daggers', size: 0.96, tail: '#4a6ad0', scarf: '#a08ae0', turrets: '#2fb7a6', eyes: '#ffc22e' },
   }),
