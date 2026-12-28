@@ -4,6 +4,7 @@ import { buffInfo, RUNES } from '/shared/buffs.js';
 import { ABILITIES, HEROES, abilityMaxLevel } from '/shared/heroes.js';
 import { ITEMS } from '/shared/items.js';
 import { clamp, fmtTime } from '/shared/util.js';
+import { DemoPanel } from './demo.js';
 import { $, cls, css, el, html, text } from './dom.js';
 import { iconSvg } from './draw.js';
 import { itemPic, itemTile, parseItem, setOwnHero, TOWN_PORTAL } from './itempic.js';
@@ -27,6 +28,7 @@ export class Hud {
     this.minimap = new Minimap(g, $('#minimap'));
     this.shop = new Shop(g, $('#shop'));
     this.chat = new Chat(g);
+    this.demo = new DemoPanel(g);
     this.nextSlow = 0;
     this.buildCorner();
     this.buildPanel();
@@ -203,6 +205,7 @@ export class Hud {
     this.inspected = null;
     this.lastItems = [];
     this.minimap.fogVersion = -1;
+    this.demo.start();
     this.setPlayers();
     this.me = state.players[state.you];
     cls(this.root, 'spectator', state.you < 0);
