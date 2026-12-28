@@ -185,7 +185,7 @@ export const ORIGINALS = {
       for (const e of w.enemiesIn(u, u.x, u.y, ab.def.radius)) {
         if ((e.kind === K.NEUTRAL || e.kind === K.BOSS) && !e.awake) continue; // they would lose health without ever waking up
         dealDamage(w, u, e, e.maxHp * part * (e.kind === K.BOSS ? 0.3 : 1), 'magic', { noAmp: true, soft: true });
-        if (e.isHero) addBuff(w, e, { id: 'slow_decay', dur: 0.9, debuff: true, dispel: false, aura: true, props: ICON }, u);
+        if (e.heroic) addBuff(w, e, { id: 'slow_decay', dur: 0.9, debuff: true, dispel: false, aura: true, props: ICON }, u);
       }
     },
   },
@@ -302,8 +302,8 @@ export const ORIGINALS = {
       const amount = ab.val('damage') * ultAmp(u);
       const until = w.time + ab.val('sight');
       w.fx('skycall', u.x, u.y, { u: u.id });
-      for (const e of w.heroes) {
-        if (e.team === u.team || e.dead) continue;
+      for (const e of w.units) {
+        if (!e.heroic || e.team === u.team || e.dead) continue;
         w.reveals.push({ team: u.team, x: e.x, y: e.y, radius: 500, until });
         addBuff(w, e, { id: 'whole_sky', dur: ab.val('sight'), debuff: true, revealTo: u.team }, u);
         // by then his team can see where it strikes

@@ -112,6 +112,31 @@ test('damage events do not tell an illusion from its hero', () => {
   assert.deepEqual(events(w, 'd').map((q) => q.d[5]), [a.id, u.id]);
 });
 
+test('blows of creeps and towers are reported for illusions as for heroes', () => {
+  const { w, u, all: [a] } = withCopies(['korgath'], ['boltz']);
+  const tower = w.buildings.find((b) => b.kind === K.TOWER && b.team === 1);
+  w.events.length = 0;
+  for (const t of [u, a]) dealDamage(w, tower, t, 50, 'physical', { attack: true });
+  assert.deepEqual(events(w, 'd').map((q) => q.d[1]), [u.id, a.id]);
+});
+
+test('debuffs of the enemy do not tell an illusion from its hero', () => {
+  const check = (foe, id, act) => {
+    const { w, u, all } = withCopies(['korgath'], [foe]);
+    const e = w.heroes[1];
+    for (const c of all) c.ai = null;
+    put(w, [u, 5000, 5000], [all[0], 5000, 4930], [all[1], 5000, 5070], [e, 5250, 5000]);
+    act?.(w, e);
+    const marked = new Set();
+    run(w, 1.2, () => { for (const t of [u, ...all]) if (t.buff(id)) marked.add(t); });
+    assert.equal(marked.size, 3, id);
+  };
+  check('mycel', 'slow_decay');
+  check('witch_doctor', 'maledict', (w, e) => cast(w, e, 2, { x: 5000, y: 5000 }));
+  check('straw', 'whole_sky', (w, e) => cast(w, e, 3));
+  check('boltz', 'dust', (w, e) => giveOrder(w, e, { type: 'cast', ab: giveItem(w, e, 'dust') }));
+});
+
 test('bots fight illusions that attack them', () => {
   const { w, u, all } = withCopies(['korgath'], ['boltz']);
   const e = w.heroes[1];

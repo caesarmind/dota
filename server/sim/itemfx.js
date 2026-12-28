@@ -110,7 +110,7 @@ export const ITEMFX = {
       const r = it.val('radius');
       w.fx('dust', u.x, u.y, { r });
       for (const e of w.enemiesIn(u, u.x, u.y, r)) {
-        if (e.isHero) addBuff(w, e, { id: 'dust', dur: it.val('duration'), debuff: true, revealTo: u.team, props: e.hidden ? { msPct: -it.val('slow') } : NO_MOVE }, u);
+        if (e.heroic) addBuff(w, e, { id: 'dust', dur: it.val('duration'), debuff: true, revealTo: u.team, props: e.hidden ? { msPct: -it.val('slow') } : NO_MOVE }, u);
       }
     },
   },

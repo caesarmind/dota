@@ -271,6 +271,23 @@ test('Boots of Travel 2 do not follow an ally who dies and buys back', () => {
   assert.ok(Math.hypot(u.x - x, u.y - y) < 500);
 });
 
+test('Boots of Travel 2 notice a death even if the ally buys back at once', () => {
+  for (let wait = 30; wait < 34; wait++) {
+    const w = arena(['aldric', 'boltz']);
+    const [u, ally] = w.heroes;
+    giveItem(w, u, 'travel_boots_2');
+    [u.x, u.y] = [800, 9200];
+    const { x, y } = ally;
+    ally.player.gold = 9999;
+    giveOrder(w, u, { type: 'cast', ab: u.tp, x, y });
+    run(w, wait / 30);
+    w.kill(ally, null);
+    assert.ok(buyback(w, ally.player));
+    run(w, 3.2);
+    assert.ok(Math.hypot(u.x - x, u.y - y) < 500);
+  }
+});
+
 test('Enchanted Mango restores mana at once and is used up', () => {
   const w = arena(['boltz', 'thalia']);
   const [u, ally] = w.heroes;

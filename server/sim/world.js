@@ -67,14 +67,16 @@ const TOWN_PORTAL = {
     const gap = Math.max(reach, best.radius + 50);
     const spot = () => w.nav.nearestFree(best.x + Math.cos(a) * gap, best.y + Math.sin(a) * gap);
     let [x, y] = spot();
-    let lost = false; // once the ally has died the portal stays where it is, even if they buy back
+    // once the ally has died the portal stays where it is, even if they buy back at once
+    let lost = false;
+    const deaths = best.player?.stats.deaths;
     const dur = ab.def.channel;
     const from = w.addZone({ type: 'tp', x: u.x, y: u.y, radius: 90, team: u.team, src: u, dur });
     const to = w.addZone({ type: 'tp', x, y, radius: 90, team: u.team, src: u, dur, reveal: false });
     return {
       dur, every: 0.1,
       onTick() {
-        if (best.dead) lost = true;
+        if (best.dead || best.player?.stats.deaths !== deaths) lost = true;
         if (!best.isHero || lost) return;
         [x, y] = spot();
         Object.assign(to, { x, y });
@@ -214,12 +216,11 @@ export class World {
 
   // --- queries ------------------------------------------------------------------------------------
 
-  /** Hostile units (never buildings, wards or couriers) in a circle. */
+  /** Hostile units (never buildings, wards or couriers) in a circle. heroes: only heroes and their illusions. */
   enemiesIn(u, x, y, r, { heroes = false } = {}) {
     const out = [];
-    const list = heroes ? this.heroes : this.units;
-    for (const e of list) {
-      if (e.dead || e.team === u.team || e.kind === K.WARD || e.kind === K.COURIER || (e.states & F.INVULN)) continue;
+    for (const e of this.units) {
+      if ((heroes && !e.heroic) || e.dead || e.team === u.team || e.kind === K.WARD || e.kind === K.COURIER || (e.states & F.INVULN)) continue;
       const rr = r + e.radius * 0.5;
       const dx = e.x - x;
       const dy = e.y - y;
