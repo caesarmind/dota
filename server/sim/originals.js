@@ -409,13 +409,14 @@ export const ORIGINALS = {
       w.fx('tide', x, y, { r, s: speed });
       // the wave runs outwards: whoever stands behind it when it has passed is safe
       const run = () => {
+        if (u.dead) return; // the tentacles go with him
         const back = front - 120;
         front = Math.min(r, speed * (w.time - start));
         for (const e of w.enemiesIn(u, x, y, front)) {
-          if (hit.has(e.id) || Math.hypot(e.x - x, e.y - y) < back) continue;
+          if (hit.has(e.id) || e.immune || Math.hypot(e.x - x, e.y - y) < back) continue; // somebody immune is tried again until the wave has passed
           hit.add(e.id);
           dealDamage(w, u, e, amount, 'magic', { aggro: true });
-          if (e.dead || e.immune) continue;
+          if (e.dead) continue;
           stun(w, u, e, dur, 'undertow');
           if (e.kind !== K.BOSS) w.fx('toss', e.x, e.y, { u: e.id, d: 0.5, h: 170 });
         }

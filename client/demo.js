@@ -38,9 +38,15 @@ export class DemoPanel {
 
   restart() { this.g.net.send({ t: 'demo', hero: this.me.value, foe: this.foe.value }); }
 
-  start() {
+  /** Only the host has the buttons; the host can change during a demo. */
+  refresh() {
     const { state, lobby } = this.g;
-    this.root.hidden = !state.demo || state.you < 0 || !lobby.isHost;
+    this.root.hidden = !state?.demo || state.you < 0 || !lobby.isHost;
+  }
+
+  start() {
+    const { state } = this.g;
+    this.refresh();
     if (!state.demo) return;
     [this.me.value, this.foe.value] = state.players.map((p) => p.hero);
     this.show();

@@ -166,6 +166,7 @@ class Game {
       },
       lobby: (m) => {
         this.lobby.update(m);
+        this.hud?.demo.refresh();
         if (!m.playing && this.state && !this.state.ended) this.leaveMatch(); // the server was restarted
       },
       start: (m) => this.enterMatch(m),

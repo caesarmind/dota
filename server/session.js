@@ -43,7 +43,7 @@ export class Session {
       if (this.slots[i].bot && !seats[i].idle) addBot(this.world, p, this.slots[i].diff);
     });
     this.demo = demo && new Demo(this.world, demo);
-    this.abandonMs = demo ? Infinity : ABANDON_MS;
+    this.abandonMs = ABANDON_MS;
     this.emptyMs = EMPTY_MS;
     this.visitedAt = performance.now();
     this.paused = false;
@@ -89,6 +89,10 @@ export class Session {
       if (slot.lostAt && performance.now() - slot.lostAt > this.abandonMs) {
         slot.lostAt = 0;
         const p = slot.private.p;
+        if (this.demo) { // nobody takes over a demo: it ends with its player
+          this.onEnd(null);
+          return;
+        }
         if (!p.brain) {
           addBot(w, p, slot.diff);
           this.sendPlayers();
